@@ -88,6 +88,8 @@ function positionMenu(widget,el){
  const y=frameRect.top-stageRect.top+rect.top*scale;
  const menu=overlays.querySelector(".widget-tools");
  if(menu)Object.assign(menu.style,{left:Math.max(6,Math.min(stage.clientWidth-menu.offsetWidth-6,x-menu.offsetWidth))+"px",top:Math.max(6,y-42)+"px"});
+ const grip=overlays.querySelector(".direct-resize-grip");
+ if(grip)Object.assign(grip.style,{left:(frameRect.left-stageRect.left+rect.right*scale-11)+"px",top:(frameRect.top-stageRect.top+rect.bottom*scale-11)+"px",right:"auto",bottom:"auto"});
 }
 function closeWidgetTools(){overlays.replaceChildren();selected=null;}
 function showWidgetTools(widget,el){
