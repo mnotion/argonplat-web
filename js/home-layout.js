@@ -76,6 +76,11 @@ function getElements(){
 function apply(layout){
   if(!layout||!Array.isArray(layout.widgets))return;
   const map=getElements();
+  const enabled=new Set(layout.widgets.map(widget=>widget.type));
+  for(const [type,selector] of Object.entries({heatmap:"#contribution-card",stopwatch:".study-stopwatch",subjects:"#study-subjects",tasks:".task-list-card"})){
+    const element=document.querySelector(selector);if(element)element.hidden=!enabled.has(type);
+  }
+  document.querySelectorAll(".home-extra-widget").forEach(element=>{if(!enabled.has(element.dataset.widgetType))element.remove();});
   for(const widget of layout.widgets){
     if(!TYPES[widget.type])continue;
     let el=map[widget.type];
@@ -85,5 +90,5 @@ function apply(layout){
     Object.assign(el.style,{position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",transform:"none",zIndex:"5",boxSizing:"border-box"});
   }
 }
-window.CoolanasHomeLayout={types:TYPES,load,getElements,makeExtraWidget,apply,get userId(){return activeUserId;},get layout(){return savedLayout;}};
+window.CoolanasHomeLayout={types:TYPES,load,getElements,makeExtraWidget,makeWidget:makeExtraWidget,apply,get userId(){return activeUserId;},get layout(){return savedLayout;}};
 await load();
