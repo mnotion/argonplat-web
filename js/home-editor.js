@@ -32,13 +32,13 @@ const call=async(action,payload={})=>{const {data,error}=await supabase.function
 function setSaveState(state){saveButton.textContent=state==="saved"?"✓":state==="saving"?"↻":"!";saveButton.dataset.state=state;saveButton.title=state==="saved"?"All changes saved":state==="saving"?"Saving changes…":"Save failed — click to retry";}
 async function saveLayout(){if(!layout)return;if(saving){saveAgain=true;return;}saving=true;setSaveState("saving");do{saveAgain=false;const snapshot=JSON.parse(JSON.stringify(layout));try{const result=await call("home_layout_save",{layout:snapshot});if(!saveAgain)layout=normalise(result.layout);setSaveState("saved");}catch(error){setSaveState("error");console.error("Home layout autosave failed:",error);break;}}while(saveAgain);saving=false;}
 function normalise(value){return {version:1,widgets:Array.isArray(value?.widgets)?value.widgets.map(w=>({...w})):base.map(w=>({...w}))};}
-function stageScale(){scale=stage.clientWidth/1440;stage.style.height=(900*scale)+"px";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
+function stageScale(){scale=Math.min(stage.clientWidth/1440,stage.clientHeight/900);iframe.style.left=((stage.clientWidth-1440*scale)/2)+"px";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
 function addWidget(type){
  if(layout.widgets.some(w=>w.type===type)){say("That widget is already on your home.");return;}
  const index=layout.widgets.length;
  const dims={heatmap:[110,630],tasks:[320,205],stopwatch:[390,100],subjects:[220,48],notes:[260,190],focus:[230,150],clock:[210,110],calendar:[240,190],weekly:[250,145],quote:[240,130]}[type];
  const x=Math.min(1440-dims[0],180+(index%3)*290),y=Math.min(900-dims[1],150+Math.floor(index/3)*210);layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x,y,w:dims[0],h:dims[1]});
- syncPreview();renderOverlays();renderLibrary();say("Widget added. Save to apply it to Home.");
+ syncPreview();renderOverlays();renderLibrary();saveLayout();
 }
 function renderLibrary(){
  const root=$("widget-options");root.replaceChildren();
@@ -84,7 +84,7 @@ function renderOverlays(){
   const box=document.createElement("div");box.className="widget-outline"+(selected===widget.id?" selected":"");box.dataset.id=widget.id;box.dataset.label=definitions.find(x=>x[0]===widget.type)?.[1]||"Widget";
   Object.assign(box.style,{left:(rect.left*scale)+"px",top:(rect.top*scale)+"px",width:(rect.width*scale)+"px",height:(rect.height*scale)+"px"});
   box.addEventListener("pointerdown",event=>beginDrag(event,widget,"move",box));
-  const remove=document.createElement("button");remove.type="button";remove.className="remove-widget";remove.textContent="×";remove.setAttribute("aria-label","Remove widget");remove.addEventListener("pointerdown",event=>event.stopPropagation());remove.addEventListener("click",event=>{event.stopPropagation();layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;selected=null;renderOverlays();renderLibrary();say("Widget removed. Save to apply it.");});
+  const remove=document.createElement("button");remove.type="button";remove.className="remove-widget";remove.textContent="×";remove.setAttribute("aria-label","Remove widget");remove.addEventListener("pointerdown",event=>event.stopPropagation());remove.addEventListener("click",event=>{event.stopPropagation();layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;selected=null;renderOverlays();renderLibrary();saveLayout();});
   const grip=document.createElement("span");grip.className="resize-grip";grip.addEventListener("pointerdown",event=>beginDrag(event,widget,"resize",box));box.append(remove,grip);
   box.addEventListener("click",()=>{selected=widget.id;renderOverlays();});
   overlays.append(box);
@@ -97,24 +97,24 @@ function beginDrag(event,widget,mode,box){
  const move=e=>{
   if(!drag)return;const dx=(e.clientX-drag.startX)/scale,dy=(e.clientY-drag.startY)/scale;
   if(mode==="move"){widget.x=Math.max(0,Math.min(1440-widget.w,Math.round(drag.initial.x+dx)));widget.y=Math.max(0,Math.min(900-widget.h,Math.round(drag.initial.y+dy)));}
-  else{widget.w=Math.max(120,Math.min(1440-widget.x,Math.round(drag.initial.w+dx)));widget.h=Math.max(80,Math.min(900-widget.y,Math.round(drag.initial.h+dy)));}
+  else{widget.w=Math.max(widget.type==="heatmap"?80:120,Math.min(1440-widget.x,Math.round(drag.initial.w+dx)));widget.h=Math.max(widget.type==="subjects"?40:80,Math.min(900-widget.y,Math.round(drag.initial.h+dy)));}
   syncPreview();
   const current=iframe.contentWindow.CoolanasHomeLayout?.getElements()?.[widget.type];
   if(current){const rect=current.getBoundingClientRect();Object.assign(box.style,{left:(rect.left*scale)+"px",top:(rect.top*scale)+"px",width:(rect.width*scale)+"px",height:(rect.height*scale)+"px"});}
  };
- const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);renderOverlays();say("Layout changed. Save to apply it to Home.");};
+ const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);renderOverlays();saveLayout();};
  window.addEventListener("pointermove",move);window.addEventListener("pointerup",end,{once:true});
 }
 async function initialise(){
  const {data:{session}}=await supabase.auth.getSession();
  if(!session?.user){location.replace("/index.html");return;}
- try{const result=await call("home_layout_get");layout=normalise(result.layout);say("Your layout is ready.");}
- catch(error){layout=normalise(null);say(error.message+" Using a temporary layout.");}
+ try{const result=await call("home_layout_get");layout=normalise(result.layout);setSaveState("saved");}
+ catch(error){layout=normalise(null);setSaveState("error");console.error("Could not load Home layout:",error);}
  await new Promise((resolve,reject)=>{if(iframe.contentDocument?.readyState==="complete")resolve();else{iframe.addEventListener("load",resolve,{once:true});iframe.addEventListener("error",reject,{once:true});}});
  for(let attempt=0;attempt<100&&!iframe.contentWindow.CoolanasHomeLayout;attempt++)
   await new Promise(resolve=>setTimeout(resolve,100));
  const doc=iframe.contentDocument;
- if(!doc||!iframe.contentWindow.CoolanasHomeLayout){say("The Home preview did not finish loading. Reload this editor.");return;}
+ if(!doc||!iframe.contentWindow.CoolanasHomeLayout){setSaveState("error");return;}
  doc.documentElement.style.overflow="hidden";doc.body.style.pointerEvents="none";
  doc.querySelector(".site-topbar")?.remove();
  doc.querySelectorAll(".mail-popover,.profile-drawer,.profile-backdrop").forEach(el=>el.remove());
