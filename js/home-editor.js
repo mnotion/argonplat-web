@@ -3,7 +3,7 @@ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
 const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);
-const iframe=$("home-preview"),stage=$("preview-stage"),overlays=$("widget-overlays"),status=$("save-status");
+const iframe=$("home-preview"),stage=$("preview-stage"),overlays=$("widget-overlays"),saveButton=$("save-layout");
 const definitions=[
  ["heatmap","Year heatmap","▦"],["tasks","Task list","☷"],["stopwatch","Stopwatch","◷"],["subjects","Subjects","●"],
  ["notes","Quick notes","✎"],["focus","Focus countdown","◴"],["clock","Live clock","◉"],["calendar","Mini calendar","▣"],["weekly","Weekly study","▥"],["quote","Daily thought","✦"]
@@ -14,7 +14,7 @@ const base=[
  {id:"subjects",type:"subjects",x:635,y:575,w:220,h:48},
  {id:"tasks",type:"tasks",x:1120,y:420,w:320,h:205}
 ];
-let layout=null,selected=null,scale=1,drag=null,saveTimer=null;
+let layout=null,selected=null,scale=1,drag=null,saving=false,saveAgain=false;
 const call=async(action,payload={})=>{const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action,...payload}});
  if(error){
   let serverMessage="";
