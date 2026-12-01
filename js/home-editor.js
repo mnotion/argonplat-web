@@ -99,7 +99,18 @@ function beginDrag(event,widget,mode,box){
   if(!drag)return;const dx=(e.clientX-drag.startX)/scale,dy=(e.clientY-drag.startY)/scale;
   if(mode==="move"){widget.x=Math.max(0,Math.min(1440-widget.w,Math.round(drag.initial.x+dx)));widget.y=Math.max(0,Math.min(900-widget.h,Math.round(drag.initial.y+dy)));}
   else{widget.w=Math.max(widget.type==="heatmap"?80:120,Math.min(1440-widget.x,Math.round(drag.initial.w+dx)));widget.h=Math.max(widget.type==="subjects"?40:80,Math.min(900-widget.y,Math.round(drag.initial.h+dy)));}
-  syncPreview();
+  if(previewWidget){
+   previewWidget.hidden=false;
+   previewWidget.style.setProperty("position","fixed","important");
+   previewWidget.style.setProperty("left",widget.x+"px","important");
+   previewWidget.style.setProperty("top",widget.y+"px","important");
+   previewWidget.style.setProperty("right","auto","important");
+   previewWidget.style.setProperty("bottom","auto","important");
+   previewWidget.style.setProperty("width",widget.w+"px","important");
+   previewWidget.style.setProperty("height",widget.h+"px","important");
+   previewWidget.style.setProperty("transform","none","important");
+   previewWidget.style.setProperty("translate","none","important");
+  }
   Object.assign(box.style,{left:(widget.x*scale)+"px",top:(widget.y*scale)+"px",width:(widget.w*scale)+"px",height:(widget.h*scale)+"px"});
  };
  const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);window.removeEventListener("pointercancel",end);renderOverlays();saveLayout();};
