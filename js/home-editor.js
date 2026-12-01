@@ -122,11 +122,15 @@ function installDirectManipulation(){
  const doc=iframe.contentDocument;
  if(!doc||doc.dataset.directWidgetEditing==="true")return;
  doc.dataset.directWidgetEditing="true";
+ let lastPress={id:null,time:0};
  doc.addEventListener("pointerdown",event=>{
   const widget=widgetAtTarget(event.target);
   if(!widget||event.button!==0)return;
   const el=getPreviewElement(widget);
   if(!el)return;
+  const now=Date.now();
+  if(lastPress.id===widget.id&&now-lastPress.time<380){lastPress={id:null,time:0};event.preventDefault();event.stopPropagation();showWidgetTools(widget,el);return;}
+  lastPress={id:widget.id,time:now};
   event.preventDefault();
   const startX=event.clientX,startY=event.clientY,startLeft=widget.x,startTop=widget.y;
   let moved=false;
