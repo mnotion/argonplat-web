@@ -38,7 +38,7 @@ function addWidget(type){
  const index=layout.widgets.length;
  const dims={heatmap:[110,630],tasks:[320,205],stopwatch:[390,100],subjects:[220,48],notes:[260,190],focus:[230,150],clock:[210,110],calendar:[240,190],weekly:[250,145],quote:[240,130]}[type];
  const x=Math.min(1440-dims[0],180+(index%3)*290),y=Math.min(900-dims[1],150+Math.floor(index/3)*210);layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x,y,w:dims[0],h:dims[1]});
- syncPreview();renderOverlays();renderLibrary();saveLayout();
+ syncPreview();overlays.replaceChildren();renderLibrary();saveLayout();
 }
 function renderLibrary(){
  const root=$("widget-options");root.replaceChildren();
