@@ -4,10 +4,7 @@ const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.119.0"
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);
 const iframe=$("home-preview"),stage=$("preview-stage"),overlays=$("widget-overlays"),saveButton=$("save-layout"),saveStatus=$("save-status");
-const definitions=[
- ["heatmap","Year heatmap","▦"],["tasks","Task list","☷"],["stopwatch","Stopwatch","◷"],["subjects","Subjects","●"],
- ["notes","Quick notes","✎"],["focus","Focus countdown","◴"],["clock","Live clock","◉"],["calendar","Mini calendar","▣"],["weekly","Weekly study","▥"],["quote","Daily thought","✦"]
-];
+const widgetLabels={heatmap:"Year heatmap",tasks:"Task list",stopwatch:"Stopwatch",subjects:"Subjects",notes:"Quick notes",focus:"Focus countdown",clock:"Live clock",calendar:"Mini calendar",weekly:"Weekly study",quote:"Daily thought"};
 const base=[
  {id:"heatmap",type:"heatmap",x:20,y:205,w:110,h:630},
  {id:"stopwatch",type:"stopwatch",x:542,y:484,w:390,h:100},
@@ -34,24 +31,6 @@ function markDirty(){dirty=true;revision++;setSaveState("unsaved");}
 async function saveLayout(){if(!layout||saving||!dirty)return;saving=true;const savedRevision=revision;const snapshot=JSON.parse(JSON.stringify(layout));setSaveState("saving");saveButton.classList.remove("save-success");try{const result=await call("home_layout_save",{layout:snapshot});if(revision===savedRevision){layout=normalise(result.layout);dirty=false;setSaveState("saved");saveButton.classList.remove("save-success");void saveButton.offsetWidth;saveButton.classList.add("save-success");}else{setSaveState("unsaved");}}catch(error){setSaveState("error");console.error("Home layout save failed:",error);}finally{saving=false;if(dirty&&revision===savedRevision)setSaveState("unsaved");}}
 function normalise(value){return {version:1,widgets:Array.isArray(value?.widgets)?value.widgets.map(w=>({...w})):base.map(w=>({...w}))};}
 function stageScale(){scale=stage.clientWidth/1440;iframe.style.left="0px";iframe.style.top="0px";iframe.style.transformOrigin="top left";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
-function addWidget(type){
- if(layout.widgets.some(w=>w.type===type)){return;}
- const index=layout.widgets.length;
- const dims={heatmap:[110,630],tasks:[320,205],stopwatch:[390,100],subjects:[220,48],notes:[260,190],focus:[230,150],clock:[210,110],calendar:[240,190],weekly:[250,145],quote:[240,130]}[type];
- const x=Math.min(1440-dims[0],180+(index%3)*290),y=Math.min(900-dims[1],150+Math.floor(index/3)*210);layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x,y,w:dims[0],h:dims[1]});
- syncPreview();renderOverlays();renderLibrary();markDirty();
-}
-function renderLibrary(){
- const root=$("widget-options");root.replaceChildren();
- for(const [type,name,icon] of definitions){
-  const button=document.createElement("button");button.type="button";button.className="widget-option";
-  button.disabled=layout.widgets.some(w=>w.type===type);
-  const glyph=document.createElement("span");glyph.textContent=icon;
-  const label=document.createElement("span");label.textContent=name;
-  const plus=document.createElement("span");plus.className="plus";plus.textContent=button.disabled?"✓":"+";
-  button.append(glyph,label,plus);button.addEventListener("click",()=>addWidget(type));root.append(button);
- }
-}
 function ensureExtraWidget(widget){
  const doc=iframe.contentDocument,api=iframe.contentWindow.CoolanasHomeLayout;
  if(!doc||!api)return;
@@ -109,7 +88,7 @@ function renderOverlays(){
   const box=document.createElement("div");
   box.className="widget-outline"+(selected===widget.id?" selected":"");
   box.dataset.id=widget.id;
-  box.dataset.label=definitions.find(x=>x[0]===widget.type)?.[1]||"Widget";
+  box.dataset.label=widgetLabels[widget.type]||"Widget";
   placeOutline(box,el);
   box.addEventListener("pointerdown",event=>beginDrag(event,widget,"move",box,el));
   const remove=document.createElement("button");
@@ -120,7 +99,7 @@ function renderOverlays(){
    event.stopPropagation();
    layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);
    if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;
-   selected=null;syncPreview();renderOverlays();renderLibrary();markDirty();
+   selected=null;syncPreview();renderOverlays();markDirty();
   });
   const grip=document.createElement("span");
   grip.className="resize-grip";
@@ -182,10 +161,10 @@ async function initialise(){
  doc.documentElement.style.overflow="hidden";doc.body.style.pointerEvents="none";
  doc.querySelector(".site-topbar")?.remove();
  doc.querySelectorAll(".mail-popover,.profile-drawer,.profile-backdrop").forEach(el=>el.remove());
- stageScale();syncPreview();renderLibrary();renderOverlays();
+ stageScale();syncPreview();renderOverlays();
  window.addEventListener("resize",()=>{stageScale();renderOverlays();});
 }
 saveButton.addEventListener("click",saveLayout);
-$("reset-layout").addEventListener("click",()=>{layout=normalise(null);selected=null;syncPreview();renderLibrary();renderOverlays();markDirty();});
+$("reset-layout").addEventListener("click",()=>{layout=normalise(null);selected=null;syncPreview();renderOverlays();markDirty();});
 iframe.addEventListener("load",()=>{if(layout){stageScale();syncPreview();renderOverlays();}});
 await initialise();
