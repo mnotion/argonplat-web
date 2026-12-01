@@ -100,8 +100,8 @@ function beginDrag(event,widget,mode,box){
   syncPreview();
   Object.assign(box.style,{left:(widget.x*scale)+"px",top:(widget.y*scale)+"px",width:(widget.w*scale)+"px",height:(widget.h*scale)+"px"});
  };
- const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);renderOverlays();saveLayout();};
- window.addEventListener("pointermove",move);window.addEventListener("pointerup",end,{once:true});
+ const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);window.removeEventListener("pointercancel",end);renderOverlays();saveLayout();};
+ window.addEventListener("pointermove",move);window.addEventListener("pointerup",end,{once:true});window.addEventListener("pointercancel",end,{once:true});
 }
 async function initialise(){
  const {data:{session}}=await supabase.auth.getSession();
@@ -119,12 +119,7 @@ async function initialise(){
  stageScale();syncPreview();renderLibrary();renderOverlays();
  window.addEventListener("resize",()=>{stageScale();renderOverlays();});
 }
-$("save-layout").addEventListener("click",async()=>{
- const button=$("save-layout");button.disabled=true;say("Saving layout to your account…");
- try{const result=await call("home_layout_save",{layout});layout=normalise(result.layout);say("Saved. Your Home page will use this layout.");}
- catch(error){say(error.message||"Could not save layout.");}
- finally{button.disabled=false;}
-});
-$("reset-layout").addEventListener("click",()=>{layout=normalise(null);selected=null;syncPreview();renderLibrary();renderOverlays();say("Default layout restored. Save to apply it.");});
+saveButton.addEventListener("click",saveLayout);
+$("reset-layout").addEventListener("click",()=>{layout=normalise(null);selected=null;syncPreview();renderLibrary();renderOverlays();saveLayout();});
 iframe.addEventListener("load",()=>{if(layout){stageScale();syncPreview();renderOverlays();}});
 await initialise();
