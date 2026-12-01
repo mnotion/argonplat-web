@@ -23,7 +23,7 @@ function addWidget(type){
  if(layout.widgets.some(w=>w.type===type)){say("That widget is already on your home.");return;}
  const index=layout.widgets.length;
  const dims={heatmap:[110,630],tasks:[320,205],stopwatch:[390,100],subjects:[220,48],notes:[260,190],focus:[230,150],clock:[210,110],calendar:[240,190],weekly:[250,145],quote:[240,130]}[type];
- layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x:180+(index%3)*290,y:150+Math.floor(index/3)*210,w:dims[0],h:dims[1]});
+ const x=Math.min(1440-dims[0],180+(index%3)*290),y=Math.min(900-dims[1],150+Math.floor(index/3)*210);layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x,y,w:dims[0],h:dims[1]});
  syncPreview();renderOverlays();renderLibrary();say("Widget added. Save to apply it to Home.");
 }
 function renderLibrary(){
@@ -54,6 +54,7 @@ function syncPreview(){
   let el=map[widget.type];
   if(!el)el=ensureExtraWidget(widget);
   if(!el)continue;
+  el.hidden=false;
   el.dataset.editorWidgetId=widget.id;
   Object.assign(el.style,{position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",transform:"none",zIndex:"5",boxSizing:"border-box"});
  }
