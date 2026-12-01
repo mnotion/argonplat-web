@@ -83,9 +83,11 @@ function beginDrag(event,widget,mode,box){
   if(!drag)return;const dx=(e.clientX-drag.startX)/scale,dy=(e.clientY-drag.startY)/scale;
   if(mode==="move"){widget.x=Math.max(0,Math.min(1440-widget.w,Math.round(drag.initial.x+dx)));widget.y=Math.max(0,Math.min(900-widget.h,Math.round(drag.initial.y+dy)));}
   else{widget.w=Math.max(120,Math.min(1440-widget.x,Math.round(drag.initial.w+dx)));widget.h=Math.max(80,Math.min(900-widget.y,Math.round(drag.initial.h+dy)));}
-  syncPreview();renderOverlays();
+  syncPreview();
+  const current=iframe.contentWindow.CoolanasHomeLayout?.getElements()?.[widget.type];
+  if(current){const rect=current.getBoundingClientRect();Object.assign(box.style,{left:(rect.left*scale)+"px",top:(rect.top*scale)+"px",width:(rect.width*scale)+"px",height:(rect.height*scale)+"px"});}
  };
- const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);say("Layout changed. Save to apply it to Home.");};
+ const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);renderOverlays();say("Layout changed. Save to apply it to Home.");};
  window.addEventListener("pointermove",move);window.addEventListener("pointerup",end,{once:true});
 }
 async function initialise(){
