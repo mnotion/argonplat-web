@@ -98,8 +98,7 @@ function beginDrag(event,widget,mode,box){
   if(mode==="move"){widget.x=Math.max(0,Math.min(1440-widget.w,Math.round(drag.initial.x+dx)));widget.y=Math.max(0,Math.min(900-widget.h,Math.round(drag.initial.y+dy)));}
   else{widget.w=Math.max(widget.type==="heatmap"?80:120,Math.min(1440-widget.x,Math.round(drag.initial.w+dx)));widget.h=Math.max(widget.type==="subjects"?40:80,Math.min(900-widget.y,Math.round(drag.initial.h+dy)));}
   syncPreview();
-  const current=iframe.contentWindow.CoolanasHomeLayout?.getElements()?.[widget.type];
-  if(current){const rect=current.getBoundingClientRect();Object.assign(box.style,{left:(rect.left*scale)+"px",top:(rect.top*scale)+"px",width:(rect.width*scale)+"px",height:(rect.height*scale)+"px"});}
+  Object.assign(box.style,{left:(widget.x*scale)+"px",top:(widget.y*scale)+"px",width:(widget.w*scale)+"px",height:(widget.h*scale)+"px"});
  };
  const end=()=>{drag=null;window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",end);renderOverlays();saveLayout();};
  window.addEventListener("pointermove",move);window.addEventListener("pointerup",end,{once:true});
