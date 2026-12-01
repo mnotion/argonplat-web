@@ -94,9 +94,10 @@ async function initialise(){
  try{const result=await call("home_layout_get");layout=normalise(result.layout);say("Your layout is ready.");}
  catch(error){layout=normalise(null);say(error.message+" Using a temporary layout.");}
  await new Promise((resolve,reject)=>{if(iframe.contentDocument?.readyState==="complete")resolve();else{iframe.addEventListener("load",resolve,{once:true});iframe.addEventListener("error",reject,{once:true});}});
- await new Promise(resolve=>setTimeout(resolve,500));
+ for(let attempt=0;attempt<100&&!iframe.contentWindow.CoolanasHomeLayout;attempt++)
+  await new Promise(resolve=>setTimeout(resolve,100));
  const doc=iframe.contentDocument;
- if(!doc){say("Could not load the Home preview.");return;}
+ if(!doc||!iframe.contentWindow.CoolanasHomeLayout){say("The Home preview did not finish loading. Reload this editor.");return;}
  doc.documentElement.style.overflow="hidden";doc.body.style.pointerEvents="none";
  doc.querySelector(".site-topbar")?.remove();
  doc.querySelectorAll(".mail-popover,.profile-drawer,.profile-backdrop").forEach(el=>el.remove());
