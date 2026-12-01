@@ -8,22 +8,20 @@
   <title>Flashcards · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
+  <link rel="stylesheet" href="/css/flashcards.css?v=top-navigation-1">
+  <link rel="stylesheet" href="/css/site-navigation.css?v=1">
 </head>
 <body>
-  <main aria-label="Flashcards"></main>
-  <nav class="bottom-nav" aria-label="Main navigation">
-    <a class="nav-button" href="/dashboard.html" aria-label="Home" title="Home">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg>
-    </a>
-    <a class="nav-button" href="/flashcards.html" aria-label="Flashcards" title="Flashcards" aria-current="page">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3.5" width="13" height="16" rx="2"/><path d="M4 7.5v11a2 2 0 0 0 2 2h9"/><path d="M10 8h7M10 11.5h7M10 15h4"/></svg>
-    </a>
-    <a class="nav-button" href="/exhibitions.html" aria-label="Bucket" title="Bucket">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7"/><path d="M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z"/><path d="M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0"/></svg>
-    </a>
-    <a class="nav-button" href="/analytics.html" aria-label="Analytics" title="Analytics">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M19 7h-4"/><path d="M19 7v4"/></svg>
-    </a>
+  <header class="site-topbar">
+  <a class="site-brand" href="/dashboard.html">Coolanas</a>
+  <nav class="site-navigation" aria-label="Main navigation">
+    <a href="/dashboard.html" data-nav="home">Home</a>
+    <a href="/flashcards.html" data-nav="flashcards">Flashcards</a>
+    <a href="/exhibitions.html" data-nav="bucket">Bucket</a>
+    <a href="/analytics.html" data-nav="analytics">Analytics</a>
   </nav>
+  <span class="site-topbar-spacer" aria-hidden="true"></span>
+</header>
+  <main aria-label="Flashcards"></main>
 </body>
 </html>
