@@ -615,7 +615,7 @@ Deno.serve(async (req) => {
         if (!isRecord(widget) || typeof widget.id !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(widget.id) ||
             ids.has(widget.id) || !allowed.has(widget.type) ||
             ![widget.x,widget.y,widget.w,widget.h].every(value => typeof value === "number" && Number.isFinite(value)) ||
-            widget.x < 0 || widget.y < 0 || widget.w < (widget.type === "heatmap" ? 80 : 120) || widget.h < 80 ||
+            widget.x < 0 || widget.y < 0 || widget.w < (widget.type === "heatmap" ? 80 : 120) || widget.h < (widget.type === "subjects" ? 40 : 80) ||
             widget.x > 1440 || widget.y > 900 || widget.w > 1440 || widget.h > 900 ||
             widget.x + widget.w > 1440 || widget.y + widget.h > 900) {
           return json(400,{error:"A home widget has invalid layout data."});
