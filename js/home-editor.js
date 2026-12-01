@@ -80,9 +80,8 @@ function renderOverlays(){
   let el=api?.getElements()?.[widget.type];
   if(!el)el=doc.querySelector('[data-widget-id="'+CSS.escape(widget.id)+'"]');
   if(!el)continue;
-  const rect=el.getBoundingClientRect();
   const box=document.createElement("div");box.className="widget-outline"+(selected===widget.id?" selected":"");box.dataset.id=widget.id;box.dataset.label=definitions.find(x=>x[0]===widget.type)?.[1]||"Widget";
-  Object.assign(box.style,{left:(rect.left*scale)+"px",top:(rect.top*scale)+"px",width:(rect.width*scale)+"px",height:(rect.height*scale)+"px"});
+  Object.assign(box.style,{left:(widget.x*scale)+"px",top:(widget.y*scale)+"px",width:(widget.w*scale)+"px",height:(widget.h*scale)+"px"});
   box.addEventListener("pointerdown",event=>beginDrag(event,widget,"move",box));
   const remove=document.createElement("button");remove.type="button";remove.className="remove-widget";remove.textContent="×";remove.setAttribute("aria-label","Remove widget");remove.addEventListener("pointerdown",event=>event.stopPropagation());remove.addEventListener("click",event=>{event.stopPropagation();layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;selected=null;renderOverlays();renderLibrary();saveLayout();});
   const grip=document.createElement("span");grip.className="resize-grip";grip.addEventListener("pointerdown",event=>beginDrag(event,widget,"resize",box));box.append(remove,grip);
