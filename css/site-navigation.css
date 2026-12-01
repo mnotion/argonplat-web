@@ -55,7 +55,9 @@
   background:#f0f1f2;
   border-color:rgba(0,0,0,.055);
 }
-.site-topbar-spacer { justify-self:end; }
+.site-topbar-actions { justify-self:end; display:flex; align-items:center; gap:8px; min-width:0; }
+.site-topbar-actions .mail-button,.site-topbar-actions .profile-button { position:relative; inset:auto; z-index:90; flex:none; }
+.site-topbar-actions.global-top-controls { position:static; }
 html.dark-mode .site-topbar {
   background:rgba(24,24,24,.95);
   border-color:#383838;
@@ -72,6 +74,7 @@ html.dark-mode .site-navigation a[aria-current="page"] { color:#fff; background:
     gap:12px;
   }
   .site-brand { font-size:16px; }
+  .site-topbar-actions .mail-button,.site-topbar-actions .profile-button { width:34px; height:34px; }
   .site-navigation {
     justify-content:flex-end;
     gap:2px;
