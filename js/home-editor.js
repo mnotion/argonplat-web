@@ -69,7 +69,8 @@ function renderOverlays(){
   const box=document.createElement("div");box.className="widget-outline"+(selected===widget.id?" selected":"");box.dataset.id=widget.id;box.dataset.label=definitions.find(x=>x[0]===widget.type)?.[1]||"Widget";
   Object.assign(box.style,{left:(rect.left*scale)+"px",top:(rect.top*scale)+"px",width:(rect.width*scale)+"px",height:(rect.height*scale)+"px"});
   box.addEventListener("pointerdown",event=>beginDrag(event,widget,"move",box));
-  const grip=document.createElement("span");grip.className="resize-grip";grip.addEventListener("pointerdown",event=>beginDrag(event,widget,"resize",box));box.append(grip);
+  const remove=document.createElement("button");remove.type="button";remove.className="remove-widget";remove.textContent="×";remove.setAttribute("aria-label","Remove widget");remove.addEventListener("pointerdown",event=>event.stopPropagation());remove.addEventListener("click",event=>{event.stopPropagation();layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;selected=null;renderOverlays();renderLibrary();say("Widget removed. Save to apply it.");});
+  const grip=document.createElement("span");grip.className="resize-grip";grip.addEventListener("pointerdown",event=>beginDrag(event,widget,"resize",box));box.append(remove,grip);
   box.addEventListener("click",()=>{selected=widget.id;renderOverlays();});
   overlays.append(box);
  }
