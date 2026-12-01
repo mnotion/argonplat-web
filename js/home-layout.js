@@ -15,6 +15,9 @@ const TYPES={
   quote:{name:"Daily thought",w:240,h:130}
 };
 const STORAGE_PREFIX="coolanas-home-widget:";
+const widgetStyle=document.createElement("style");
+widgetStyle.textContent=".home-extra-widget{padding:16px;border:1px solid #e5e5e5;border-radius:16px;background:rgba(255,255,255,.94);box-shadow:0 5px 22px rgba(0,0,0,.06);overflow:auto;color:#171717}.home-extra-widget h2{margin:0 0 10px;font-size:16px;font-weight:650}.home-extra-widget-body{display:grid;gap:8px;font-size:13px}.home-extra-widget textarea{width:100%;height:calc(100% - 8px);min-height:70px;resize:none;border:1px solid #ddd;border-radius:9px;padding:9px;font:inherit}.home-extra-widget button{width:max-content;border:1px solid #ddd;border-radius:8px;background:#f8f8f8;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}.focus-widget-time,.clock-widget-time{font-size:28px;font-variant-numeric:tabular-nums}.home-extra-widget p{margin:0;color:#666}html.dark-mode .home-extra-widget{background:#242424;border-color:#444;color:#eee}html.dark-mode .home-extra-widget textarea,html.dark-mode .home-extra-widget button{background:#333;border-color:#555;color:#eee}";
+document.head.append(widgetStyle);
 function makeExtraWidget(widget){
   const card=document.createElement("section");
   card.className="home-extra-widget";
@@ -45,12 +48,19 @@ function makeExtraWidget(widget){
     const update=()=>time.textContent=new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
     update();setInterval(update,1000);
   }else if(widget.type==="calendar"){
-    const date=document.createElement("strong");date.className="calendar-widget-date";date.textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
-    const month=document.createElement("p");month.textContent=new Date().toLocaleDateString(undefined,{month:"long",year:"numeric"});
-    body.append(date,month);
+    const now=new Date(),monthLabel=document.createElement("strong");monthLabel.textContent=now.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+    const grid=document.createElement("div");grid.style.cssText="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px";
+    for(const day of ["M","T","W","T","F","S","S"]){const cell=document.createElement("span");cell.textContent=day;cell.style.color="#999";grid.append(cell);}
+    const first=(new Date(now.getFullYear(),now.getMonth(),1).getDay()+6)%7,days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    for(let i=0;i<first;i++)grid.append(document.createElement("span"));
+    for(let day=1;day<=days;day++){const cell=document.createElement("span");cell.textContent=String(day);cell.style.cssText="padding:3px;border-radius:5px";if(day===now.getDate())cell.style.background="#e8e8e8";grid.append(cell);}
+    body.append(monthLabel,grid);
   }else if(widget.type==="weekly"){
-    const total=document.createElement("strong");total.textContent="Study time";
-    const detail=document.createElement("p");detail.textContent="Your weekly study summary is available in Analytics.";
+    const total=document.createElement("strong");total.textContent="This week";
+    const detail=document.createElement("p");
+    let ms=0;try{const raw=JSON.parse(localStorage.getItem("coolanas-study-daily-time-v1:"+activeUserId)||"{}");for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");ms+=Number(raw[key])||0;}}catch{}
+    const hours=Math.floor(ms/3600000),minutes=Math.floor(ms%3600000/60000);
+    detail.textContent=hours+"h "+minutes+"m recorded in the last 7 days";
     body.append(total,detail);
   }else if(widget.type==="quote"){
     const quote=document.createElement("p");quote.textContent=["Small steps compound.","Make progress visible.","Focus on the next useful action.","Consistency beats intensity."][new Date().getDate()%4];
