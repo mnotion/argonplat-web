@@ -34,7 +34,7 @@ async function saveLayout(){if(!layout)return;if(saving){saveAgain=true;return;}
 function normalise(value){return {version:1,widgets:Array.isArray(value?.widgets)?value.widgets.map(w=>({...w})):base.map(w=>({...w}))};}
 function stageScale(){scale=Math.min(stage.clientWidth/1440,stage.clientHeight/900);iframe.style.left=((stage.clientWidth-1440*scale)/2)+"px";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
 function addWidget(type){
- if(layout.widgets.some(w=>w.type===type)){say("That widget is already on your home.");return;}
+ if(layout.widgets.some(w=>w.type===type)){return;}
  const index=layout.widgets.length;
  const dims={heatmap:[110,630],tasks:[320,205],stopwatch:[390,100],subjects:[220,48],notes:[260,190],focus:[230,150],clock:[210,110],calendar:[240,190],weekly:[250,145],quote:[240,130]}[type];
  const x=Math.min(1440-dims[0],180+(index%3)*290),y=Math.min(900-dims[1],150+Math.floor(index/3)*210);layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x,y,w:dims[0],h:dims[1]});
