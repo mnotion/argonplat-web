@@ -70,7 +70,7 @@ function syncPreview(){
   if(!el)continue;
   el.hidden=false;
   el.dataset.editorWidgetId=widget.id;
-  Object.assign(el.style,{position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",transform:"none",zIndex:"5",boxSizing:"border-box"});
+  for(const [property,value] of Object.entries({position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",inset:"auto",transform:"none",translate:"none",zIndex:"5",boxSizing:"border-box"}))el.style.setProperty(property,value,"important");
  }
 }
 function renderOverlays(){
