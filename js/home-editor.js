@@ -12,13 +12,26 @@ const base=[
  {id:"heatmap",type:"heatmap",x:20,y:205,w:110,h:630},
  {id:"stopwatch",type:"stopwatch",x:542,y:484,w:390,h:100},
  {id:"subjects",type:"subjects",x:635,y:575,w:220,h:48},
- {id:"tasks",type:"tasks",x:1125,y:420,w:320,h:205}
+ {id:"tasks",type:"tasks",x:1120,y:420,w:320,h:205}
 ];
 let layout=null,selected=null,scale=1,drag=null,saveTimer=null;
-const call=async(action,payload={})=>{const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action,...payload}});if(error||data?.error)throw new Error(data?.error||error.message);return data;};
+const call=async(action,payload={})=>{const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action,...payload}});
+ if(error){
+  let serverMessage="";
+  try {
+   const response=error.context;
+   if(response&&typeof response.clone==="function"){
+    const detail=await response.clone().json();
+    serverMessage=detail?.error||detail?.message||"";
+   }
+  } catch {}
+  throw new Error(serverMessage||error.message||"The storage request failed.");
+ }
+ if(data?.error)throw new Error(data.error);
+ return data;};
 function say(value){status.textContent=value;}
 function normalise(value){return {version:1,widgets:Array.isArray(value?.widgets)?value.widgets.map(w=>({...w})):base.map(w=>({...w}))};}
-function stageScale(){scale=Math.min(stage.clientWidth/1440,stage.clientHeight/900);iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
+function stageScale(){scale=stage.clientWidth/1440;stage.style.height=(900*scale)+"px";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
 function addWidget(type){
  if(layout.widgets.some(w=>w.type===type)){say("That widget is already on your home.");return;}
  const index=layout.widgets.length;
