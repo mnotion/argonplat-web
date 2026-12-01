@@ -70,7 +70,7 @@ function syncPreview(){
   if(!el)continue;
   el.hidden=false;
   el.dataset.editorWidgetId=widget.id;
-  for(const [property,value] of Object.entries({position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",inset:"auto",transform:"none",translate:"none",zIndex:"5",boxSizing:"border-box"}))el.style.setProperty(property,value,"important");
+  for(const [property,value] of Object.entries({position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",transform:"none",translate:"none",zIndex:"5",boxSizing:"border-box"}))el.style.setProperty(property,value,"important");
  }
 }
 function renderOverlays(){
@@ -94,6 +94,7 @@ function renderOverlays(){
 function beginDrag(event,widget,mode,box){
  event.preventDefault();event.stopPropagation();selected=widget.id;
  drag={id:widget.id,mode,startX:event.clientX,startY:event.clientY,initial:{x:widget.x,y:widget.y,w:widget.w,h:widget.h}};
+ const previewWidget=iframe.contentWindow.CoolanasHomeLayout?.getElements()?.[widget.type]||iframe.contentDocument?.querySelector(`[data-editor-widget-id="${CSS.escape(widget.id)}"],[data-widget-id="${CSS.escape(widget.id)}"]`);
  box.setPointerCapture(event.pointerId);box.classList.add("selected");
  const move=e=>{
   if(!drag)return;const dx=(e.clientX-drag.startX)/scale,dy=(e.clientY-drag.startY)/scale;
