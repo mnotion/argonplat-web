@@ -63,14 +63,28 @@ function ensureExtraWidget(widget){
 }
 function syncPreview(){
  const doc=iframe.contentDocument,api=iframe.contentWindow.CoolanasHomeLayout;
- if(!doc||!api)return;
+ if(!doc||!api||!layout)return;
  const map=api.getElements();
+ const activeByType=new Map(layout.widgets.map(widget=>[widget.type,widget]));
+ // Hide built-in dashboard widgets that are not part of the editor's current layout.
+ for(const [type,el] of Object.entries(map)){
+  if(!el||el.classList.contains("home-extra-widget"))continue;
+  if(!activeByType.has(type))el.hidden=true;
+ }
+ // Remove generated widgets that are no longer in the current layout. The dashboard
+ // itself may have rendered them from the previously saved layout before the editor loaded.
+ const activeIds=new Set(layout.widgets.map(widget=>widget.id));
+ doc.querySelectorAll(".home-extra-widget").forEach(el=>{
+  const id=el.dataset.homeWidgetId||el.dataset.widgetId||el.dataset.editorWidgetId;
+  if(id&&!activeIds.has(id))el.remove();
+ });
  for(const widget of layout.widgets){
   let el=map[widget.type];
   if(!el)el=ensureExtraWidget(widget);
   if(!el)continue;
   el.hidden=false;
   el.dataset.editorWidgetId=widget.id;
+  el.dataset.homeWidgetId=widget.id;
   for(const [property,value] of Object.entries({position:"fixed",left:widget.x+"px",top:widget.y+"px",width:widget.w+"px",height:widget.h+"px",right:"auto",bottom:"auto",transform:"none",translate:"none",zIndex:"5",boxSizing:"border-box"}))el.style.setProperty(property,value,"important");
  }
 }
@@ -106,7 +120,7 @@ function renderOverlays(){
    event.stopPropagation();
    layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);
    if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;
-   selected=null;renderOverlays();renderLibrary();markDirty();
+   selected=null;syncPreview();renderOverlays();renderLibrary();markDirty();
   });
   const grip=document.createElement("span");
   grip.className="resize-grip";
