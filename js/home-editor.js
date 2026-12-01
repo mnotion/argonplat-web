@@ -3,7 +3,7 @@ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
 const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);
-const iframe=$("home-preview"),stage=$("preview-stage"),overlays=$("widget-overlays"),saveButton=$("save-layout");
+const iframe=$("home-preview"),stage=$("preview-stage"),overlays=$("widget-overlays"),saveButton=$("save-layout"),saveStatus=$("save-status");
 const definitions=[
  ["heatmap","Year heatmap","▦"],["tasks","Task list","☷"],["stopwatch","Stopwatch","◷"],["subjects","Subjects","●"],
  ["notes","Quick notes","✎"],["focus","Focus countdown","◴"],["clock","Live clock","◉"],["calendar","Mini calendar","▣"],["weekly","Weekly study","▥"],["quote","Daily thought","✦"]
@@ -14,7 +14,7 @@ const base=[
  {id:"subjects",type:"subjects",x:635,y:575,w:220,h:48},
  {id:"tasks",type:"tasks",x:1120,y:420,w:320,h:205}
 ];
-let layout=null,selected=null,scale=1,drag=null,saving=false,saveAgain=false;
+let layout=null,selected=null,scale=1,drag=null,saving=false,dirty=false,revision=0;
 const call=async(action,payload={})=>{const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action,...payload}});
  if(error){
   let serverMessage="";
@@ -29,8 +29,9 @@ const call=async(action,payload={})=>{const {data,error}=await supabase.function
  }
  if(data?.error)throw new Error(data.error);
  return data;};
-function setSaveState(state){saveButton.textContent=state==="saved"?"✓":state==="saving"?"↻":"!";saveButton.dataset.state=state;saveButton.title=state==="saved"?"All changes saved":state==="saving"?"Saving changes…":"Save failed — click to retry";}
-async function saveLayout(){if(!layout)return;if(saving){saveAgain=true;return;}saving=true;setSaveState("saving");do{saveAgain=false;const snapshot=JSON.parse(JSON.stringify(layout));try{const result=await call("home_layout_save",{layout:snapshot});if(!saveAgain)layout=normalise(result.layout);setSaveState("saved");}catch(error){setSaveState("error");console.error("Home layout autosave failed:",error);break;}}while(saveAgain);saving=false;}
+function setSaveState(state){saveButton.dataset.state=state;saveButton.disabled=state==="saving";saveButton.textContent=state==="saved"?"✓":state==="saving"?"":state==="error"?"Retry save":"Save changes";saveButton.title=state==="saved"?"All changes saved":state==="saving"?"Saving changes…":state==="error"?"Save failed — click to retry":"Save your home layout";if(saveStatus){saveStatus.textContent=state==="saved"?"All changes saved":state==="saving"?"Saving…":state==="error"?"Could not save":"Unsaved changes";saveStatus.dataset.state=state;}}
+function markDirty(){dirty=true;revision++;setSaveState("unsaved");}
+async function saveLayout(){if(!layout||saving||!dirty)return;saving=true;const savedRevision=revision;const snapshot=JSON.parse(JSON.stringify(layout));setSaveState("saving");saveButton.classList.remove("save-success");try{const result=await call("home_layout_save",{layout:snapshot});if(revision===savedRevision){layout=normalise(result.layout);dirty=false;setSaveState("saved");saveButton.classList.remove("save-success");void saveButton.offsetWidth;saveButton.classList.add("save-success");}else{setSaveState("unsaved");}}catch(error){setSaveState("error");console.error("Home layout save failed:",error);}finally{saving=false;if(dirty&&revision===savedRevision)setSaveState("unsaved");}}
 function normalise(value){return {version:1,widgets:Array.isArray(value?.widgets)?value.widgets.map(w=>({...w})):base.map(w=>({...w}))};}
 function stageScale(){scale=stage.clientWidth/1440;iframe.style.left="0px";iframe.style.top="0px";iframe.style.transformOrigin="top left";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
 function addWidget(type){
@@ -38,7 +39,7 @@ function addWidget(type){
  const index=layout.widgets.length;
  const dims={heatmap:[110,630],tasks:[320,205],stopwatch:[390,100],subjects:[220,48],notes:[260,190],focus:[230,150],clock:[210,110],calendar:[240,190],weekly:[250,145],quote:[240,130]}[type];
  const x=Math.min(1440-dims[0],180+(index%3)*290),y=Math.min(900-dims[1],150+Math.floor(index/3)*210);layout.widgets.push({id:type+"-"+Date.now().toString(36),type,x,y,w:dims[0],h:dims[1]});
- syncPreview();renderOverlays();renderLibrary();saveLayout();
+ syncPreview();renderOverlays();renderLibrary();markDirty();
 }
 function renderLibrary(){
  const root=$("widget-options");root.replaceChildren();
@@ -105,7 +106,7 @@ function renderOverlays(){
    event.stopPropagation();
    layout.widgets=layout.widgets.filter(item=>item.id!==widget.id);
    if(el.classList.contains("home-extra-widget"))el.remove();else el.hidden=true;
-   selected=null;renderOverlays();renderLibrary();saveLayout();
+   selected=null;renderOverlays();renderLibrary();markDirty();
   });
   const grip=document.createElement("span");
   grip.className="resize-grip";
@@ -148,7 +149,7 @@ function beginDrag(event,widget,mode,box,previewWidget){
   window.removeEventListener("pointerup",finish);
   window.removeEventListener("pointercancel",finish);
   renderOverlays();
-  saveLayout();
+  markDirty();
  };
  window.addEventListener("pointermove",move);
  window.addEventListener("pointerup",finish);
@@ -171,6 +172,6 @@ async function initialise(){
  window.addEventListener("resize",()=>{stageScale();renderOverlays();});
 }
 saveButton.addEventListener("click",saveLayout);
-$("reset-layout").addEventListener("click",()=>{layout=normalise(null);selected=null;syncPreview();renderLibrary();renderOverlays();saveLayout();});
+$("reset-layout").addEventListener("click",()=>{layout=normalise(null);selected=null;syncPreview();renderLibrary();renderOverlays();markDirty();});
 iframe.addEventListener("load",()=>{if(layout){stageScale();syncPreview();renderOverlays();}});
 await initialise();
