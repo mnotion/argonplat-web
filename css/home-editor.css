@@ -22,8 +22,6 @@ button{font:inherit;cursor:pointer}
 .widget-option:disabled{opacity:.4;cursor:not-allowed}
 .widget-option .plus{margin-left:auto;font-size:18px;color:#888}
 .preview-wrap{min-width:0}
-.preview-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 10px}
-.preview-label strong{font-size:13px}.preview-label span{color:#888;font-size:11px}
 .preview-stage{position:relative;width:100%;height:min(72vh,790px);min-height:520px;overflow:hidden;border:1px solid rgba(255,255,255,.9);border-radius:18px;background:#ddd;box-shadow:0 10px 34px rgba(0,0,0,.06)}
 .preview-stage iframe{position:absolute;left:0;top:0;width:1440px;height:900px;border:0;transform-origin:top left;pointer-events:none;background:#ddd}
 .widget-overlays{position:absolute;inset:0;pointer-events:none}
@@ -33,6 +31,6 @@ button{font:inherit;cursor:pointer}
 .widget-outline.selected:after{opacity:1}
 .remove-widget{position:absolute;right:7px;top:7px;width:21px;height:21px;padding:0;border:0;border-radius:50%;background:rgba(25,25,25,.82);color:#fff;font-size:17px;line-height:19px;cursor:pointer;opacity:0;transition:opacity .12s ease}.widget-outline.selected .remove-widget{opacity:1}.resize-grip{position:absolute;right:-5px;bottom:-5px;width:14px;height:14px;border:2px solid #fff;border-radius:4px;background:#4f83e8;cursor:nwse-resize;touch-action:none}
 @media(max-width:900px){.editor-heading{align-items:flex-start;flex-direction:column}.editor-workspace{grid-template-columns:1fr}.widget-library{order:2}.widget-options{grid-template-columns:repeat(2,minmax(0,1fr))}.preview-stage{height:65vh;min-height:450px}}
-@media(max-width:540px){.editor-shell{padding:20px 10px}.editor-actions{width:100%}.preview-label{align-items:flex-start;flex-direction:column}.widget-options{grid-template-columns:1fr}.preview-stage{height:58vh;min-height:380px}}
+@media(max-width:540px){.editor-shell{padding:20px 10px}.editor-actions{width:100%}.widget-options{grid-template-columns:1fr}.preview-stage{height:58vh;min-height:380px}}
 html.dark-mode .widget-library{background:rgba(35,36,40,.9);border-color:#444}
 html.dark-mode .widget-option,html.dark-mode .secondary{background:#292a2e;border-color:#444;color:#eee}
