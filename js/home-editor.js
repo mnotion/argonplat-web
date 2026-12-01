@@ -29,7 +29,8 @@ const call=async(action,payload={})=>{const {data,error}=await supabase.function
  }
  if(data?.error)throw new Error(data.error);
  return data;};
-function say(value){status.textContent=value;}
+function setSaveState(state){saveButton.textContent=state==="saved"?"✓":state==="saving"?"↻":"!";saveButton.dataset.state=state;saveButton.title=state==="saved"?"All changes saved":state==="saving"?"Saving changes…":"Save failed — click to retry";}
+async function saveLayout(){if(!layout)return;if(saving){saveAgain=true;return;}saving=true;setSaveState("saving");do{saveAgain=false;const snapshot=JSON.parse(JSON.stringify(layout));try{const result=await call("home_layout_save",{layout:snapshot});if(!saveAgain)layout=normalise(result.layout);setSaveState("saved");}catch(error){setSaveState("error");console.error("Home layout autosave failed:",error);break;}}while(saveAgain);saving=false;}
 function normalise(value){return {version:1,widgets:Array.isArray(value?.widgets)?value.widgets.map(w=>({...w})):base.map(w=>({...w}))};}
 function stageScale(){scale=stage.clientWidth/1440;stage.style.height=(900*scale)+"px";iframe.style.transform="scale("+scale+")";iframe.style.width="1440px";iframe.style.height="900px";}
 function addWidget(type){
