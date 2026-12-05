@@ -877,7 +877,6 @@ function appendPeriodSubjectPie(container,entries) {
 
 const dailyGraph={width:900,height:340,left:54,right:22,top:18,bottom:48,maxMinutes:60};
 const weeklyGraph={width:900,height:340,left:54,right:22,top:18,bottom:48};
-let dailyPlanPreview=null;
 let weeklyPlanPreview=null;
 function dailyGraphSelection(event) {
   const svg=$("daily-plan-chart"),rect=svg.getBoundingClientRect();
@@ -924,24 +923,16 @@ function renderDailyPlanGraph() {
     const x=left+(index+.5)*slot-barWidth/2;
     const value=Math.max(0,Number(minutes)||0),barHeight=value/maxMinutes*plotHeight;
     if(value>0)createAnalyticsSvgNode("rect",{x,y:baseY-barHeight,width:barWidth,height:barHeight,rx:4,class:"plan-bar"},svg);
-    if(dailyPlanPreview&&dailyPlanPreview.index===index&&!dailyPlan.locked) {
-      const previewHeight=dailyPlanPreview.minutes/maxMinutes*plotHeight;
-      if(previewHeight>0)createAnalyticsSvgNode("rect",{x,y:baseY-previewHeight,width:barWidth,height:previewHeight,rx:4,class:"plan-preview-bar"},svg);
-    }
   });
   for(const hour of [0,6,12,18,23]) {
     const x=left+(hour+.5)*slot;
     const label=createAnalyticsSvgNode("text",{x,y:height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);
     label.textContent=String(hour).padStart(2,"0")+":00";
   }
-  const toggle=$("daily-plan-toggle");
-  if(toggle)toggle.textContent=dailyPlan.locked?"Edit plan":"Lock plan";
   const status=$("daily-plan-status");
   if(status) {
-    status.textContent=dailyPlan.locked
-      ?"Plan locked. Select Edit plan to change the target."
-      :"Editing plan · hover over an hour to preview its height, then click to set it.";
-    status.dataset.mode=dailyPlan.locked?"locked":"editing";
+    status.textContent="Your hourly targets are managed in Settings → Planner. This chart is read-only.";
+    status.dataset.mode="readonly";
   }
 }
 function weeklyGraphSelection(event) {
@@ -1018,39 +1009,7 @@ function renderWeeklyStudyTimeGraph(days) {
 }
 function bindPlanGraphControls() {
   bindWeeklySessionDurationControl();
-  const dailySvg=$("daily-plan-chart");
-  if(dailySvg&&!dailySvg.dataset.bound) {
-    dailySvg.dataset.bound="true";
-    dailySvg.addEventListener("pointermove",event=>{
-      if(dailyPlan.locked)return;
-      dailyPlanPreview=dailyGraphSelection(event);
-      renderDailyPlanGraph();
-    });
-    dailySvg.addEventListener("pointerleave",()=>{
-      if(dailyPlanPreview){dailyPlanPreview=null;renderDailyPlanGraph();}
-    });
-    dailySvg.addEventListener("click",event=>{
-      if(dailyPlan.locked)return;
-      const selection=dailyGraphSelection(event);if(!selection)return;
-      dailyPlan.values[selection.index]=selection.minutes;
-      dailyPlan.updatedAt=new Date().toISOString();
-      dailyPlanPreview=null;
-      cachePlansLocally();queuePlanSync();
-      renderDailyPlanGraph();
-    });
-  }
-  const toggle=$("daily-plan-toggle");
-  if(toggle&&!toggle.dataset.bound) {
-    toggle.dataset.bound="true";
-    toggle.addEventListener("click",()=>{
-      dailyPlan.locked=!dailyPlan.locked;
-      dailyPlan.updatedAt=new Date().toISOString();
-      dailyPlanPreview=null;
-      cachePlansLocally();if(activeDailyDateKey)persistActiveDailyDatePlan();queuePlanSync(0);
-      renderDailyPlanGraph();
-      if(selectedCalendarDate)renderCalendarDetails();
-    });
-  }
+  // The Study > Daily planner is a read-only mirror of Settings > Planner.
   const weeklySvg=$("weekly-sessions-chart");
   if(weeklySvg&&!weeklySvg.dataset.bound) {
     weeklySvg.dataset.bound="true";
