@@ -1749,7 +1749,7 @@ html.dark-mode .calendar-card {
 }
 
 /* Calendar month card: visibly framed and centred in the analytics content column. */
-#section-calendar > .calendar-card {
+#study-view-daily > .calendar-card {
   display:block !important;
   box-sizing:border-box !important;
   width:100% !important;
@@ -1761,20 +1761,20 @@ html.dark-mode .calendar-card {
   background:#fff !important;
   box-shadow:0 2px 10px rgba(20,35,60,.045) !important;
 }
-#section-calendar > .calendar-card .calendar-toolbar {
+#study-view-daily > .calendar-card .calendar-toolbar {
   width:100%;
   margin:0 0 18px;
 }
-#section-calendar > .calendar-card .calendar-grid {
+#study-view-daily > .calendar-card .calendar-grid {
   width:100%;
 }
-html.dark-mode #section-calendar > .calendar-card {
+html.dark-mode #study-view-daily > .calendar-card {
   background:#252a32 !important;
   border-color:#424a56 !important;
   box-shadow:0 2px 10px rgba(0,0,0,.18) !important;
 }
 @media(max-width:640px) {
-  #section-calendar > .calendar-card {padding:14px 12px 16px !important}
+  #study-view-daily > .calendar-card {padding:14px 12px 16px !important}
 }
 
 /* Keep the analytics shell centred in the available page viewport. */
@@ -2292,7 +2292,7 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 #section-planner .planner-score-card .daily-congruency-scoreline {margin:0}
 #section-planner .planner-score-card p {margin:7px 0 0}
 
-#section-calendar .calendar-card {margin-bottom:20px}
+#study-view-daily .calendar-card {margin-bottom:20px}
 .daily-selected-overview {margin-top:20px}
 .daily-overview-heading {display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
 .daily-overview-heading h3 {margin:0}
@@ -2312,4 +2312,9 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 @media(max-width:700px){.daily-overview-grid{grid-template-columns:1fr}.daily-selected-heatmap{gap:2px}.daily-heat-hour{height:24px}}
 
 /* Daily date view replaces the legacy calendar task-detail panel. */
-#section-calendar .calendar-details {display:none !important}
+#study-view-daily .calendar-details {display:none !important}
+
+/* The date calendar and selected-day planner live within Study > Daily. */
+#study-view-daily .daily-date-workspace {display:flex;flex-direction:column;gap:20px}
+#study-view-daily .calendar-card {width:100%;max-width:100%}
+#study-view-daily .daily-selected-overview {margin-top:0}
