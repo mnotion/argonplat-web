@@ -1024,7 +1024,7 @@ function renderDailySection() {
   const totalNode=$("daily-total");if(totalNode)totalNode.textContent=formatCalendarTime(total);
   const count=$("daily-subject-count");if(count)count.textContent=String(subjectEntries.length);
   const hourly=$("daily-hourly-chart");
-  if(hourly){hourly.replaceChildren();renderCalendarHourlyGraph(hourly,todayKey);}
+  if(hourly){hourly.replaceChildren();renderCalendarHourlyGraph(hourly,todayKey,60 * 60 * 1000);}
   const list=$("daily-subjects");if(list)appendPeriodSubjectPie(list,subjectEntries);
 }
 function renderWeeklySection() {
@@ -1168,7 +1168,7 @@ async function saveCalendarDaySnapshot(date, tasks, locked = false) {
   calendarTaskDays.sort((a,b) => String(a.date).localeCompare(String(b.date)));
   return data.snapshot;
 }
-function renderCalendarHourlyGraph(panel, dateKey) {
+function renderCalendarHourlyGraph(panel, dateKey, fixedMax = null) {
   const chart = document.createElement("section");
   chart.className = "calendar-hourly-chart";
   const title = document.createElement("h3");
@@ -1189,7 +1189,7 @@ function renderCalendarHourlyGraph(panel, dateKey) {
   for (let hour = 0; hour < 24; hour++)
     values.push(Math.max(0, Number(dayHours[hour]) || 0));
   const halfHour = 30 * 60 * 1000,
-        max = Math.max(halfHour, Math.ceil(Math.max(...values) / halfHour) * halfHour);
+        max = fixedMax || Math.max(halfHour, Math.ceil(Math.max(...values) / halfHour) * halfHour);
   const left = 48, right = 700, top = 18, bottom = 218;
   function formatHourlyDuration(ms) {
     const minutes = Math.round(ms / 60000), hours = Math.floor(minutes / 60),
