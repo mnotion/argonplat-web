@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f7f7f7">
   <title>Analytics · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/analytics.css?v=daily-congruency-1">
+  <link rel="stylesheet" href="/css/analytics.css?v=weekly-consistency-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
 </head>
@@ -55,6 +55,7 @@
                 <article class="monthly-overview-stat"><span>Days studied</span><strong id="monthly-overview-days">—</strong></article>
                 <article class="monthly-overview-stat"><span>Daily average</span><strong id="monthly-overview-average">—</strong></article>
                 <article class="monthly-overview-stat"><span>Best study day</span><strong id="monthly-overview-best">—</strong></article>
+                <article class="monthly-overview-stat"><span>Monthly consistency</span><strong id="monthly-overview-consistency">Plan something</strong></article>
               </div>
             </section>
           </div>
@@ -110,6 +111,10 @@
             <strong id="daily-congruency-value">—</strong><span class="daily-congruency-percent">%</span><span class="daily-congruency-label">Congruent</span>
           </div>
           <p id="daily-congruency-caption">Lock your daily plan to calculate congruency.</p>
+          <div class="weekly-consistency-scoreline">
+            <strong id="weekly-consistency-value">Plan something</strong><span>Consistent</span>
+          </div>
+          <p id="weekly-consistency-caption">Set your planned sessions for the week.</p>
         </div>
         <div class="period-panel plan-panel">
           <div class="plan-panel-heading">
@@ -131,6 +136,17 @@
             <svg id="weekly-sessions-chart" viewBox="0 0 900 340" role="img" aria-label="Editable planned session count for each day of the week"></svg>
           </div>
           <p id="weekly-plan-status" class="plan-status" aria-live="polite">Click the y-axis label to change its maximum.</p>
+          <div class="weekly-session-duration">
+            <label for="weekly-session-duration-value">Time needed for one session</label>
+            <div class="weekly-session-duration-controls">
+              <input id="weekly-session-duration-value" type="number" min="1" max="1440" step="1" value="60" inputmode="numeric">
+              <select id="weekly-session-duration-unit" aria-label="Session duration unit">
+                <option value="minutes" selected>Minutes</option>
+                <option value="hours">Hours</option>
+              </select>
+              <span class="weekly-session-duration-hint">Actual sessions are calculated from your recorded study time.</span>
+            </div>
+          </div>
         </div>
         
       </section>
@@ -156,7 +172,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/analytics.js?v=daily-congruency-1"></script>
+  <script type="module" src="/js/analytics.js?v=weekly-consistency-1"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 </body>
 </html>
