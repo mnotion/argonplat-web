@@ -61,7 +61,7 @@ async function savePlanVersion(type,plan,effectiveDate){
  const payload={action:"analytics_sync",records:[],snapshot:{planChange:{
   type,plan:JSON.parse(JSON.stringify(plan)),effectiveAt:effectiveDate.toISOString(),timeZone
  }}};
- planSaveQueue=planSaveQueue.then(async()=>{
+ planSaveQueue=planSaveQueue.catch(()=>{}).then(async()=>{
   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:payload});
   if(error||data?.error)throw new Error(data?.error||error?.message||"Could not save the planner version.");
   if(Array.isArray(data.dailyPlanVersions))dailyPlanVersions=data.dailyPlanVersions;
@@ -84,14 +84,14 @@ async function migrateLegacyPlans(data){
   const legacyDates=readJSON(dailyDatePlansKey,{});
   const baseline=normaliseDaily(legacyDates[todayKey])||normaliseDaily(data.dailyPlan)||normaliseDaily(readJSON(dailyPlanKey,null));
   if(baseline&&(baseline.locked||baseline.values.some(v=>v>0))){
-   if(!await savePlanVersion("daily",baseline,today))return;
+   if(!await savePlanVersion("daily",baseline,nextMinute()))return;
   }
   const future=Object.entries(legacyDates).filter(([key,value])=>key>todayKey&&normaliseDaily(value)).sort(([a],[b])=>a.localeCompare(b));
   for(const [key,value] of future)if(!await savePlanVersion("daily",normaliseDaily(value),dateFromKey(key)))break;
  }
  if(!weeklyPlanVersions.length){
   const legacy=normaliseWeekly(data.weeklyPlan)||normaliseWeekly(readJSON(weeklyPlanKey,null));
-  if(legacy&&legacy.sessions.some(v=>v>0))await savePlanVersion("weekly",legacy,today);
+  if(legacy&&legacy.sessions.some(v=>v>0))await savePlanVersion("weekly",legacy,nextMinute());
  }
 }
 function svgNode(tag,attrs,parent){
@@ -338,7 +338,7 @@ async function load(){
   dailyPlan=normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily();
   weeklyPlan=normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly();
  }
- dailyPlan=normaliseDaily(dailyPlanAt(selectedDate.getTime()))||dailyPlan;
+ dailyPlan=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
  bind();renderDuration();renderDaily();renderWeekly();
 }
 await load();
