@@ -1824,7 +1824,8 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   else{const limit=dateKey===todayKey?new Date().getHours():24;let plannedMs=0,shortfallMs=0,surplusMs=0;for(let hour=0;hour<limit;hour++){const target=Math.max(0,Number(dailyPlan.values[hour])||0)*60000,actual=Math.max(0,Number(dayHours[hour])||0);plannedMs+=target;if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;}if(plannedMs<=0){score.textContent="—";caption.textContent="Congruency appears after the first planned hour has finished.";}else{const result=Math.max(0,Math.round(100-shortfallMs/plannedMs*100+surplusMs/60000));score.textContent=result+"%";const details=[];if(shortfallMs>0)details.push(Math.round(shortfallMs/60000)+"m below plan");if(surplusMs>0)details.push(Math.round(surplusMs/60000)+"m extra");caption.textContent=details.length?details.join(" · "):"Recorded time matches the plan for completed hours.";saveDailyCongruencySnapshot(dateKey,result);}}
   renderDailyPlanGraph();
 }
-\nfunction removeCalendarTask(task) {
+
+function removeCalendarTask(task) {
   calendarTasks = calendarTasks.filter(item => item.id !== task.id);
   queueCalendarTasksSync();
   const todayKey = calendarDateKey(new Date());
