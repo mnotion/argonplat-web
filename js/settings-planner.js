@@ -191,6 +191,7 @@ function bind(){
  $("settings-daily-plan-date").addEventListener("change",event=>{
   const next=new Date(event.target.value+"T00:00:00");if(Number.isNaN(next.getTime()))return;
   datePlans[dateKey(selectedDate)]=JSON.parse(JSON.stringify(dailyPlan));
+  localStorage.setItem(dailyDatePlansKey,JSON.stringify(datePlans));
   selectedDate=next;dailyPlan=readDatePlan(dateKey(selectedDate));dailyPreview=null;renderDaily();
  });
  const weekly=$("settings-weekly-sessions-chart");
