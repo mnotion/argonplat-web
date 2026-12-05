@@ -542,7 +542,7 @@ function setupStudyStopwatch() {
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
       localStorage.setItem(dailyKey, JSON.stringify(daily));
-      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
+      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
       localStorage.setItem("coolanas-study-daily-subjects-v1:" + activeAccountId, JSON.stringify(dailySubjects));
       localStorage.setItem("coolanas-study-daily-hours-v1:" + activeAccountId, JSON.stringify(dailyHours));
       const monthly = {};
@@ -686,7 +686,12 @@ function setupStudyStopwatch() {
       render();
     }
   }
-  timeEl.addEventListener("click", () => toggleButton.click());\n  timeEl.setAttribute("role","button");\n  timeEl.setAttribute("tabindex","0");\n  timeEl.setAttribute("aria-label","Start or pause study timer");\n  timeEl.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleButton.click();}});\n  toggleButton.addEventListener("click", async () => {
+  timeEl.addEventListener("click", () => toggleButton.click());
+  timeEl.setAttribute("role","button");
+  timeEl.setAttribute("tabindex","0");
+  timeEl.setAttribute("aria-label","Start or pause study timer");
+  timeEl.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleButton.click();}});
+  toggleButton.addEventListener("click", async () => {
     const subjectState = window.coolanasSubjectState;
     if (!subjectState?.ready) return;
     if (!state.startedAt && !subjectState.selected) {
