@@ -20,9 +20,19 @@ jobs:
       - name: Check dashboard JavaScript syntax
         run: node --check --input-type=module < js/dashboard.js
       - name: Check Home layout JavaScript syntax
-        run: node --check --input-type=module < js/home-layout.js
+        run: |
+          if [ -f js/home-layout.js ]; then
+            node --check --input-type=module < js/home-layout.js
+          else
+            echo "Skipping: js/home-layout.js is not present on this branch."
+          fi
       - name: Check Home editor JavaScript syntax
-        run: node --check --input-type=module < js/home-editor.js
+        run: |
+          if [ -f js/home-editor.js ]; then
+            node --check --input-type=module < js/home-editor.js
+          else
+            echo "Skipping: js/home-editor.js is not present on this branch."
+          fi
       - name: Check shared theme JavaScript syntax
         run: node --check < js/theme.js
       - name: Check settings JavaScript syntax

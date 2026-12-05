@@ -202,6 +202,9 @@ let planSyncPromise=null;
 function queuePlanSync(delay=700) {
   cachePlansLocally();
   localStorage.setItem(planSyncPendingKey,"1");
+  const dailyStatus=$("daily-plan-status"),weeklyStatus=$("weekly-plan-status");
+  if(dailyStatus)dailyStatus.dataset.sync="pending";
+  if(weeklyStatus)weeklyStatus.dataset.sync="pending";
   if(planSyncTimer)clearTimeout(planSyncTimer);
   planSyncTimer=setTimeout(()=>{planSyncTimer=null;void flushPlanSync();},Math.max(0,delay));
 }
@@ -217,15 +220,17 @@ async function flushPlanSync() {
       const current=JSON.stringify({dailyPlan,weeklyPlan});
       if(current===JSON.stringify(snapshot)) {
         localStorage.removeItem(planSyncPendingKey);
-        const dailyStatus=$("daily-plan-status");
+        const dailyStatus=$("daily-plan-status"),weeklyStatus=$("weekly-plan-status");
         if(dailyStatus)dailyStatus.dataset.sync="saved";
+        if(weeklyStatus)weeklyStatus.dataset.sync="saved";
       } else {
         queuePlanSync(250);
       }
     } catch(error) {
       console.warn("Could not sync analytics plans:",error);
-      const dailyStatus=$("daily-plan-status");
+      const dailyStatus=$("daily-plan-status"),weeklyStatus=$("weekly-plan-status");
       if(dailyStatus)dailyStatus.dataset.sync="pending";
+      if(weeklyStatus)weeklyStatus.dataset.sync="pending";
       if(planSyncTimer)clearTimeout(planSyncTimer);
       planSyncTimer=setTimeout(()=>{planSyncTimer=null;void flushPlanSync();},5000);
     } finally {
@@ -769,7 +774,7 @@ function appendPeriodSubjectPie(container,entries) {
   const svg=createAnalyticsSvgNode("svg",{viewBox:"0 0 220 220",role:"img","aria-label":"Subject study time distribution"});
   const palette=["#397fe0","#e8bd5b","#ad8bce","#56ad91","#e58b76","#65a8c7","#9aa4b2","#c27c9c"];
   let angle=-Math.PI/2;
-  usable.forEach(([name,duration,index])=>{
+  usable.forEach(([name,duration],index)=>{
     const fraction=Math.max(0,Number(duration)||0)/total;
     const next=angle+fraction*Math.PI*2;
     const color=calendarSubjectColours[name]||palette[index%palette.length];
@@ -807,9 +812,9 @@ function dailyGraphSelection(event) {
   const x=(event.clientX-rect.left)/rect.width*dailyGraph.width;
   const y=(event.clientY-rect.top)/rect.height*dailyGraph.height;
   const plotWidth=dailyGraph.width-dailyGraph.left-dailyGraph.right;
-  const step=plotWidth/23;
-  if(x<dailyGraph.left-step*.55||x>dailyGraph.width-dailyGraph.right+step*.55)return null;
-  const hour=Math.max(0,Math.min(23,Math.round((x-dailyGraph.left)/step)));
+  const slot=plotWidth/24;
+  if(x<dailyGraph.left||x>dailyGraph.width-dailyGraph.right)return null;
+  const hour=Math.max(0,Math.min(23,Math.floor((x-dailyGraph.left)/slot)));
   const plotHeight=dailyGraph.height-dailyGraph.top-dailyGraph.bottom;
   const ratio=1-Math.max(0,Math.min(1,(y-dailyGraph.top)/plotHeight));
   const minutes=Math.max(0,Math.min(60,Math.round(ratio*60/5)*5));
