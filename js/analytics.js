@@ -100,6 +100,55 @@ function readDailySubjects() {
     return {};
   }
 }
+function defaultDailyPlan() {
+  return {version:1,values:Array(24).fill(0),locked:false,updatedAt:null};
+}
+function defaultWeeklyPlan() {
+  return {version:1,sessions:Array(7).fill(0),axisMax:5,updatedAt:null};
+}
+function normaliseDailyPlan(value) {
+  if (!value || !Array.isArray(value.values) || value.values.length !== 24) return null;
+  return {
+    version:1,
+    values:value.values.map(item => Math.max(0,Math.min(60,Math.round((Number(item)||0)/5)*5))),
+    locked:value.locked === true,
+    updatedAt:typeof value.updatedAt === "string" ? value.updatedAt : null
+  };
+}
+function normaliseWeeklyPlan(value) {
+  if (!value || !Array.isArray(value.sessions) || value.sessions.length !== 7) return null;
+  const sessions=value.sessions.map(item=>Math.max(0,Math.min(30,Math.round(Number(item)||0))));
+  const requestedMax=Math.max(1,Math.min(30,Math.round(Number(value.axisMax)||5)));
+  return {
+    version:1,
+    sessions,
+    axisMax:Math.max(requestedMax,...sessions,1),
+    updatedAt:typeof value.updatedAt === "string" ? value.updatedAt : null
+  };
+}
+const dailyPlanCacheKey=accountKey("coolanas-study-daily-plan-v1");
+const weeklyPlanCacheKey=accountKey("coolanas-study-weekly-plan-v1");
+const planSyncPendingKey=accountKey("coolanas-study-plans-pending-v1");
+function readPlanCache(key,normalise,fallback) {
+  try {
+    const saved=JSON.parse(localStorage.getItem(key)||"null");
+    return normalise(saved)||fallback();
+  } catch {
+    return fallback();
+  }
+}
+let dailyPlan=readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan);
+let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
+function hasDailyPlanContent(plan) {
+  return Boolean(plan && (plan.locked || plan.values.some(value=>value>0)));
+}
+function hasWeeklyPlanContent(plan) {
+  return Boolean(plan && plan.sessions.some(value=>value>0));
+}
+function cachePlansLocally() {
+  localStorage.setItem(dailyPlanCacheKey,JSON.stringify(dailyPlan));
+  localStorage.setItem(weeklyPlanCacheKey,JSON.stringify(weeklyPlan));
+}
 function getCurrentMonthTotal() {
   const month = currentMonthKey(), totals = readMonthlyTotals();
   let total = Math.max(0, Number(totals[month]) || 0);
@@ -130,7 +179,9 @@ function readLocalAnalyticsSnapshot() {
   return {
     daily:readDailyTotals(),
     dailySubjects:readDailySubjects(),
-    dailyHours:readObject("coolanas-study-daily-hours-v1")
+    dailyHours:readObject("coolanas-study-daily-hours-v1"),
+    dailyPlan,
+    weeklyPlan
   };
 }
 function readPendingAnalytics() {
@@ -145,6 +196,43 @@ function setAnalyticsSyncStatus(message, state = "idle", title = "") {
   status.textContent = message;
   status.dataset.state = state;
   status.title = title || message;
+}
+let planSyncTimer=null;
+let planSyncPromise=null;
+function queuePlanSync(delay=700) {
+  cachePlansLocally();
+  localStorage.setItem(planSyncPendingKey,"1");
+  if(planSyncTimer)clearTimeout(planSyncTimer);
+  planSyncTimer=setTimeout(()=>{planSyncTimer=null;void flushPlanSync();},Math.max(0,delay));
+}
+async function flushPlanSync() {
+  if(planSyncPromise)return planSyncPromise;
+  const snapshot=JSON.parse(JSON.stringify({dailyPlan,weeklyPlan}));
+  planSyncPromise=(async()=>{
+    try {
+      const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{
+        body:{action:"analytics_sync",records:[],snapshot}
+      });
+      if(error||data?.error)throw new Error(data?.error||error?.message||"Could not save analytics plans.");
+      const current=JSON.stringify({dailyPlan,weeklyPlan});
+      if(current===JSON.stringify(snapshot)) {
+        localStorage.removeItem(planSyncPendingKey);
+        const dailyStatus=$("daily-plan-status");
+        if(dailyStatus)dailyStatus.dataset.sync="saved";
+      } else {
+        queuePlanSync(250);
+      }
+    } catch(error) {
+      console.warn("Could not sync analytics plans:",error);
+      const dailyStatus=$("daily-plan-status");
+      if(dailyStatus)dailyStatus.dataset.sync="pending";
+      if(planSyncTimer)clearTimeout(planSyncTimer);
+      planSyncTimer=setTimeout(()=>{planSyncTimer=null;void flushPlanSync();},5000);
+    } finally {
+      planSyncPromise=null;
+    }
+  })();
+  return planSyncPromise;
 }
 async function loadCloudAnalytics() {
   if (cloudAnalyticsLoadPromise) return cloudAnalyticsLoadPromise;
@@ -187,6 +275,16 @@ async function loadCloudAnalytics() {
       localStorage.setItem(accountKey("coolanas-study-daily-time-v1"),JSON.stringify(daily));
       localStorage.setItem(accountKey("coolanas-study-daily-subjects-v1"),JSON.stringify(dailySubjects));
       localStorage.setItem(accountKey("coolanas-study-daily-hours-v1"),JSON.stringify(dailyHours));
+      const hasPendingPlanSync=localStorage.getItem(planSyncPendingKey)==="1";
+      if(!hasPendingPlanSync) {
+        const remoteDailyPlan=normaliseDailyPlan(data.dailyPlan);
+        const remoteWeeklyPlan=normaliseWeeklyPlan(data.weeklyPlan);
+        if(remoteDailyPlan)dailyPlan=remoteDailyPlan;
+        else if(hasDailyPlanContent(dailyPlan))queuePlanSync(0);
+        if(remoteWeeklyPlan)weeklyPlan=remoteWeeklyPlan;
+        else if(hasWeeklyPlanContent(weeklyPlan))queuePlanSync(0);
+        cachePlansLocally();
+      }
       const monthly = {};
       for (const [date,duration] of Object.entries(daily)) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -623,47 +721,21 @@ function periodDateKey(date) {
   return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 }
 function getDailyPeriodData() {
-  const daily=readDailyTotals(), subjects=readDailySubjects(), now=new Date();
+  const daily=readDailyTotals(),subjects=readDailySubjects(),now=new Date();
   const todayKey=periodDateKey(now);
   let total=Math.max(0,Number(daily[todayKey])||0);
   const timer=readTimerState();
   if(timer.startedAt) {
     const start=Math.max(timer.startedAt,new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime());
-    if(start< Date.now()) total+=Date.now()-start;
+    if(start<Date.now())total+=Date.now()-start;
   }
   const subjectEntries=Object.entries(subjects[todayKey]||{}).filter(([,ms])=>Number(ms)>0).sort((a,b)=>Number(b[1])-Number(a[1]));
   return {now,todayKey,total,subjectEntries};
 }
-function appendPeriodSubjectRows(container, entries) {
-  container.replaceChildren();
-  if(!entries.length) {
-    const empty=document.createElement("p");empty.className="empty";empty.textContent="No subject time recorded for this period.";
-    container.append(empty);return;
-  }
-  const total=entries.reduce((sum,[,ms])=>sum+Math.max(0,Number(ms)||0),0);
-  for(const [name,ms] of entries) {
-    const row=document.createElement("div");row.className="period-subject-row";
-    const label=document.createElement("span");label.className="period-subject-name";label.textContent=name;
-    const track=document.createElement("span");track.className="period-subject-track";
-    const fill=document.createElement("span");fill.className="period-subject-fill";
-    fill.style.width=(total?Math.max(0,Number(ms)||0)/total*100:0)+"%";
-    fill.style.backgroundColor=calendarSubjectColours[name]||"#397fe0";track.append(fill);
-    const time=document.createElement("strong");time.textContent=formatSubjectTime(Number(ms)||0);
-    row.append(label,track,time);container.append(row);
-  }
-}
-function renderDailySection() {
-  const {now,total,subjectEntries}=getDailyPeriodData();
-  const label=$("daily-date-label");if(label)label.textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  const totalNode=$("daily-total");if(totalNode)totalNode.textContent=formatCalendarTime(total);
-  const count=$("daily-subject-count");if(count)count.textContent=String(subjectEntries.length);
-  const list=$("daily-subjects");if(list)appendPeriodSubjectRows(list,subjectEntries);
-}
-function renderWeeklySection() {
+function getWeeklyPeriodData() {
   const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const mondayOffset=(today.getDay()+6)%7,start=new Date(today);start.setDate(today.getDate()-mondayOffset);
-  const daily=readDailyTotals(),subjects=readDailySubjects(),timer=readTimerState();
-  const days=[];
+  const daily=readDailyTotals(),subjects=readDailySubjects(),timer=readTimerState(),days=[];
   for(let index=0;index<7;index++) {
     const date=new Date(start);date.setDate(start.getDate()+index);
     const key=periodDateKey(date);let total=Math.max(0,Number(daily[key])||0);
@@ -674,28 +746,274 @@ function renderWeeklySection() {
     days.push({date,key,total});
   }
   const elapsedDays=Math.min(7,mondayOffset+1);
-  const weekTotal=days.reduce((sum,day)=>sum+day.total,0);
   const end=new Date(start);end.setDate(start.getDate()+6);
+  const combined={};
+  for(const day of days)for(const [name,ms] of Object.entries(subjects[day.key]||{}))combined[name]=(combined[name]||0)+Math.max(0,Number(ms)||0);
+  return {now,start,end,days,elapsedDays,weekTotal:days.reduce((sum,day)=>sum+day.total,0),subjectEntries:Object.entries(combined).sort((a,b)=>b[1]-a[1])};
+}
+function createAnalyticsSvgNode(tag,attributes={},parent=null) {
+  const element=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [key,value] of Object.entries(attributes))element.setAttribute(key,String(value));
+  if(parent)parent.append(element);
+  return element;
+}
+function appendPeriodSubjectPie(container,entries) {
+  container.replaceChildren();
+  const usable=entries.filter(([,value])=>Number(value)>0);
+  if(!usable.length) {
+    const empty=document.createElement("p");empty.className="empty";empty.textContent="No subject time recorded for this period.";
+    container.append(empty);return;
+  }
+  const total=usable.reduce((sum,[,value])=>sum+Math.max(0,Number(value)||0),0);
+  const layout=document.createElement("div");layout.className="period-pie-layout";
+  const svg=createAnalyticsSvgNode("svg",{viewBox:"0 0 220 220",role:"img","aria-label":"Subject study time distribution"});
+  const palette=["#397fe0","#e8bd5b","#ad8bce","#56ad91","#e58b76","#65a8c7","#9aa4b2","#c27c9c"];
+  let angle=-Math.PI/2;
+  usable.forEach(([name,duration,index])=>{
+    const fraction=Math.max(0,Number(duration)||0)/total;
+    const next=angle+fraction*Math.PI*2;
+    const color=calendarSubjectColours[name]||palette[index%palette.length];
+    if(usable.length===1) {
+      createAnalyticsSvgNode("circle",{cx:110,cy:110,r:91,fill:color},svg);
+    } else {
+      const sx=110+91*Math.cos(angle),sy=110+91*Math.sin(angle);
+      const ex=110+91*Math.cos(next),ey=110+91*Math.sin(next);
+      const large=fraction>.5?1:0;
+      const d="M 110 110 L "+sx.toFixed(2)+" "+sy.toFixed(2)+" A 91 91 0 "+large+" 1 "+ex.toFixed(2)+" "+ey.toFixed(2)+" Z";
+      createAnalyticsSvgNode("path",{d,fill:color,"stroke":"var(--panel-background,#fff)","stroke-width":1.5},svg);
+    }
+    angle=next;
+  });
+  const legend=document.createElement("div");legend.className="period-pie-legend";
+  usable.forEach(([name,duration],index)=>{
+    const row=document.createElement("div");row.className="period-pie-item";
+    const swatch=document.createElement("span");swatch.className="period-pie-swatch";
+    swatch.style.backgroundColor=calendarSubjectColours[name]||palette[index%palette.length];
+    const details=document.createElement("div");details.className="period-pie-details";
+    const title=document.createElement("strong");title.textContent=name;
+    const meta=document.createElement("span");meta.textContent=formatSubjectTime(Number(duration)||0)+" · "+Math.round((Number(duration)||0)/total*100)+"%";
+    details.append(title,meta);row.append(swatch,details);legend.append(row);
+  });
+  layout.append(svg,legend);container.append(layout);
+}
+
+const dailyGraph={width:900,height:340,left:54,right:22,top:18,bottom:48,maxMinutes:60};
+const weeklyGraph={width:900,height:340,left:54,right:22,top:18,bottom:48};
+let dailyPlanPreview=null;
+let weeklyPlanPreview=null;
+function dailyGraphSelection(event) {
+  const svg=$("daily-plan-chart"),rect=svg.getBoundingClientRect();
+  if(!rect.width||!rect.height)return null;
+  const x=(event.clientX-rect.left)/rect.width*dailyGraph.width;
+  const y=(event.clientY-rect.top)/rect.height*dailyGraph.height;
+  const plotWidth=dailyGraph.width-dailyGraph.left-dailyGraph.right;
+  const step=plotWidth/23;
+  if(x<dailyGraph.left-step*.55||x>dailyGraph.width-dailyGraph.right+step*.55)return null;
+  const hour=Math.max(0,Math.min(23,Math.round((x-dailyGraph.left)/step)));
+  const plotHeight=dailyGraph.height-dailyGraph.top-dailyGraph.bottom;
+  const ratio=1-Math.max(0,Math.min(1,(y-dailyGraph.top)/plotHeight));
+  const minutes=Math.max(0,Math.min(60,Math.round(ratio*60/5)*5));
+  return {index:hour,minutes};
+}
+function renderDailyPlanGraph() {
+  const svg=$("daily-plan-chart");if(!svg)return;
+  const {width,height,left,right,top,bottom,maxMinutes}=dailyGraph;
+  const plotWidth=width-left-right,plotHeight=height-top-bottom,baseY=top+plotHeight;
+  svg.replaceChildren();
+  for(const tick of [0,15,30,45,60]) {
+    const y=baseY-tick/maxMinutes*plotHeight;
+    createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    label.textContent=tick===0?"0":tick+"m";
+  }
+  const slot=plotWidth/24,barWidth=Math.min(22,slot*.58);
+  dailyPlan.values.forEach((minutes,index)=>{
+    const x=left+(index+.5)*slot-barWidth/2;
+    const value=Math.max(0,Number(minutes)||0),barHeight=value/maxMinutes*plotHeight;
+    if(value>0)createAnalyticsSvgNode("rect",{x,y:baseY-barHeight,width:barWidth,height:barHeight,rx:4,class:"plan-bar"},svg);
+    if(dailyPlanPreview&&dailyPlanPreview.index===index&&!dailyPlan.locked) {
+      const previewHeight=dailyPlanPreview.minutes/maxMinutes*plotHeight;
+      if(previewHeight>0)createAnalyticsSvgNode("rect",{x,y:baseY-previewHeight,width:barWidth,height:previewHeight,rx:4,class:"plan-preview-bar"},svg);
+    }
+  });
+  for(const hour of [0,6,12,18,23]) {
+    const x=left+(hour+.5)*slot;
+    const label=createAnalyticsSvgNode("text",{x,y:height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);
+    label.textContent=String(hour).padStart(2,"0")+":00";
+  }
+  const toggle=$("daily-plan-toggle");
+  if(toggle)toggle.textContent=dailyPlan.locked?"Edit plan":"Lock plan";
+  const status=$("daily-plan-status");
+  if(status) {
+    status.textContent=dailyPlan.locked
+      ?"Plan locked. Select Edit plan to change the target."
+      :"Editing plan · hover over an hour to preview its height, then click to set it.";
+    status.dataset.mode=dailyPlan.locked?"locked":"editing";
+  }
+}
+function weeklyGraphSelection(event) {
+  const svg=$("weekly-sessions-chart"),rect=svg.getBoundingClientRect();
+  if(!rect.width||!rect.height)return null;
+  const x=(event.clientX-rect.left)/rect.width*weeklyGraph.width;
+  const y=(event.clientY-rect.top)/rect.height*weeklyGraph.height;
+  const plotWidth=weeklyGraph.width-weeklyGraph.left-weeklyGraph.right;
+  const step=plotWidth/7;
+  if(x<weeklyGraph.left-step*.55||x>weeklyGraph.width-weeklyGraph.right+step*.55)return null;
+  const index=Math.max(0,Math.min(6,Math.floor((x-weeklyGraph.left)/step)));
+  const plotHeight=weeklyGraph.height-weeklyGraph.top-weeklyGraph.bottom;
+  const ratio=1-Math.max(0,Math.min(1,(y-weeklyGraph.top)/plotHeight));
+  const sessions=Math.max(0,Math.min(30,Math.round(ratio*weeklyPlan.axisMax)));
+  return {index,sessions};
+}
+function renderWeeklySessionPlanGraph() {
+  const svg=$("weekly-sessions-chart");if(!svg)return;
+  const {width,height,left,right,top,bottom}=weeklyGraph;
+  const plotWidth=width-left-right,plotHeight=height-top-bottom,baseY=top+plotHeight;
+  svg.replaceChildren();
+  const step=weeklyPlan.axisMax>10?Math.ceil(weeklyPlan.axisMax/10):1;
+  for(let tick=0;tick<=weeklyPlan.axisMax;tick+=step) {
+    const y=baseY-tick/weeklyPlan.axisMax*plotHeight;
+    createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    label.textContent=String(tick);
+  }
+  const slot=plotWidth/7,barWidth=Math.min(62,slot*.52);
+  const names=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  weeklyPlan.sessions.forEach((sessions,index)=>{
+    const x=left+(index+.5)*slot-barWidth/2;
+    const barHeight=sessions/weeklyPlan.axisMax*plotHeight;
+    if(sessions>0)createAnalyticsSvgNode("rect",{x,y:baseY-barHeight,width:barWidth,height:barHeight,rx:5,class:"plan-bar"},svg);
+    if(weeklyPlanPreview&&weeklyPlanPreview.index===index) {
+      const previewHeight=weeklyPlanPreview.sessions/weeklyPlan.axisMax*plotHeight;
+      if(previewHeight>0)createAnalyticsSvgNode("rect",{x,y:baseY-previewHeight,width:barWidth,height:previewHeight,rx:5,class:"plan-preview-bar"},svg);
+    }
+    const label=createAnalyticsSvgNode("text",{x:x+barWidth/2,y:height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);
+    label.textContent=names[index];
+  });
+  const scale=$("weekly-axis-scale");
+  if(scale)scale.textContent="Y-axis max: "+weeklyPlan.axisMax+" sessions";
+}
+function renderWeeklyStudyTimeGraph(days) {
+  const svg=$("weekly-time-chart");if(!svg)return;
+  const {width,height,left,right,top,bottom}=weeklyGraph;
+  const plotWidth=width-left-right,plotHeight=height-top-bottom,baseY=top+plotHeight;
+  svg.replaceChildren();
+  const maxValue=Math.max(0,...days.map(day=>day.total));
+  const scaleMs=Math.max(3600000,Math.ceil(maxValue/3600000)*3600000);
+  for(let tick=0;tick<=4;tick++) {
+    const value=scaleMs*tick/4,y=baseY-tick/4*plotHeight;
+    createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    label.textContent=value>=3600000?(value/3600000).toFixed(value%3600000===0?0:1)+"h":Math.round(value/60000)+"m";
+  }
+  const points=days.map((day,index)=>({
+    x:left+(index/6)*plotWidth,
+    y:baseY-(day.total/scaleMs)*plotHeight,
+    day
+  }));
+  const linePath=points.map((point,index)=>(index?"L ":"M ")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
+  const areaPath=linePath+" L "+points[6].x+" "+baseY+" L "+points[0].x+" "+baseY+" Z";
+  createAnalyticsSvgNode("path",{d:areaPath,class:"weekly-time-area"},svg);
+  createAnalyticsSvgNode("path",{d:linePath,class:"weekly-time-line"},svg);
+  points.forEach((point,index)=>{
+    const circle=createAnalyticsSvgNode("circle",{cx:point.x,cy:point.y,r:5,class:"weekly-time-point"},svg);
+    const title=createAnalyticsSvgNode("title",{},circle);
+    title.textContent=point.day.date.toLocaleDateString(undefined,{weekday:"long"})+": "+formatCalendarTime(point.day.total);
+    const label=createAnalyticsSvgNode("text",{x:point.x,y:height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);
+    label.textContent=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][index];
+  });
+}
+function bindPlanGraphControls() {
+  const dailySvg=$("daily-plan-chart");
+  if(dailySvg&&!dailySvg.dataset.bound) {
+    dailySvg.dataset.bound="true";
+    dailySvg.addEventListener("pointermove",event=>{
+      if(dailyPlan.locked)return;
+      dailyPlanPreview=dailyGraphSelection(event);
+      renderDailyPlanGraph();
+    });
+    dailySvg.addEventListener("pointerleave",()=>{
+      if(dailyPlanPreview){dailyPlanPreview=null;renderDailyPlanGraph();}
+    });
+    dailySvg.addEventListener("click",event=>{
+      if(dailyPlan.locked)return;
+      const selection=dailyGraphSelection(event);if(!selection)return;
+      dailyPlan.values[selection.index]=selection.minutes;
+      dailyPlan.updatedAt=new Date().toISOString();
+      dailyPlanPreview=null;
+      cachePlansLocally();queuePlanSync();
+      renderDailyPlanGraph();
+    });
+  }
+  const toggle=$("daily-plan-toggle");
+  if(toggle&&!toggle.dataset.bound) {
+    toggle.dataset.bound="true";
+    toggle.addEventListener("click",()=>{
+      dailyPlan.locked=!dailyPlan.locked;
+      dailyPlan.updatedAt=new Date().toISOString();
+      dailyPlanPreview=null;
+      cachePlansLocally();queuePlanSync(0);
+      renderDailyPlanGraph();
+    });
+  }
+  const weeklySvg=$("weekly-sessions-chart");
+  if(weeklySvg&&!weeklySvg.dataset.bound) {
+    weeklySvg.dataset.bound="true";
+    weeklySvg.addEventListener("pointermove",event=>{
+      weeklyPlanPreview=weeklyGraphSelection(event);
+      renderWeeklySessionPlanGraph();
+    });
+    weeklySvg.addEventListener("pointerleave",()=>{
+      if(weeklyPlanPreview){weeklyPlanPreview=null;renderWeeklySessionPlanGraph();}
+    });
+    weeklySvg.addEventListener("click",event=>{
+      const selection=weeklyGraphSelection(event);if(!selection)return;
+      weeklyPlan.sessions[selection.index]=selection.sessions;
+      weeklyPlan.axisMax=Math.max(weeklyPlan.axisMax,selection.sessions,1);
+      weeklyPlan.updatedAt=new Date().toISOString();
+      weeklyPlanPreview=null;
+      cachePlansLocally();queuePlanSync();
+      renderWeeklySessionPlanGraph();
+    });
+  }
+  const scale=$("weekly-axis-scale");
+  if(scale&&!scale.dataset.bound) {
+    scale.dataset.bound="true";
+    scale.addEventListener("click",()=>{
+      const answer=window.prompt("Set the y-axis maximum number of sessions (1–30).",String(weeklyPlan.axisMax));
+      if(answer===null)return;
+      const next=Number(answer);
+      if(!Number.isInteger(next)||next<1||next>30) {
+        const status=$("weekly-plan-status");
+        if(status)status.textContent="Enter a whole number from 1 to 30.";
+        return;
+      }
+      weeklyPlan.axisMax=Math.max(next,...weeklyPlan.sessions,1);
+      weeklyPlan.updatedAt=new Date().toISOString();
+      cachePlansLocally();queuePlanSync();
+      renderWeeklySessionPlanGraph();
+      const status=$("weekly-plan-status");
+      if(status)status.textContent="Y-axis updated. Planned bars have been rescaled to the new dimensions.";
+    });
+  }
+}
+function renderDailySection() {
+  const {now,total,subjectEntries}=getDailyPeriodData();
+  const label=$("daily-date-label");if(label)label.textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const totalNode=$("daily-total");if(totalNode)totalNode.textContent=formatCalendarTime(total);
+  const count=$("daily-subject-count");if(count)count.textContent=String(subjectEntries.length);
+  const list=$("daily-subjects");if(list)appendPeriodSubjectPie(list,subjectEntries);
+  renderDailyPlanGraph();
+}
+function renderWeeklySection() {
+  const {start,end,days,elapsedDays,weekTotal,subjectEntries}=getWeeklyPeriodData();
   const range=$("weekly-date-label");
   if(range)range.textContent=start.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" – "+end.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
   const totalNode=$("weekly-total");if(totalNode)totalNode.textContent=formatCalendarTime(weekTotal);
   const average=$("weekly-average");if(average)average.textContent=formatCalendarTime(weekTotal/elapsedDays);
-  const max=Math.max(1,...days.map(day=>day.total)),list=$("weekly-days");
-  if(list) {
-    list.replaceChildren();
-    for(const day of days) {
-      const row=document.createElement("div");row.className="weekly-day-row";
-      const name=document.createElement("span");name.textContent=day.date.toLocaleDateString(undefined,{weekday:"short"});
-      const track=document.createElement("span");track.className="weekly-day-track";
-      const fill=document.createElement("span");fill.className="weekly-day-fill";fill.style.width=(day.total/max*100)+"%";track.append(fill);
-      const time=document.createElement("strong");time.textContent=formatCalendarTime(day.total);
-      row.append(name,track,time);list.append(row);
-    }
-  }
-  const combined={};
-  for(const day of days)for(const [name,ms] of Object.entries(subjects[day.key]||{}))combined[name]=(combined[name]||0)+Math.max(0,Number(ms)||0);
-  const entries=Object.entries(combined).sort((a,b)=>b[1]-a[1]);
-  const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectRows(subjectsList,entries);
+  renderWeeklyStudyTimeGraph(days);
+  renderWeeklySessionPlanGraph();
+  const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectPie(subjectsList,subjectEntries);
 }
 function renderPeriodSections() {
   renderDailySection();
@@ -1975,6 +2293,7 @@ async function loadBuckets(){
     $("bucket-tree").textContent=error.message||"Could not load your buckets.";
   }
 }
+bindPlanGraphControls();
 renderTimer();
 renderMonthlyChart();
 renderPeriodSections();

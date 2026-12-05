@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f7f7f7">
   <title>Analytics · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/analytics.css?v=top-navigation-1">
+  <link rel="stylesheet" href="/css/analytics.css?v=daily-weekly-plan-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
 </head>
@@ -30,6 +30,7 @@
       <button class="topic active" type="button" data-section="time" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>Monthly</button>
       <button class="topic" type="button" data-section="daily" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-2"/></svg>Daily</button>
       <button class="topic" type="button" data-section="weekly" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h18M7 13h3m4 0h3m-10 4h3m4 0h3"/></svg>Weekly</button>
+      <button class="topic" type="button" data-section="regularity" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 14l3-3 3 2 5-6"/></svg>Regularity</button>
       <button class="topic" type="button" data-section="buckets" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7"/><path d="M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z"/><path d="M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0"/></svg>Buckets</button>
     </aside>
     <div class="content">
@@ -68,9 +69,19 @@
           <article class="period-stat"><span>Study time today</span><strong id="daily-total">—</strong></article>
           <article class="period-stat"><span>Subjects studied</span><strong id="daily-subject-count">—</strong></article>
         </div>
+        <div class="period-panel plan-panel">
+          <div class="plan-panel-heading">
+            <div><h3>Daily study plan</h3><p>Set the amount of study time you intend to spend in each hour.</p></div>
+            <button id="daily-plan-toggle" class="plan-action-button" type="button">Lock plan</button>
+          </div>
+          <div class="plan-chart-wrap">
+            <svg id="daily-plan-chart" viewBox="0 0 900 340" role="img" aria-label="Editable daily study plan by hour"></svg>
+          </div>
+          <p id="daily-plan-status" class="plan-status" aria-live="polite">Hover over an hour and click to set its planned study time.</p>
+        </div>
         <div class="period-panel">
           <h3>Subject breakdown</h3>
-          <div id="daily-subjects" class="period-subject-list"><p class="empty">Loading study data…</p></div>
+          <div id="daily-subjects" class="period-pie-chart"><p class="empty">Loading study data…</p></div>
         </div>
       </section>
       <section class="section" id="section-weekly">
@@ -82,12 +93,28 @@
         </div>
         <div class="period-panel">
           <h3>Daily study time</h3>
-          <div id="weekly-days" class="weekly-days"><p class="empty">Loading study data…</p></div>
+          <div class="plan-chart-wrap weekly-time-chart-wrap">
+            <svg id="weekly-time-chart" viewBox="0 0 900 340" role="img" aria-label="Line graph of actual study time for each day this week"></svg>
+          </div>
+        </div>
+        <div class="period-panel plan-panel">
+          <div class="plan-panel-heading">
+            <div><h3>Planned sessions</h3><p>Hover over a day and click to set how many sessions you plan.</p></div>
+            <button id="weekly-axis-scale" class="chart-axis-scale" type="button">Y-axis max: 5 sessions</button>
+          </div>
+          <div class="plan-chart-wrap">
+            <svg id="weekly-sessions-chart" viewBox="0 0 900 340" role="img" aria-label="Editable planned session count for each day of the week"></svg>
+          </div>
+          <p id="weekly-plan-status" class="plan-status" aria-live="polite">Click the y-axis label to change its maximum.</p>
         </div>
         <div class="period-panel">
           <h3>Subject breakdown</h3>
-          <div id="weekly-subjects" class="period-subject-list"><p class="empty">Loading study data…</p></div>
+          <div id="weekly-subjects" class="period-pie-chart"><p class="empty">Loading study data…</p></div>
         </div>
+      </section>
+      <section class="section" id="section-regularity">
+        <h2>Regularity</h2>
+        <div class="regularity-show-area" aria-label="Regularity analytics area"></div>
       </section>
       <section class="section" id="section-calendar" hidden>
         <div class="calendar-card">
@@ -111,7 +138,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/analytics.js?v=cloud-json-sync-4"></script>
+  <script type="module" src="/js/analytics.js?v=daily-weekly-plan-1"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 </body>
 </html>

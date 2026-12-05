@@ -1984,3 +1984,61 @@ html.dark-mode .period-stat,html.dark-mode .period-panel{border-color:#444;backg
 html.dark-mode .period-stat span{color:#aaa}
 html.dark-mode .period-subject-track,html.dark-mode .weekly-day-track{background:#3a3a3a}
 @media(max-width:520px){.period-summary{gap:8px}.period-stat,.period-panel{padding:14px}.period-stat strong{font-size:22px}.period-subject-row,.weekly-day-row{grid-template-columns:58px minmax(40px,1fr) auto;gap:8px}}
+
+
+/* Daily and weekly editable plan charts. */
+.plan-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:14px}
+.plan-panel-heading h3{margin:0 0 5px;font-size:14px}
+.plan-panel-heading p{margin:0;color:#858b96;font-size:12px;line-height:1.5}
+.plan-chart-wrap{width:100%;min-width:0;overflow:hidden}
+.plan-chart-wrap svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;user-select:none}
+.plan-action-button,.chart-axis-scale{
+  flex:0 0 auto;border:1px solid #dce2ea;border-radius:8px;padding:8px 13px;
+  background:#f7f9fc;color:inherit;font:inherit;font-size:12px;font-weight:650;cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease
+}
+.plan-action-button:hover,.chart-axis-scale:hover{background:#edf3fb;border-color:#b9c9df}
+.plan-action-button:active,.chart-axis-scale:active{transform:scale(.97)}
+.plan-status{min-height:16px;margin:8px 0 0;color:#858b96;font-size:11px;line-height:1.45}
+.plan-status[data-mode="locked"]{color:#278262}
+.plan-status[data-sync="pending"]::after{content:" · Cloud sync will retry"}
+.plan-status[data-sync="saved"]::after{content:" · Synced"}
+.plan-grid-line{stroke:#e9edf2;stroke-width:1;stroke-dasharray:3 6}
+.plan-baseline{stroke:#7f8997;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:10 10;opacity:.72}
+.plan-axis-label{fill:#858b96;font:12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.plan-bar{fill:#1689ed;transition:y .2s ease,height .2s ease,opacity .2s ease}
+.plan-preview-bar{fill:#8a929e;opacity:.4;pointer-events:none;transition:y .12s ease,height .12s ease}
+.weekly-time-area{fill:rgba(57,127,224,.11)}
+.weekly-time-line{fill:none;stroke:#397fe0;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.weekly-time-point{fill:#397fe0;stroke:#fff;stroke-width:2}
+.period-pie-layout{display:grid;grid-template-columns:minmax(160px,240px) minmax(160px,1fr);align-items:center;gap:22px;max-width:640px}
+.period-pie-layout svg{display:block;width:100%;max-width:240px;height:auto;overflow:visible}
+.period-pie-legend{display:grid;gap:12px;min-width:0}
+.period-pie-item{display:grid;grid-template-columns:11px minmax(0,1fr);align-items:start;gap:10px;min-width:0}
+.period-pie-swatch{width:10px;height:10px;margin-top:4px;border-radius:3px}
+.period-pie-details{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-width:0}
+.period-pie-details strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.period-pie-details span{flex:0 0 auto;color:#858b96;font-size:12px;font-variant-numeric:tabular-nums}
+.regularity-show-area{min-height:340px;margin-top:20px;border:1px solid #e8e8e8;border-radius:12px;background:transparent}
+html.dark-mode .plan-panel-heading p,html.dark-mode .plan-status,html.dark-mode .plan-axis-label,html.dark-mode .period-pie-details span{color:#aab2bf}
+html.dark-mode .plan-action-button,html.dark-mode .chart-axis-scale{background:#292e37;border-color:#48515f;color:#e7ebf1}
+html.dark-mode .plan-action-button:hover,html.dark-mode .chart-axis-scale:hover{background:#333b47;border-color:#5a6b82}
+html.dark-mode .plan-grid-line{stroke:#3b424e}
+html.dark-mode .plan-baseline{stroke:#8793a3}
+html.dark-mode .plan-status[data-mode="locked"]{color:#79d4ad}
+html.dark-mode .weekly-time-point{stroke:#242424}
+html.dark-mode .regularity-show-area{border-color:#444}
+@media(max-width:640px){
+  .plan-panel-heading{align-items:flex-start;gap:10px}
+  .plan-panel-heading p{max-width:240px}
+  .plan-action-button,.chart-axis-scale{padding:7px 9px;font-size:11px}
+  .plan-axis-label{font-size:11px}
+  .period-pie-layout{grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center}
+  .period-pie-layout svg{max-width:190px}
+  .period-pie-legend{width:100%}
+}
+@media(max-width:420px){
+  .period-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .period-stat,.period-panel{padding:12px}
+  .plan-panel-heading{flex-direction:column}
+}

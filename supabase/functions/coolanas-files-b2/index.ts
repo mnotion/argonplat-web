@@ -135,6 +135,27 @@ Deno.serve(async (req) => {
 
     const isRecord = (value: unknown): value is Record<string, any> =>
       Boolean(value && typeof value === "object" && !Array.isArray(value));
+    const normaliseDailyPlan = (value: unknown) => {
+      if (!isRecord(value) || !Array.isArray(value.values) || value.values.length !== 24) return null;
+      const values = value.values.map((item: unknown) =>
+        Math.max(0,Math.min(60,Math.round((Number(item) || 0) / 5) * 5))
+      );
+      return {
+        version:1,values,locked:value.locked === true,
+        ...(typeof value.updatedAt === "string" ? {updatedAt:value.updatedAt} : {})
+      };
+    };
+    const normaliseWeeklyPlan = (value: unknown) => {
+      if (!isRecord(value) || !Array.isArray(value.sessions) || value.sessions.length !== 7) return null;
+      const sessions = value.sessions.map((item: unknown) =>
+        Math.max(0,Math.min(30,Math.round(Number(item) || 0)))
+      );
+      const axisMax = Math.max(1,Math.min(30,Math.round(Number(value.axisMax) || 5)),...sessions);
+      return {
+        version:1,sessions,axisMax,
+        ...(typeof value.updatedAt === "string" ? {updatedAt:value.updatedAt} : {})
+      };
+    };
     const isB2NotFound = (error: any) =>
       error?.$metadata?.httpStatusCode === 404 ||
       error?.name === "NoSuchKey" || error?.name === "NotFound";
@@ -184,15 +205,17 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
     const emptyAnalyticsDoc = () => ({
-      version:4,daily:{},dailySubjects:{},dailyHours:{},events:{}
+      version:5,daily:{},dailySubjects:{},dailyHours:{},dailyPlan:null,weeklyPlan:null,events:{}
     });
     const normaliseAnalyticsDoc = (value: unknown) => {
       const source = isRecord(value) ? value : {};
       return {
-        version:4,
+        version:5,
         daily:isRecord(source.daily) ? source.daily : {},
         dailySubjects:isRecord(source.dailySubjects) ? source.dailySubjects : {},
         dailyHours:isRecord(source.dailyHours) ? source.dailyHours : {},
+        dailyPlan:normaliseDailyPlan(source.dailyPlan),
+        weeklyPlan:normaliseWeeklyPlan(source.weeklyPlan),
         events:isRecord(source.events) ? source.events : {},
         ...(typeof source.updatedAt === "string" ? {updatedAt:source.updatedAt} : {})
       };
@@ -223,6 +246,8 @@ Deno.serve(async (req) => {
       for (const [eventId,value] of Object.entries(legacy.events)) {
         if (value === true) current.events[eventId] = true;
       }
+      if (!current.dailyPlan && legacy.dailyPlan) current.dailyPlan = legacy.dailyPlan;
+      if (!current.weeklyPlan && legacy.weeklyPlan) current.weeklyPlan = legacy.weeklyPlan;
       return current;
     };
     const saveAnalyticsState = async (
@@ -264,6 +289,10 @@ Deno.serve(async (req) => {
             current.dailyHours[date][hour] = Math.max(0,Number(current.dailyHours[date][hour]) || 0,value);
         }
       }
+      const dailyPlan = normaliseDailyPlan(snapshot.dailyPlan);
+      const weeklyPlan = normaliseWeeklyPlan(snapshot.weeklyPlan);
+      if (dailyPlan) current.dailyPlan = dailyPlan;
+      if (weeklyPlan) current.weeklyPlan = weeklyPlan;
     };
 
     if (action === "settings_get") {
@@ -415,7 +444,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,totalMs,legacyImportPending:false,mirrorPending
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:false,mirrorPending
             });
           });
         }
@@ -423,7 +452,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,totalMs,legacyImportPending:false,mirrorPending
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:false,mirrorPending
         });
       }
       if (!shouldRetryB2Import(initial?.analytics_b2_checked_at)) {
@@ -432,7 +461,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,totalMs,legacyImportPending:true
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:true
         });
       }
       return await withAnalyticsWriteLock(async () => {
@@ -450,7 +479,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,totalMs,legacyImportPending:true,
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:true,
               readCapExceeded:true,mirrorPending:true
             });
           }
@@ -476,7 +505,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,totalMs,legacyImportPending:!migrated,mirrorPending
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:!migrated,mirrorPending
         });
       });
     }
@@ -561,6 +590,7 @@ Deno.serve(async (req) => {
         return json(200,{
           success:true,accepted,duplicates,daily:saved.daily,
           dailySubjects:saved.dailySubjects,dailyHours:saved.dailyHours,
+          dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,
           totalMs,updatedAt,legacyImportPending:!migrated,mirrorPending
         });
       });
