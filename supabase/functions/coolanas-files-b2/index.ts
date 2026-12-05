@@ -24,7 +24,7 @@ const corsHeaders = (origin: string | null) => ({
   "Vary": "Origin",
 });
 const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders(null), "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders("https://coolanas.com"), "Content-Type": "application/json" } });
 
 function cleanName(value: unknown): string | null {
   if (typeof value !== "string") return null;
