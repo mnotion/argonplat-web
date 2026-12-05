@@ -687,10 +687,19 @@ Deno.serve(async (req) => {
           const zone=typeof change.timeZone==="string"?change.timeZone:"";
           let validZone=true;
           try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); } catch { validZone=false; }
-          if (!plan || !Number.isFinite(effectiveMs) || effectiveMs<Date.now()-5000 || !validZone)
+          const list=type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
+          let validBaseline=false;
+          if(change.baseline===true && list.length===0 && Number.isFinite(effectiveMs) && validZone) {
+            const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(effectiveMs));
+            const part=(name:string)=>parts.find(item=>item.type===name)?.value||"";
+            const nowParts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+            const nowPart=(name:string)=>nowParts.find(item=>item.type===name)?.value||"";
+            validBaseline=part("year")+"-"+part("month")+"-"+part("day")===nowPart("year")+"-"+nowPart("month")+"-"+nowPart("day") &&
+              part("hour")==="00" && part("minute")==="00" && part("second")==="00";
+          }
+          if (!plan || !Number.isFinite(effectiveMs) || (effectiveMs<Date.now()-5000 && !validBaseline) || !validZone)
             return json(400,{error:"Invalid or retroactive planner change."});
           const effectiveAt=new Date(effectiveMs).toISOString();
-          const list=type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
           const replacementIndex=list.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
           const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
           if(replacementIndex>=0)list[replacementIndex]=version;
