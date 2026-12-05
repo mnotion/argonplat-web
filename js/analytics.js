@@ -1027,7 +1027,7 @@ function renderWeeklyStudyTimeGraph(days) {
   createAnalyticsSvgNode("path",{d:linePath,class:"weekly-time-line"},svg);
   points.forEach((point,index)=>{
     const y=baseY-point.sessions/maxSessions*plotHeight;
-    const circle=createAnalyticsSvgNode("circle",{cx:point.x,cy:y,r:5,class:"weekly-time-point"},svg);
+    const circle=createAnalyticsSvgNode("circle",{cx:point.x,cy:y,r:5,class:index===0||index===points.length-1?"weekly-time-point weekly-time-endpoint":"weekly-time-point"},svg);
     const title=createAnalyticsSvgNode("title",{},circle);
     title.textContent=point.day.date.toLocaleDateString(undefined,{weekday:"long"})+": "+point.sessions+" session"+(point.sessions===1?"":"s")+" studied · "+point.planned+" planned";
     const label=createAnalyticsSvgNode("text",{x:point.x,y:height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);
@@ -1182,7 +1182,7 @@ function renderWeeklyConsistency(days) {
   const score=getWeeklyConsistencyForDays(days);
   if(score===null) {
     valueNode.textContent="Plan something";
-    captionNode.textContent="Set at least one planned session to calculate consistency.";
+    captionNode.textContent="";
     return;
   }
   valueNode.textContent=Math.round(score)+"%";
@@ -1819,6 +1819,15 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   for(let hour=0;hour<24;hour++){const ms=Math.max(0,Number(dayHours[hour])||0),cell=document.createElement("div");cell.className="daily-heat-hour"+(ms>0?" active":"");cell.style.setProperty("--hour-intensity",String(maxHour>0?ms/maxHour:0));cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);heat.append(cell);}
   const subjectBox=$("daily-selected-subjects");
   if(subjectBox)appendPeriodSubjectPie(subjectBox,subjects);
+  const taskHost=$("daily-selected-tasks");
+  if(taskHost){
+    taskHost.replaceChildren();
+    const taskHeading=document.createElement("h4");
+    taskHeading.textContent="Task planner";
+    taskHost.append(taskHeading);
+    const taskSection=$("calendar-details-content")?.querySelector(".calendar-tasks-section");
+    if(taskSection)taskHost.append(taskSection);
+  }
   const score=$("daily-selected-congruency"),caption=$("daily-selected-congruency-caption"),todayKey=calendarDateKey(new Date());
   if(!dailyPlan.locked){score.textContent="—";caption.textContent="Set hourly targets, then lock this date's plan to calculate congruency.";}
   else if(!dailyPlan.values.some(minutes=>minutes>0)){score.textContent="—";caption.textContent="Add at least one planned hour to calculate congruency.";}
