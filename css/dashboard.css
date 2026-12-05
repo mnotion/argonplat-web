@@ -2457,3 +2457,105 @@ main > .task-list-card {
   margin-top:0!important;
   margin-bottom:0!important;
 }
+
+
+/* Restore usable stopwatch controls and make its state unmistakable. */
+.study-stopwatch {
+  min-height:104px!important;
+  padding:12px 14px!important;
+}
+.study-stopwatch-actions {
+  display:flex!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  min-height:42px!important;
+  position:relative!important;
+  z-index:3!important;
+}
+.study-stopwatch-actions button {
+  visibility:visible!important;
+  pointer-events:auto!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+  width:auto!important;
+  min-width:76px!important;
+  height:36px!important;
+  padding:0 12px!important;
+  border-radius:999px!important;
+  font-size:12px!important;
+  font-weight:650!important;
+  cursor:pointer!important;
+}
+.study-stopwatch-actions button.primary {
+  min-width:92px!important;
+  height:40px!important;
+}
+.study-stopwatch-actions button span {
+  display:inline!important;
+  line-height:1!important;
+}
+.study-stopwatch-actions button svg {
+  width:15px!important;
+  height:15px!important;
+}
+.study-stopwatch-time {
+  z-index:2!important;
+  pointer-events:none!important;
+}
+.study-stopwatch-status {
+  position:absolute!important;
+  top:9px!important;
+  right:13px!important;
+  z-index:4!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:6px!important;
+  padding:4px 8px!important;
+  border-radius:999px!important;
+  background:rgba(0,0,0,.055)!important;
+  color:#666!important;
+  font-size:9px!important;
+  font-weight:750!important;
+  letter-spacing:.09em!important;
+  line-height:1!important;
+}
+.study-stopwatch-status::before {
+  content:""!important;
+  width:6px!important;
+  height:6px!important;
+  border-radius:50%!important;
+  background:#999!important;
+}
+.study-stopwatch-status[data-state="running"] {
+  color:#167342!important;
+  background:rgba(38,166,91,.10)!important;
+}
+.study-stopwatch-status[data-state="running"]::before {
+  background:#20a35a!important;
+  box-shadow:0 0 0 3px rgba(32,163,90,.12)!important;
+  animation:stopwatch-status-pulse 1.6s ease-in-out infinite!important;
+}
+.study-stopwatch-status[data-state="paused"] {
+  color:#936b0c!important;
+  background:rgba(214,174,65,.16)!important;
+}
+.study-stopwatch-status[data-state="paused"]::before {
+  background:#c99a24!important;
+}
+@keyframes stopwatch-status-pulse {
+  50% { opacity:.45; }
+}
+.subject-selection-hint:empty {
+  display:none!important;
+}
+body.subject-pick-mode .subject-selection-hint:empty {
+  display:none!important;
+}
+@media(max-width:620px) {
+  .study-stopwatch { min-height:100px!important; }
+  .study-stopwatch-actions button { min-width:70px!important; }
+}
