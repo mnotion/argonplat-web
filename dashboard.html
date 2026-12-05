@@ -11,15 +11,11 @@
   <link rel="stylesheet" href="/css/dashboard.css?v=top-navigation-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
+<style id="dashboard-ui-overrides">.site-topbar{min-height:0;height:0;padding:0;display:block;overflow:visible}.site-topbar .site-navigation{display:none!important}.site-topbar-actions{position:fixed;top:20px;right:22px;z-index:90}.site-topbar-actions .mail-button{position:relative;inset:auto;width:42px;height:42px;border:1px solid rgba(0,0,0,.1)!important;border-radius:50%;background:rgba(255,255,255,.94)!important;box-shadow:0 2px 9px rgba(0,0,0,.1)!important}.site-topbar-actions .profile-button{position:relative;inset:auto;width:42px;height:42px;border:1px solid rgba(0,0,0,.1)!important;border-radius:50%;background:#eee!important;box-shadow:0 2px 9px rgba(0,0,0,.1)!important}.profile-backdrop{background:transparent;backdrop-filter:none;pointer-events:none}.profile-drawer{top:76px;right:22px;width:min(330px,calc(100vw - 28px));height:auto;max-height:min(78vh,620px);overflow:auto;padding:16px;background:rgba(255,255,255,.97);border:1px solid rgba(0,0,0,.08);border-radius:18px;box-shadow:0 14px 42px rgba(0,0,0,.16);transform:translateY(-8px) scale(.97);transform-origin:top right;opacity:0;visibility:hidden;transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.2,1),visibility .18s}.profile-drawer.open{transform:translateY(0) scale(1);opacity:1;visibility:visible}.profile-drawer-head{padding:4px 0 14px}.profile-page-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0 0 13px;border-bottom:1px solid #eee}.profile-page-links a{display:flex;justify-content:center;align-items:center;min-height:38px;padding:0 8px;border:1px solid #e4e4e4;border-radius:10px;background:#f7f7f7;color:#333;text-decoration:none;font-size:12px;font-weight:650}.profile-page-links a[aria-current=page]{background:#222;color:#fff;border-color:#222}.profile-actions{padding-top:10px}.profile-actions .menu-item{width:100%;text-align:left;border:0;border-radius:9px;background:transparent;cursor:pointer}.profile-actions .menu-item:hover{background:#f2f2f2}.study-stopwatch-actions{display:none!important}.study-stopwatch-time{cursor:pointer;pointer-events:auto}.dashboard-calendar-card{width: min(330px,calc(100vw - 150px));height:auto;max-height:none;padding:14px 14px 16px;background:#f3f3f3}.dashboard-calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.dashboard-calendar-toolbar strong{font-size:14px;font-weight:650}.dashboard-calendar-toolbar button{width:28px;height:28px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#333;font-size:20px;line-height:1;cursor:pointer}.dashboard-calendar-weekdays,.dashboard-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.dashboard-calendar-weekdays{margin-bottom:6px;color:#888;text-align:center;font-size:10px}.dashboard-calendar-grid{grid-template-rows:repeat(6,30px);height:auto}.dashboard-calendar-grid .contribution-day{display:grid;place-items:center;width:100%;height:30px;border-radius:7px;background:#fff;color:#555;font-size:11px;cursor:default}.dashboard-calendar-grid .contribution-day.studied{background:#d94b4b;color:#fff}.dashboard-calendar-grid .contribution-day.today{outline:2px solid #222;outline-offset:1px}.dashboard-calendar-grid .contribution-day.empty{visibility:hidden}.study-subject-add{opacity:.28;transition:opacity .16s ease,transform .16s ease,box-shadow .16s ease}.study-subject-add:hover,.study-subject-add:focus-visible,.study-subject-add:active{opacity:1}.profile-drawer[aria-hidden=true]{pointer-events:none}.profile-drawer[aria-hidden=false]{pointer-events:auto}html.dark-mode .profile-drawer{background:rgba(38,38,38,.98);border-color:#444}html.dark-mode .profile-page-links{border-color:#444}html.dark-mode .profile-page-links a{background:#303030;color:#eee;border-color:#505050}html.dark-mode .profile-page-links a[aria-current=page]{background:#eee;color:#111;border-color:#eee}html.dark-mode .profile-actions .menu-item:hover{background:#333}html.dark-mode .dashboard-calendar-card{background:#242424}html.dark-mode .dashboard-calendar-grid .contribution-day{background:#333;color:#eee}html.dark-mode .dashboard-calendar-grid .contribution-day.studied{background:#b94444;color:#fff}@media(max-width:620px){.site-topbar-actions{top:12px;right:14px}.profile-drawer{top:60px;right:14px}.dashboard-calendar-card{width:min(320px,calc(100vw - 150px));padding:10px}.dashboard-calendar-grid{grid-template-rows:repeat(6,26px)}.dashboard-calendar-grid .contribution-day{height:26px}}@media(prefers-reduced-motion:reduce){.profile-drawer{transition:none}}</style>
 </head>
 <body>
   <header class="site-topbar">
   <span class="site-topbar-spacer" aria-hidden="true"></span>
-  <nav class="site-navigation" aria-label="Main navigation">
-    <a href="/dashboard.html" data-nav="home" aria-current="page">Home</a>
-    <a href="/exhibitions.html" data-nav="bucket">Bucket</a>
-    <a href="/analytics.html" data-nav="analytics">Analytics</a>
-  </nav>
   <div class="site-topbar-actions"><button id="mail-button" class="mail-button" type="button" aria-label="Open mail" aria-expanded="false" aria-controls="mail-popover">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><path d="m4 7 8 6 8-6"></path></svg>
       <span id="mail-unread-indicator" class="mail-unread-indicator" aria-hidden="true"></span>
@@ -28,19 +24,14 @@
   <main aria-label="Dashboard"><div id="account-status" class="visually-hidden" aria-live="polite"></div>
     <section class="mail-popover" id="mail-popover" aria-label="Mail" hidden><h2>Mail</h2><div class="mail-notifications" id="mail-notifications"><p class="mail-empty">Loading mail…</p></div></section>
     
-    <section class="contribution-card" id="contribution-card" aria-label="2026 calendar">
-      <div class="contribution-scroll"><div class="contribution-grid" id="contribution-grid" aria-label="Days passed in 2026"></div></div>
+    <section class="contribution-card dashboard-calendar-card" id="contribution-card" aria-label="Monthly study calendar">
+      <div class="dashboard-calendar-toolbar"><button type="button" id="dashboard-calendar-prev" aria-label="Previous month">‹</button><strong id="dashboard-calendar-month"></strong><button type="button" id="dashboard-calendar-next" aria-label="Next month">›</button></div>
+      <div class="dashboard-calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+      <div class="contribution-grid dashboard-calendar-grid" id="contribution-grid" aria-label="Monthly study calendar dates"></div>
     </section>
     <section class="study-stopwatch" aria-label="Study timer">
       <div class="study-stopwatch-time" id="study-stopwatch-time" role="timer" aria-live="off">00:00:00</div>
-      <div class="study-stopwatch-actions">
-        <button id="study-stopwatch-reset" type="button" aria-label="Reset timer" title="Reset">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.32 4H3.5a9 9 0 1 0 2.1-4.1L8 7.3H2V1.5l3.05 3.05A8.96 8.96 0 0 1 12 2z"/></svg>
-        </button>
-        <button class="primary" id="study-stopwatch-toggle" type="button" aria-label="Start timer" title="Start">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z"/></svg>
-        </button>
-      </div>
+      <div class="study-stopwatch-actions" aria-hidden="true" hidden></div>
       <div class="active-subject-label" id="active-subject-label" aria-live="polite"></div>
     </section>
     <div class="subject-selection-hint" id="subject-selection-hint" role="status"></div>
@@ -62,10 +53,9 @@
   <div class="profile-backdrop" id="profile-backdrop" hidden></div>
   <aside class="profile-drawer" id="profile-drawer" aria-label="Account menu" aria-hidden="true">
     <div class="profile-drawer-head"><div class="profile-identity"><img id="drawer-avatar" alt="" hidden><span id="drawer-avatar-fallback">?</span><div><strong id="profile-name">Account</strong><small id="profile-email"></small></div></div><button class="close-button" id="profile-close" type="button" aria-label="Close">×</button></div>
-    <nav class="profile-actions">
+    <nav class="profile-actions"><div class="profile-page-links" aria-label="Page navigation"><a href="/dashboard.html" aria-current="page">Home</a><a href="/exhibitions.html">Bucket</a><a href="/analytics.html">Analytics</a></div>
       <button class="menu-item" id="change-pfp" type="button">Change profile picture</button>
       <button class="menu-item" id="remove-pfp" type="button" hidden>Remove profile picture</button>
-      <button class="menu-item" id="change-account" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg><span>Change account</span></button>
       <button class="menu-item" id="profile-settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.8Z"/></svg><span>Settings</span></button>
       <button class="menu-item" id="profile-signout" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Sign out</span></button>
     </nav>
