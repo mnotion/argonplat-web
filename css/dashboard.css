@@ -2206,7 +2206,19 @@ main > .study-stopwatch .study-stopwatch-time {
 .subject-selection-hint:not(.visible) {
   display:none!important;
 }
-.bottom-nav { display:none!important; }
+.bottom-nav {
+  display:grid!important;
+  position:fixed!important;
+  z-index:60!important;
+  left:50%!important;
+  right:auto!important;
+  top:auto!important;
+  bottom:20px!important;
+  transform:translateX(-50%)!important;
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
 #profile-button,#mail-button {
   z-index:50!important;
 }
