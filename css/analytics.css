@@ -1860,11 +1860,6 @@ html.dark-mode .calendar-daily-distribution {
 }
 .monthly-overview-stat:nth-of-type(odd) {border-right:1px solid #e1e5eb}
 .monthly-overview-stat:nth-of-type(-n+2) {border-bottom:1px solid #e1e5eb}
-.monthly-overview-divider {
-  grid-column:1 / -1;
-  height:1px;
-  background:#e1e5eb;
-}
 .monthly-overview-stat:nth-of-type(n+5) {padding-top:15px}
 .monthly-overview-stat span {
   color:#858b96;
@@ -1888,7 +1883,6 @@ html.dark-mode .monthly-overview-panel {
 }
 html.dark-mode .monthly-overview-stat:nth-of-type(odd),
 html.dark-mode .monthly-overview-stat:nth-of-type(-n+2) {border-color:#3b424e}
-html.dark-mode .monthly-overview-divider {background:#3b424e}
 html.dark-mode .monthly-overview-stat span {color:#aab2bf;opacity:.78}
 html.dark-mode .monthly-overview-stat strong {color:#f1f3f6}
 @media(max-width:850px) {
@@ -1961,20 +1955,7 @@ html.dark-mode .calendar-task-locked-status {background:#193c31;border-color:#2b
 }
 
 
-.analytics-sync-status {
-  margin:8px 0 18px;
-  min-height:14px;
-  color:#7c8796;
-  font-size:11px;
-  line-height:1.3;
-}
-.analytics-sync-status[data-state="success"] {color:#258765}
-.analytics-sync-status[data-state="error"] {color:#bd6b55}
-html.dark-mode .analytics-sync-status {color:#aab2bf}
-html.dark-mode .analytics-sync-status[data-state="success"] {color:#79d4ad}
-html.dark-mode .analytics-sync-status[data-state="error"] {color:#e39a83}
-
-/* Daily and weekly analytics sections. */
+html.dark-mode html.dark-mode html.dark-mode /* Daily and weekly analytics sections. */
 .period-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 22px}
 .period-stat,.period-panel{border:1px solid #e8e8e8;border-radius:12px;padding:18px}
 .period-stat span{display:block;color:#777;font-size:12px}
@@ -2008,8 +1989,6 @@ html.dark-mode .period-subject-track,html.dark-mode .weekly-day-track{background
 .plan-action-button:active,.chart-axis-scale:active{transform:scale(.97)}
 .plan-status{min-height:16px;margin:8px 0 0;color:#858b96;font-size:11px;line-height:1.45}
 .plan-status[data-mode="locked"]{color:#278262}
-.plan-status[data-sync="pending"]::after{content:" · Cloud sync will retry"}
-.plan-status[data-sync="saved"]::after{content:" · Synced"}
 .plan-grid-line{stroke:#e9edf2;stroke-width:1;stroke-dasharray:3 6}
 .plan-baseline{stroke:#7f8997;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:10 10;opacity:.72}
 .plan-axis-label{fill:#858b96;font:12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
