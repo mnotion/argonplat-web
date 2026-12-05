@@ -2385,3 +2385,53 @@ html.dark-mode #study-view-daily #daily-selected-heatmap .daily-heat-hour.active
 }
 
 #study-view-daily #daily-plan-chart {overflow:visible}
+
+
+/* Fixed analytics settings shortcut. */
+.analytics-settings-button {
+  position:fixed;
+  top:14px;
+  right:clamp(16px,4vw,56px);
+  z-index:100;
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  border:1px solid rgba(215,220,228,.72);
+  border-radius:12px;
+  background:rgba(255,255,255,.88);
+  color:#596273;
+  box-shadow:0 3px 12px rgba(24,39,75,.08),inset 0 1px 0 rgba(255,255,255,.95);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  text-decoration:none;
+  transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .2s cubic-bezier(.2,.8,.2,1);
+}
+.analytics-settings-button svg {width:20px;height:20px}
+.analytics-settings-button:hover {
+  color:#2468d4;
+  background:#fff;
+  border-color:#cbd8eb;
+  box-shadow:0 5px 16px rgba(24,39,75,.12),inset 0 1px 0 #fff;
+  transform:translateY(-1px);
+}
+.analytics-settings-button:active {transform:scale(.96)}
+.analytics-settings-button:focus-visible {outline:2px solid #397fe0;outline-offset:3px}
+html.dark-mode .analytics-settings-button {
+  color:#c2ccda;
+  background:rgba(37,44,55,.9);
+  border-color:#465365;
+  box-shadow:0 3px 12px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.06);
+}
+html.dark-mode .analytics-settings-button:hover {
+  color:#b8d1ff;
+  background:#303a49;
+  border-color:#5b6e88;
+}
+@media(max-width:640px) {
+  .analytics-settings-button {top:10px;right:10px;width:38px;height:38px;border-radius:10px}
+  .analytics-settings-button svg {width:18px;height:18px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .analytics-settings-button {transition:none}
+}
