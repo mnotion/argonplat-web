@@ -2443,3 +2443,13 @@ html.dark-mode .analytics-settings-button:hover {
 .plan-status[data-mode="readonly"]{color:#64748b}
 html.dark-mode .plan-readonly-label{background:#292e37;border-color:#48515f;color:#aab6c6}
 html.dark-mode .plan-status[data-mode="readonly"]{color:#aab6c6}
+
+
+/* Weekly session comparison: planned targets as bars, completed sessions as a line. */
+.weekly-planned-session-bar{fill:#9aa6b6;opacity:.42;stroke:#7f8b9b;stroke-width:1}
+.weekly-session-graph-legend{display:flex;justify-content:center;align-items:center;gap:22px;flex-wrap:wrap;padding:2px 0 8px;color:#858b96;font-size:11px}
+.weekly-session-graph-legend span{display:inline-flex;align-items:center;gap:7px}
+.weekly-session-legend-line{display:inline-block;width:18px;height:3px;border-radius:3px;background:#397fe0}
+.weekly-session-legend-bar{display:inline-block;width:10px;height:12px;border-radius:2px;background:#9aa6b6;opacity:.7}
+html.dark-mode .weekly-planned-session-bar{fill:#8997aa;stroke:#a5b1c2;opacity:.55}
+html.dark-mode .weekly-session-graph-legend{color:#aab2bf}
