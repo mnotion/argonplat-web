@@ -302,6 +302,22 @@ Deno.serve(async (req) => {
             current.dailyHours[date][hour] = Math.max(0,Number(current.dailyHours[date][hour]) || 0,value);
         }
       }
+      for (const [date,minutes] of Object.entries(legacy.dailyMinutes)) {
+        if (!isRecord(minutes)) continue;
+        if (!isRecord(current.dailyMinutes[date])) current.dailyMinutes[date] = {};
+        for (const [minute,value] of Object.entries(minutes))
+          current.dailyMinutes[date][minute] = Math.max(0,Number(current.dailyMinutes[date][minute])||0,Number(value)||0);
+      }
+      for (const [date,zone] of Object.entries(legacy.dailyTimeZones))
+        if (!current.dailyTimeZones[date] && typeof zone==="string") current.dailyTimeZones[date]=zone;
+      for (const field of ["dailyCongruencySnapshots","dailyConsistencySnapshots"] as const)
+        for (const [date,entry] of Object.entries(legacy[field]))
+          if (!current[field][date]) current[field][date]=entry;
+      for (const field of ["dailyPlanVersions","weeklyPlanVersions"] as const) {
+        const seen=new Set(current[field].map((entry:any)=>entry.id));
+        for (const entry of legacy[field]) if (!seen.has(entry.id)) current[field].push(entry);
+        current[field].sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+      }
       for (const [eventId,value] of Object.entries(legacy.events)) {
         if (value === true) current.events[eventId] = true;
       }
@@ -523,7 +539,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
             });
           });
         }
@@ -531,7 +547,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:false,mirrorPending
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
         });
       }
       if (!shouldRetryB2Import(initial?.analytics_b2_checked_at)) {
@@ -540,7 +556,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:true
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:true
         });
       }
       return await withAnalyticsWriteLock(async () => {
@@ -558,7 +574,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:true,
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:true,
               readCapExceeded:true,mirrorPending:true
             });
           }
@@ -584,7 +600,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:!migrated,mirrorPending
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:!migrated,mirrorPending
         });
       });
     }
@@ -702,7 +718,7 @@ Deno.serve(async (req) => {
         return json(200,{
           success:true,accepted,duplicates,daily:saved.daily,
           dailySubjects:saved.dailySubjects,dailyHours:saved.dailyHours,
-          dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,
+          dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),
           totalMs,updatedAt,legacyImportPending:!migrated,mirrorPending
         });
       });
