@@ -905,6 +905,21 @@ function renderDailyPlanGraph() {
     label.textContent=tick===0?"0":tick+"m";
   }
   const slot=plotWidth/24,barWidth=Math.min(22,slot*.58);
+  // Mark the hours with the highest recorded study concentration on this date.
+  const selectedKey=selectedCalendarDate?calendarDateKey(selectedCalendarDate):null;
+  if(selectedKey) {
+    let hourStore={};
+    try { const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-study-daily-hours-v1"))||"{}"); if(saved&&typeof saved==="object"&&!Array.isArray(saved))hourStore=saved; } catch {}
+    const recorded=hourStore[selectedKey]&&typeof hourStore[selectedKey]==="object"?hourStore[selectedKey]:{};
+    const values=Array.from({length:24},(_,hour)=>Math.max(0,Number(recorded[hour])||0));
+    const peak=Math.max(0,...values);
+    if(peak>0) values.forEach((value,hour)=>{
+      if(value===peak) {
+        const x=left+(hour+.5)*slot;
+        createAnalyticsSvgNode("line",{x1:x,y1:top,x2:x,y2:baseY,class:"study-peak-marker"},svg);
+      }
+    });
+  }
   dailyPlan.values.forEach((minutes,index)=>{
     const x=left+(index+.5)*slot-barWidth/2;
     const value=Math.max(0,Number(minutes)||0),barHeight=value/maxMinutes*plotHeight;
@@ -1814,8 +1829,8 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   const heat=$("daily-selected-heatmap");heat.replaceChildren();
   let allHours={};try{const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-study-daily-hours-v1"))||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))allHours=saved;}catch{}
   const dayHours=allHours[dateKey]&&typeof allHours[dateKey]==="object"?allHours[dateKey]:{};
-  const maxHour=Math.max(1,...Array.from({length:24},(_,hour)=>Math.max(0,Number(dayHours[hour])||0)));
-  for(let hour=0;hour<24;hour++){const ms=Math.max(0,Number(dayHours[hour])||0),cell=document.createElement("div");cell.className="daily-heat-hour"+(ms>0?" active":"");cell.style.setProperty("--hour-intensity",String(ms/maxHour));cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);heat.append(cell);}
+  const maxHour=Math.max(0,...Array.from({length:24},(_,hour)=>Math.max(0,Number(dayHours[hour])||0)));
+  for(let hour=0;hour<24;hour++){const ms=Math.max(0,Number(dayHours[hour])||0),cell=document.createElement("div");cell.className="daily-heat-hour"+(ms>0?" active":"");cell.style.setProperty("--hour-intensity",String(maxHour>0?ms/maxHour:0));cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);heat.append(cell);}
   const subjectBox=$("daily-selected-subjects");subjectBox.replaceChildren();
   if(subjects.length)for(const [name,duration] of subjects){const row=document.createElement("div"),label=document.createElement("span"),time=document.createElement("strong");row.className="daily-subject-row";label.textContent=name;time.textContent=formatSubjectTime(Number(duration));row.append(label,time);subjectBox.append(row);}
   else{const empty=document.createElement("p");empty.className="calendar-details-empty";empty.textContent="No subject study time recorded for this date.";subjectBox.append(empty);}
