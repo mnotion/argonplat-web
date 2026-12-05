@@ -120,7 +120,7 @@ function defaultDailyPlan() {
   return {version:1,values:Array(24).fill(0),locked:false,updatedAt:null};
 }
 function defaultWeeklyPlan() {
-  return {version:1,sessions:Array(7).fill(0),axisMax:5,updatedAt:null};
+  return {version:2,sessions:Array(7).fill(0),axisMax:5,sessionMinutes:60,updatedAt:null};
 }
 function normaliseDailyPlan(value) {
   if (!value || !Array.isArray(value.values) || value.values.length !== 24) return null;
@@ -136,9 +136,10 @@ function normaliseWeeklyPlan(value) {
   const sessions=value.sessions.map(item=>Math.max(0,Math.min(30,Math.round(Number(item)||0))));
   const requestedMax=Math.max(1,Math.min(30,Math.round(Number(value.axisMax)||5)));
   return {
-    version:1,
+    version:2,
     sessions,
     axisMax:Math.max(requestedMax,...sessions,1),
+    sessionMinutes:Math.max(1,Math.min(1440,Math.round(Number(value.sessionMinutes)||60))),
     updatedAt:typeof value.updatedAt === "string" ? value.updatedAt : null
   };
 }
@@ -567,6 +568,29 @@ function renderSubjectDistribution(subjectsByDay, monthPrefix, year, month, opti
     group.addEventListener("pointerleave",hideDistributionTooltip);
   });
 }
+function renderMonthlyConsistency(year,month,totals) {
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const today=new Date();today.setHours(0,0,0,0);
+  const weekScores=[];
+  let hasAnyPlan=false;
+  for(let firstDay=1;firstDay<=daysInMonth;firstDay+=7) {
+    const lastDay=Math.min(daysInMonth,firstDay+6);
+    let sum=0,count=0;
+    for(let day=firstDay;day<=lastDay;day++) {
+      const date=new Date(year,month,day);date.setHours(0,0,0,0);
+      if(date>today)continue;
+      const weekday=(date.getDay()+6)%7,planned=weeklyPlan.sessions[weekday];
+      if(planned>0)hasAnyPlan=true;
+      const key=periodDateKey(date);
+      const actualMs=Math.max(0,Number(totals[key])||0);
+      const dailyScore=getDailySessionConsistency(key,planned,actualMs).score;
+      sum+=dailyScore;count++;
+    }
+    if(count)weekScores.push(sum/count);
+  }
+  if(!hasAnyPlan||!weekScores.length)return "Plan something";
+  return Math.round(weekScores.reduce((sum,value)=>sum+value,0)/weekScores.length)+"%";
+}
 function renderMonthlyChart() {
   const dailyKey = accountKey("coolanas-study-daily-time-v1");
   let totals = {}, subjectsByDay = {};
@@ -617,6 +641,8 @@ function renderMonthlyChart() {
   if(overviewBest){
     overviewBest.textContent=bestValue>0 ? formatCalendarTime(bestValue) : "—";
   }
+  const consistencyNode=$("monthly-overview-consistency");
+  if(consistencyNode)consistencyNode.textContent=renderMonthlyConsistency(year,month,totals);
   const svg = $("monthly-time-chart");
   svg.replaceChildren();
   const ns = "http://www.w3.org/2000/svg", width = 760, height = 280, left = 48, right = 16,
@@ -945,6 +971,7 @@ function renderWeeklyStudyTimeGraph(days) {
   });
 }
 function bindPlanGraphControls() {
+  bindWeeklySessionDurationControl();
   const dailySvg=$("daily-plan-chart");
   if(dailySvg&&!dailySvg.dataset.bound) {
     dailySvg.dataset.bound="true";
@@ -1075,6 +1102,78 @@ function renderDailySection() {
   if(hourly){hourly.replaceChildren();renderCalendarHourlyGraph(hourly,todayKey,60 * 60 * 1000);}
   const list=$("daily-subjects");if(list)appendPeriodSubjectPie(list,subjectEntries);
 }
+function getDailySessionConsistency(dateKey,plannedSessions,totalMs) {
+  const planned=Math.max(0,Number(plannedSessions)||0);
+  const sessionMs=Math.max(1,Number(weeklyPlan.sessionMinutes)||60)*60000;
+  const actual=Math.floor(Math.max(0,Number(totalMs)||0)/sessionMs);
+  if(planned===0)return {score:0,actual,planned,needsPlan:true};
+  return {score:actual/planned*100,actual,planned,needsPlan:false};
+}
+function getWeeklyConsistencyForDays(days) {
+  const today=new Date();today.setHours(0,0,0,0);
+  const evaluated=days.filter(day=>day.date<=today);
+  if(!evaluated.some(day=>weeklyPlan.sessions[(day.date.getDay()+6)%7]>0))return null;
+  const scores=evaluated.map(day=>{
+    const planned=weeklyPlan.sessions[(day.date.getDay()+6)%7];
+    return getDailySessionConsistency(day.key,planned,day.total).score;
+  });
+  return scores.length?scores.reduce((sum,value)=>sum+value,0)/scores.length:null;
+}
+function renderWeeklyConsistency(days) {
+  const valueNode=$("weekly-consistency-value"),captionNode=$("weekly-consistency-caption");
+  if(!valueNode||!captionNode)return;
+  const score=getWeeklyConsistencyForDays(days);
+  if(score===null) {
+    valueNode.textContent="Plan something";
+    captionNode.textContent="Set at least one planned session to calculate consistency.";
+    return;
+  }
+  valueNode.textContent=Math.round(score)+"%";
+  const sessionMs=Math.max(1,Number(weeklyPlan.sessionMinutes)||60)*60000;
+  const today=new Date();today.setHours(0,0,0,0);
+  const evaluated=days.filter(day=>day.date<=today);
+  const unplanned=evaluated.filter(day=>weeklyPlan.sessions[(day.date.getDay()+6)%7]===0).length;
+  captionNode.textContent="Average daily consistency across "+evaluated.length+" elapsed day"+(evaluated.length===1?"":"s")+
+    (unplanned?" · "+unplanned+" unplanned day"+(unplanned===1?"":"s")+" count as 0%.":"")+
+    " · 1 session = "+weeklyPlan.sessionMinutes+" minutes.";
+}
+function renderWeeklySessionDurationControl() {
+  const valueNode=$("weekly-session-duration-value"),unitNode=$("weekly-session-duration-unit");
+  if(!valueNode||!unitNode)return;
+  const minutes=Math.max(1,Number(weeklyPlan.sessionMinutes)||60);
+  const useHours=minutes%60===0&&minutes>=60;
+  unitNode.value=useHours?"hours":"minutes";
+  valueNode.value=String(useHours?minutes/60:minutes);
+  valueNode.max=useHours?"24":"1440";
+}
+function bindWeeklySessionDurationControl() {
+  const valueNode=$("weekly-session-duration-value"),unitNode=$("weekly-session-duration-unit");
+  if(!valueNode||!unitNode||valueNode.dataset.bound)return;
+  valueNode.dataset.bound="true";
+  const save=()=>{
+    const raw=Number(valueNode.value);
+    const multiplier=unitNode.value==="hours"?60:1;
+    const minutes=Math.round(raw*multiplier);
+    if(!Number.isFinite(raw)||raw<=0||minutes<1||minutes>1440) {
+      const status=$("weekly-plan-status");
+      if(status)status.textContent="Session duration must be between 1 minute and 24 hours.";
+      renderWeeklySessionDurationControl();
+      return;
+    }
+    weeklyPlan.sessionMinutes=minutes;
+    weeklyPlan.updatedAt=new Date().toISOString();
+    cachePlansLocally();queuePlanSync(0);
+    renderWeeklySection();
+  };
+  valueNode.addEventListener("change",save);
+  unitNode.addEventListener("change",()=>{
+    const currentMinutes=Math.max(1,Number(weeklyPlan.sessionMinutes)||60);
+    const nextUnit=unitNode.value;
+    valueNode.value=String(nextUnit==="hours"?Math.max(1,Math.round(currentMinutes/60)):currentMinutes);
+    valueNode.max=nextUnit==="hours"?"24":"1440";
+    save();
+  });
+}
 function renderWeeklySection() {
   const {start,end,days,elapsedDays,weekTotal,subjectEntries}=getWeeklyPeriodData();
   const range=$("weekly-date-label");
@@ -1083,6 +1182,8 @@ function renderWeeklySection() {
   const average=$("weekly-average");if(average)average.textContent=formatCalendarTime(weekTotal/elapsedDays);
   renderWeeklyStudyTimeGraph(days);
   renderWeeklySessionPlanGraph();
+  renderWeeklySessionDurationControl();
+  renderWeeklyConsistency(days);
   const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectPie(subjectsList,subjectEntries);
 }
 function renderPeriodSections() {
