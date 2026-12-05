@@ -300,6 +300,7 @@ function loadContributionGraph() {
       const date=new Date(year,month,day),key=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
       const studied=Math.max(0,Number(totals[key])||0),cell=document.createElement("span");
       cell.className="contribution-day";
+      cell.textContent=String(day);
       if(studied>0){cell.classList.add("studied");cell.style.setProperty("--study-level",String(Math.min(4,Math.max(1,Math.ceil(studied/1800000)))));}
       if(date.getFullYear()===today.getFullYear()&&date.getMonth()===today.getMonth()&&date.getDate()===today.getDate())cell.classList.add("today");
       const label=date.toLocaleDateString(undefined,{dateStyle:"full"});
