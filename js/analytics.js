@@ -1033,6 +1033,7 @@ function bindPlanGraphControls() {
       dailyPlanPreview=null;
       cachePlansLocally();if(activeDailyDateKey)persistActiveDailyDatePlan();queuePlanSync(0);
       renderDailyPlanGraph();
+      if(selectedCalendarDate)renderCalendarDetails();
     });
   }
   const weeklySvg=$("weekly-sessions-chart");
