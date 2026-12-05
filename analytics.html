@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f7f7f7">
   <title>Analytics · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/analytics.css?v=weekly-session-comparison-1">
+  <link rel="stylesheet" href="/css/analytics.css?v=study-settings-cleanup-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
 </head>
@@ -32,10 +32,8 @@
   <main class="layout">
     <aside class="sidebar" aria-label="Analytics sections">
       <h1>Analytics</h1>
-      <p id="analytics-sync-status" class="analytics-sync-status" role="status" aria-live="polite">Connecting to your account…</p>
       <button class="topic active" type="button" data-section="time" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>Monthly</button>
       <button class="topic" type="button" data-section="study" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-2"/></svg>Study</button>
-      <button class="topic" type="button" data-section="planner" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg>Planner</button>
       <button class="topic" type="button" data-section="buckets" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7"/><path d="M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z"/><path d="M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0"/></svg>Buckets</button>
     </aside>
     <div class="content">
@@ -61,7 +59,6 @@
                 <article class="monthly-overview-stat"><span>Days studied</span><strong id="monthly-overview-days">—</strong></article>
                 <article class="monthly-overview-stat"><span>Daily average</span><strong id="monthly-overview-average">—</strong></article>
                 <article class="monthly-overview-stat"><span>Best study day</span><strong id="monthly-overview-best">—</strong></article>
-                <div class="monthly-overview-divider" aria-hidden="true"></div>
                 <article class="monthly-overview-stat"><span>Monthly consistency</span><strong id="monthly-overview-consistency">Plan something</strong></article>
                 <article class="monthly-overview-stat"><span>Monthly congruency</span><strong id="monthly-overview-congruency">—</strong></article>
               </div>
@@ -71,7 +68,7 @@
         </div>
       </section>
       <section class="section" id="section-study">
-        <div class="study-section-heading"><div><h2>Study</h2><p>Track your time by day or across the week.</p></div>
+        <div class="study-section-heading"><div><h2>Study</h2></div>
           <div class="study-view-switch" role="group" aria-label="Study period">
             <button type="button" class="study-view-button active" data-study-view="daily" aria-pressed="true">Daily</button>
             <button type="button" class="study-view-button" data-study-view="weekly" aria-pressed="false">Weekly</button>
@@ -94,9 +91,8 @@
             <div><h4>Subject breakdown</h4><div id="daily-selected-subjects" class="daily-selected-subjects"></div></div>
           </div>
           <div class="daily-selected-score"><span>Congruency</span><strong id="daily-selected-congruency">—</strong><p id="daily-selected-congruency-caption">Select a day to view its congruency.</p></div>
-          <div class="plan-panel-heading daily-selected-plan-heading"><div><h3>Congruency planner</h3><p>Set intended study minutes for each hour of this date.</p></div><span class="plan-readonly-label">Managed in Settings</span></div>
+          <div class="plan-panel-heading daily-selected-plan-heading"><div><h3>Congruency planner</h3></div></div>
           <div class="plan-chart-wrap"><div id="daily-selected-heatmap" class="daily-selected-heatmap" aria-label="24-hour study activity"></div><svg id="daily-plan-chart" viewBox="0 0 900 340" role="img" aria-label="Read-only 24-hour congruency plan for the selected date"></svg></div>
-          <p id="daily-plan-status" class="plan-status" aria-live="polite">Your hourly targets are managed in Settings → Planner.</p>
         </section>
         </div>
       </div>
@@ -123,35 +119,6 @@
         </div>
       </div>
       </section>
-      <section class="section" id="section-planner">
-        <div class="section-heading-block"><h2>Planner</h2><p>Set your study targets and compare them with recorded activity.</p></div>
-        <div class="period-panel plan-panel planner-subsection">
-          <div class="plan-panel-heading">
-            <div><h3>Consistency</h3><p>Set the number of sessions you plan to complete on each day of the week.</p></div>
-          </div>
-          <div class="daily-congruency-card planner-score-card" aria-live="polite" aria-label="Weekly consistency score">
-            <div class="weekly-consistency-scoreline">
-              <strong id="weekly-consistency-value">Plan something</strong><span>Consistent</span>
-            </div>
-            <p id="weekly-consistency-caption">Set your planned sessions for the week.</p>
-          </div>
-          <div class="plan-chart-wrap">
-            <svg id="weekly-sessions-chart" viewBox="0 0 900 340" role="img" aria-label="Editable planned session count for each day of the week"></svg>
-          </div>
-          <p id="weekly-plan-status" class="plan-status" aria-live="polite">Click the y-axis label to change its maximum.</p>
-          <div class="weekly-session-duration">
-            <label for="weekly-session-duration-value">Time needed for one session</label>
-            <div class="weekly-session-duration-controls">
-              <input id="weekly-session-duration-value" type="number" min="1" max="1440" step="1" value="60" inputmode="numeric">
-              <select id="weekly-session-duration-unit" aria-label="Session duration unit">
-                <option value="minutes" selected>Minutes</option>
-                <option value="hours">Hours</option>
-              </select>
-              <span class="weekly-session-duration-hint">Actual sessions are calculated from your recorded study time.</span>
-            </div>
-          </div>
-        </div>
-      </section>
       <section class="section" id="section-buckets">
         <h2>Buckets</h2>
         <div class="bucket-summary"><div class="bucket-stat"><strong id="bucket-count">—</strong><span>Buckets</span></div><div class="bucket-stat"><strong id="file-count">—</strong><span>Files</span></div></div>
@@ -164,7 +131,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/analytics.js?v=weekly-session-comparison-1"></script>
+  <script type="module" src="/js/analytics.js?v=study-settings-cleanup-1"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 </body>
 </html>
