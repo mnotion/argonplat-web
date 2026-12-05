@@ -2335,3 +2335,14 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 #study-view-daily .daily-selected-score strong {display:block;font-size:30px;margin-top:4px}
 #study-view-daily .daily-selected-score p {margin:4px 0 0;font-size:12px;color:var(--muted-text,#858b96)}
 @media(max-width:700px){#study-view-daily .daily-overview-grid{grid-template-columns:1fr}#study-view-daily .daily-heat-hour{height:24px}}
+
+/* Match the 24 hourly activity cells to the plot area of the congruency graph. */
+#study-view-daily .daily-selected-heatmap {
+  grid-template-columns:repeat(24,minmax(0,1fr));
+  padding-left:6%;
+  padding-right:2.45%;
+  box-sizing:border-box;
+}
+#study-view-daily .daily-heat-hour {background:rgba(49,112,220,.08);opacity:1}
+#study-view-daily .daily-heat-hour.active {background:rgba(49,112,220,calc(.12 + var(--hour-intensity)*.88));opacity:1}
+#study-view-daily .study-peak-marker {stroke:#64748b;stroke-width:1.6;stroke-dasharray:5 5;opacity:.85;pointer-events:none}
