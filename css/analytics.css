@@ -1966,3 +1966,21 @@ html.dark-mode .calendar-task-locked-status {background:#193c31;border-color:#2b
 html.dark-mode .analytics-sync-status {color:#aab2bf}
 html.dark-mode .analytics-sync-status[data-state="success"] {color:#79d4ad}
 html.dark-mode .analytics-sync-status[data-state="error"] {color:#e39a83}
+
+/* Daily and weekly analytics sections. */
+.period-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 22px}
+.period-stat,.period-panel{border:1px solid #e8e8e8;border-radius:12px;padding:18px}
+.period-stat span{display:block;color:#777;font-size:12px}
+.period-stat strong{display:block;margin-top:8px;font-size:27px;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.period-panel{margin-top:14px}
+.period-panel h3{margin:0 0 16px;font-size:14px}
+.period-subject-list,.weekly-days{display:grid;gap:14px}
+.period-subject-row,.weekly-day-row{display:grid;grid-template-columns:minmax(70px,1fr) minmax(70px,2fr) auto;align-items:center;gap:12px;font-size:13px}
+.period-subject-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.period-subject-track,.weekly-day-track{height:8px;overflow:hidden;border-radius:20px;background:#edf0f4}
+.period-subject-fill,.weekly-day-fill{display:block;height:100%;border-radius:20px;background:#397fe0}
+.period-subject-row strong,.weekly-day-row strong{font-size:12px;font-variant-numeric:tabular-nums}
+html.dark-mode .period-stat,html.dark-mode .period-panel{border-color:#444;background:#242424}
+html.dark-mode .period-stat span{color:#aaa}
+html.dark-mode .period-subject-track,html.dark-mode .weekly-day-track{background:#3a3a3a}
+@media(max-width:520px){.period-summary{gap:8px}.period-stat,.period-panel{padding:14px}.period-stat strong{font-size:22px}.period-subject-row,.weekly-day-row{grid-template-columns:58px minmax(40px,1fr) auto;gap:8px}}
