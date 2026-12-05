@@ -541,7 +541,7 @@ function setupStudyStopwatch() {
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
       localStorage.setItem(dailyKey, JSON.stringify(daily));
-      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
+      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
       localStorage.setItem("coolanas-study-daily-subjects-v1:" + activeAccountId, JSON.stringify(dailySubjects));
       localStorage.setItem("coolanas-study-daily-hours-v1:" + activeAccountId, JSON.stringify(dailyHours));
       const monthly = {};
