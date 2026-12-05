@@ -2399,3 +2399,38 @@ main > .task-list-card {
     animation:none!important;
   }
 }
+
+
+/* Keep the timer, subject chips and task manager on one shared centre line. */
+main {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+}
+main > .study-stopwatch,
+main > .study-subjects,
+main > .task-list-card {
+  align-self:center!important;
+  left:auto!important;
+  right:auto!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+main > .study-stopwatch {
+  width:min(430px,calc(100% - 40px))!important;
+  margin-top:64px!important;
+}
+main > .study-subjects {
+  width:min(560px,calc(100% - 40px))!important;
+}
+main > .task-list-card {
+  width:min(520px,calc(100% - 40px))!important;
+}
+@media(max-width:620px) {
+  main > .study-stopwatch,
+  main > .study-subjects,
+  main > .task-list-card {
+    width:100%!important;
+  }
+  main > .study-stopwatch { margin-top:28px!important; }
+}
