@@ -383,3 +383,65 @@ html.dark-mode .fallback {
     padding:0 18px
   }
 }
+
+
+/* Planner section in Settings. */
+.settings-planner-card {
+  margin-top:20px;
+  padding:22px;
+  border:1px solid #e8e8e8;
+  border-radius:14px;
+  background:#fff;
+}
+.settings-planner-heading {display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.settings-planner-heading h3 {margin:0;font-size:17px}
+.settings-planner-heading p {margin:6px 0 0;color:#858b96;font-size:13px;line-height:1.5}
+.settings-planner-score {margin:16px 0 18px;padding:14px 0;border-top:1px solid #eceef1;border-bottom:1px solid #eceef1}
+.settings-planner-scoreline {display:flex;align-items:baseline;gap:12px}
+.settings-planner-scoreline strong {font-size:30px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.settings-planner-scoreline span {font-size:13px;color:#7d8795}
+.settings-planner-score p {margin:5px 0 0;color:#858b96;font-size:12px;line-height:1.5}
+.settings-planner-chart-wrap {position:relative;width:100%;min-width:0}
+.settings-planner-chart-wrap svg {display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.settings-planner-chart-wrap svg .plan-grid-line {stroke:#e9edf2;stroke-dasharray:5 7;stroke-width:1}
+.settings-planner-chart-wrap svg .plan-baseline {stroke:#8793a3;stroke-width:2}
+.settings-planner-chart-wrap svg .plan-axis-label {fill:#858b96;font-size:12px}
+.settings-planner-chart-wrap svg .plan-bar {fill:#2588e8}
+.settings-planner-chart-wrap svg .plan-preview-bar {fill:#9aa3af;opacity:.48}
+.settings-planner-status {margin:12px 0 0;color:#728091;font-size:12px;line-height:1.5}
+.settings-planner-status[data-sync="pending"]::after {content:" · Saving…"}
+.settings-planner-status[data-sync="saved"]::after {content:" · Synced";color:#38866d}
+.settings-session-duration {margin-top:20px;padding-top:16px;border-top:1px solid #eceef1}
+.settings-session-duration>label {display:block;margin-bottom:9px;font-size:13px;font-weight:650}
+.settings-session-duration>div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.settings-session-duration input,.settings-session-duration select,.settings-daily-heading input {
+  min-height:38px;padding:7px 10px;border:1px solid #dfe3e9;border-radius:9px;background:#fff;color:#20242a;font:inherit
+}
+.settings-session-duration input {width:100px}
+.settings-session-duration span {font-size:12px;color:#858b96}
+.settings-daily-heading {align-items:center}
+.settings-daily-heading>label {display:grid;gap:5px;font-size:12px;color:#727b88;font-weight:600}
+.settings-daily-heading input {font-size:13px}
+.settings-daily-actions {display:flex;justify-content:flex-end;margin:-6px 0 8px}
+.settings-planner-action {padding:9px 16px;border:1px solid #dfe3e9;border-radius:10px;background:#f7f8fa;color:#414b59;font-weight:650}
+.settings-planner-action:hover {background:#eef2f7}
+#settings-daily-heatmap {position:absolute;z-index:2;top:0;left:calc(4px + 6%);right:calc(4px + 2.45%);height:18px;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));pointer-events:none}
+#settings-daily-heatmap span {height:14px;margin:0 1.5px;border-radius:4px;background:#e5e7eb}
+#settings-daily-heatmap span.active {background:rgba(245,178,35,calc(.2 + var(--hour-intensity)*.8))}
+.settings-planner-chart-wrap:has(#settings-daily-heatmap) {padding-top:20px}
+html.dark-mode .settings-planner-card {background:#242424;border-color:#3c3c3c;color:#eee}
+html.dark-mode .settings-planner-heading p,html.dark-mode .settings-planner-score p,html.dark-mode .settings-planner-status,html.dark-mode .settings-session-duration span {color:#a5adba}
+html.dark-mode .settings-planner-score,html.dark-mode .settings-session-duration {border-color:#3b3b3b}
+html.dark-mode .settings-planner-chart-wrap svg .plan-grid-line {stroke:#3d4652}
+html.dark-mode .settings-planner-chart-wrap svg .plan-axis-label {fill:#a5adba}
+html.dark-mode .settings-session-duration input,html.dark-mode .settings-session-duration select,html.dark-mode .settings-daily-heading input {background:#202a36;border-color:#465365;color:#e8edf4}
+html.dark-mode .settings-planner-action {background:#303a49;border-color:#465365;color:#e8edf4}
+html.dark-mode #settings-daily-heatmap span {background:#454b55}
+html.dark-mode #settings-daily-heatmap span.active {background:rgba(245,178,35,calc(.2 + var(--hour-intensity)*.8))}
+@media(max-width:700px) {
+  .settings-planner-card {padding:16px;margin-top:15px}
+  .settings-daily-heading {align-items:flex-start;flex-direction:column}
+  .settings-daily-heading>label {width:100%}
+  .settings-daily-heading input {width:100%}
+  .settings-planner-chart-wrap svg .plan-axis-label {font-size:11px}
+}
