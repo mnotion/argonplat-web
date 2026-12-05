@@ -1018,6 +1018,54 @@ function bindPlanGraphControls() {
     });
   }
 }
+function renderDailyCongruency() {
+  const valueNode=$("daily-congruency-value"),captionNode=$("daily-congruency-caption");
+  if(!valueNode||!captionNode)return;
+  const showUnavailable=message=>{
+    valueNode.textContent="—";
+    captionNode.textContent=message;
+    valueNode.setAttribute("aria-label","Congruency not available");
+  };
+  if(!dailyPlan.locked) {
+    showUnavailable("Lock your daily plan to calculate congruency.");
+    return;
+  }
+  if(!dailyPlan.values.some(minutes=>minutes>0)) {
+    showUnavailable("Add at least one hourly target to your daily plan.");
+    return;
+  }
+  const now=new Date(),todayKey=periodDateKey(now);
+  let allHours={};
+  try {
+    const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-study-daily-hours-v1"))||"{}");
+    if(saved&&typeof saved==="object"&&!Array.isArray(saved))allHours=saved;
+  } catch {}
+  const dayHours=allHours[todayKey]&&typeof allHours[todayKey]==="object"?allHours[todayKey]:{};
+  let plannedMs=0,shortfallMs=0,surplusMs=0;
+  // Compare only finished hours. The current and future hours are not yet due.
+  for(let hour=0;hour<now.getHours();hour++) {
+    const target=Math.max(0,Number(dailyPlan.values[hour])||0)*60000;
+    const actual=Math.max(0,Number(dayHours[hour])||0);
+    plannedMs+=target;
+    if(actual<target)shortfallMs+=target-actual;
+    else surplusMs+=actual-target;
+  }
+  if(plannedMs<=0) {
+    showUnavailable("Congruency appears after the first planned hour has finished.");
+    return;
+  }
+  // Each missing minute reduces the score proportionally to elapsed planned time.
+  // Each minute above an hourly target adds one percentage point over 100%.
+  const score=Math.max(0,Math.round(100-(shortfallMs/plannedMs)*100+surplusMs/60000));
+  valueNode.textContent=String(score);
+  valueNode.setAttribute("aria-label",score+" percent congruent");
+  const details=[];
+  if(shortfallMs>0)details.push(Math.round(shortfallMs/60000)+"m below plan");
+  if(surplusMs>0)details.push(Math.round(surplusMs/60000)+"m extra");
+  captionNode.textContent=details.length
+    ?details.join(" · ")+" across completed hours today."
+    :"Your completed hours match the locked plan.";
+}
 function renderDailySection() {
   const {now,todayKey,total,subjectEntries}=getDailyPeriodData();
   const label=$("daily-date-label");if(label)label.textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -1039,6 +1087,7 @@ function renderWeeklySection() {
 }
 function renderPeriodSections() {
   renderDailySection();
+  renderDailyCongruency();
   renderWeeklySection();
 }
 
