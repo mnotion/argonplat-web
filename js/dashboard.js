@@ -1354,7 +1354,17 @@ function openProfileDrawer() {
   profileButton.setAttribute("aria-expanded", "true");
   profileBackdrop.hidden = true;
 }
-profileButton.addEventListener("click", openProfileDrawer);
+profileButton.addEventListener("click", () => {
+  if (profileDrawer.classList.contains("open")) closeProfileDrawer();
+  else openProfileDrawer();
+});
+document.addEventListener("click", event => {
+  if (profileDrawer.classList.contains("open") &&
+      !profileDrawer.contains(event.target) && !profileButton.contains(event.target)) closeProfileDrawer();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && profileDrawer.classList.contains("open")) closeProfileDrawer();
+});
 document.getElementById("profile-close").addEventListener("click", closeProfileDrawer);
 profileBackdrop.addEventListener("click", closeProfileDrawer);
 document.getElementById("change-pfp").addEventListener("click", () => profilePictureInput.click());
