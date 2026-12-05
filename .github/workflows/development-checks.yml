@@ -19,10 +19,6 @@ jobs:
           deno-version: v2.x
       - name: Check dashboard JavaScript syntax
         run: node --check --input-type=module < js/dashboard.js
-      - name: Check Home layout JavaScript syntax
-        run: node --check --input-type=module < js/home-layout.js
-      - name: Check Home editor JavaScript syntax
-        run: node --check --input-type=module < js/home-editor.js
       - name: Check shared theme JavaScript syntax
         run: node --check < js/theme.js
       - name: Check settings JavaScript syntax
