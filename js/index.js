@@ -28,7 +28,7 @@ googleButton.addEventListener("click", async () => {
     const {error} = await client.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: "https://coolanas.com/dashboard.html",
+        redirectTo: `${window.location.origin}/dashboard.html`,
         queryParams: {prompt: "select_account"}
       }
     });
