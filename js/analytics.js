@@ -646,6 +646,14 @@ function renderMonthlyChart() {
   }
   const consistencyNode=$("monthly-overview-consistency");
   if(consistencyNode)consistencyNode.textContent=renderMonthlyConsistency(year,month,totals);
+  const congruencyNode=$("monthly-overview-congruency");
+  if(congruencyNode) {
+    const monthlyCongruency=getMonthlyCongruency(year,month,totals);
+    congruencyNode.textContent=monthlyCongruency?monthlyCongruency.value:"—";
+    congruencyNode.title=monthlyCongruency
+      ? "Mean of "+monthlyCongruency.count+" worked day"+(monthlyCongruency.count===1?"":"s")+" with a saved daily congruency score."
+      : "Daily congruency history will accumulate as daily plans are scored.";
+  }
   const svg = $("monthly-time-chart");
   svg.replaceChildren();
   const ns = "http://www.w3.org/2000/svg", width = 760, height = 280, left = 48, right = 16,
@@ -1048,6 +1056,29 @@ function bindPlanGraphControls() {
     });
   }
 }
+function readDailyCongruencyHistory() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-daily-congruency-history-v1"))||"{}");
+    return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{};
+  } catch { return {}; }
+}
+function saveDailyCongruencySnapshot(dateKey,score) {
+  const history=readDailyCongruencyHistory();
+  history[dateKey]={score:Math.max(0,Number(score)||0),recordedAt:new Date().toISOString()};
+  localStorage.setItem(accountKey("coolanas-daily-congruency-history-v1"),JSON.stringify(history));
+}
+function getMonthlyCongruency(year,month,totals) {
+  const history=readDailyCongruencyHistory();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const scores=[];
+  for(let day=1;day<=daysInMonth;day++) {
+    const key=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+    if(!(Math.max(0,Number(totals[key])||0)>0))continue;
+    const entry=history[key];
+    if(entry&&Number.isFinite(Number(entry.score)))scores.push(Number(entry.score));
+  }
+  return scores.length?{value:Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length)+"%",count:scores.length}:null;
+}
 function renderDailyCongruency() {
   const valueNode=$("daily-congruency-value"),captionNode=$("daily-congruency-caption");
   if(!valueNode||!captionNode)return;
@@ -1087,6 +1118,7 @@ function renderDailyCongruency() {
   // Each missing minute reduces the score proportionally to elapsed planned time.
   // Each minute above an hourly target adds one percentage point over 100%.
   const score=Math.max(0,Math.round(100-(shortfallMs/plannedMs)*100+surplusMs/60000));
+  saveDailyCongruencySnapshot(todayKey,score);
   valueNode.textContent=String(score);
   valueNode.setAttribute("aria-label",score+" percent congruent");
   const details=[];
