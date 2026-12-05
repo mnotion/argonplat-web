@@ -2283,3 +2283,11 @@ html.dark-mode .weekly-consistency-scoreline span{color:#d5deeb}
 html.dark-mode #weekly-consistency-caption,
 html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 .monthly-overview-stat #monthly-overview-consistency{font-size:clamp(16px,2vw,22px)}
+
+
+/* Planner page: separate consistency and congruency workspaces. */
+#section-planner .planner-subsection {margin-top:22px}
+#section-planner .planner-score-card {margin:14px 0 18px}
+#section-planner .planner-score-card .weekly-consistency-scoreline,
+#section-planner .planner-score-card .daily-congruency-scoreline {margin:0}
+#section-planner .planner-score-card p {margin:7px 0 0}
