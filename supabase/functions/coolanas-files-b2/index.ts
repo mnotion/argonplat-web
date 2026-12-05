@@ -152,7 +152,8 @@ Deno.serve(async (req) => {
       );
       const axisMax = Math.max(1,Math.min(30,Math.round(Number(value.axisMax) || 5)),...sessions);
       return {
-        version:1,sessions,axisMax,
+        version:2,sessions,axisMax,
+        sessionMinutes:Math.max(1,Math.min(1440,Math.round(Number(value.sessionMinutes)||60))),
         ...(typeof value.updatedAt === "string" ? {updatedAt:value.updatedAt} : {})
       };
     };
