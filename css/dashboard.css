@@ -2326,3 +2326,76 @@ body.timer-running .study-stopwatch-actions .primary {
   main > .study-subjects { width:100%!important; margin:0 auto 18px!important; }
   main > .task-list-card { width:100%!important; margin:0 auto 26px!important; }
 }
+
+
+/* Frosted dashboard panels and a subtle, continuously drifting star field. */
+body {
+  position:relative;
+  background:#dedede!important;
+  isolation:isolate!important;
+}
+body::before,
+body::after,
+body.timer-running::before,
+body.timer-running::after {
+  content:""!important;
+  display:block!important;
+  position:fixed!important;
+  inset:-35vh -35vw!important;
+  z-index:0!important;
+  pointer-events:none!important;
+  border:0!important;
+  opacity:1!important;
+  filter:none!important;
+  animation:dashboard-star-drift-a 85s linear infinite!important;
+  background-color:transparent!important;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.7px),
+    radial-gradient(circle,rgba(255,255,255,.72) 0 .8px,transparent 1.5px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.2px,transparent 2px),
+    radial-gradient(circle,rgba(255,255,255,.65) 0 .7px,transparent 1.4px);
+  background-size:137px 151px,193px 181px,251px 227px,311px 269px;
+  background-position:0 0,43px 71px,117px 29px,19px 139px;
+}
+body::after,
+body.timer-running::after {
+  opacity:.55!important;
+  animation:dashboard-star-drift-b 125s linear infinite!important;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.4px,transparent 2.2px),
+    radial-gradient(circle,rgba(255,255,255,.8) 0 1px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.7px);
+  background-size:223px 197px,337px 281px,401px 359px;
+  background-position:83px 37px,11px 149px,177px 91px;
+}
+@keyframes dashboard-star-drift-a {
+  from { transform:translate3d(0,0,0); }
+  to { transform:translate3d(90px,65px,0); }
+}
+@keyframes dashboard-star-drift-b {
+  from { transform:translate3d(0,0,0) rotate(0deg); }
+  to { transform:translate3d(-75px,55px,0) rotate(1deg); }
+}
+main,.site-topbar {
+  position:relative;
+  z-index:1;
+}
+main > .study-stopwatch,
+main > .task-list-card,
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch {
+  background:rgba(255,255,255,.54)!important;
+  border:1px solid rgba(255,255,255,.72)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(145%)!important;
+  backdrop-filter:blur(20px) saturate(145%)!important;
+  box-shadow:0 10px 34px rgba(35,35,35,.075),inset 0 1px 0 rgba(255,255,255,.58)!important;
+}
+main > .task-list-card {
+  background:rgba(255,255,255,.48)!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  body::before,body::after,
+  body.timer-running::before,body.timer-running::after {
+    animation:none!important;
+  }
+}
