@@ -1765,7 +1765,8 @@ function renderCalendarDetails() {
     }
     tasksSection.append(tasksMain, tasksEmpty);
   }
-  content.append(tasksSection);\n  renderSelectedDayOverview(key,total,subjects);
+  content.append(tasksSection);
+  renderSelectedDayOverview(key,total,subjects);
   if (key <= todayKey) {
     renderCalendarHourlyGraph(panel, key);
     const dailyDistribution=document.createElement("section");
