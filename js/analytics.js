@@ -145,46 +145,78 @@ function normaliseWeeklyPlan(value) {
 }
 const dailyPlanCacheKey=accountKey("coolanas-study-daily-plan-v1");
 const weeklyPlanCacheKey=accountKey("coolanas-study-weekly-plan-v1");
+const dailyPlanVersionsKey=accountKey("coolanas-study-daily-plan-versions-v1");
+const weeklyPlanVersionsKey=accountKey("coolanas-study-weekly-plan-versions-v1");
+const dailySnapshotsKey=accountKey("coolanas-daily-congruency-history-v1");
+const consistencySnapshotsKey=accountKey("coolanas-daily-consistency-history-v1");
 const planSyncPendingKey=accountKey("coolanas-study-plans-pending-v1");
 function readPlanCache(key,normalise,fallback) {
-  try {
-    const saved=JSON.parse(localStorage.getItem(key)||"null");
-    return normalise(saved)||fallback();
-  } catch {
-    return fallback();
-  }
+  try { const saved=JSON.parse(localStorage.getItem(key)||"null");return normalise(saved)||fallback(); }
+  catch { return fallback(); }
+}
+function readObjectCache(key) {
+  try { const saved=JSON.parse(localStorage.getItem(key)||"{}");return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{}; }
+  catch { return {}; }
 }
 let dailyPlan=readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan);
-const dailyDatePlansKey=accountKey("coolanas-daily-date-plans-v1");
-let dailyDatePlans={};
-try { const saved=JSON.parse(localStorage.getItem(dailyDatePlansKey)||"{}"); if(saved&&typeof saved==="object"&&!Array.isArray(saved))dailyDatePlans=saved; } catch {}
+let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
+let dailyPlanVersions=readObjectCache(dailyPlanVersionsKey);
+if(!Array.isArray(dailyPlanVersions))dailyPlanVersions=[];
+let weeklyPlanVersions=readObjectCache(weeklyPlanVersionsKey);
+if(!Array.isArray(weeklyPlanVersions))weeklyPlanVersions=[];
+let dailyMinutes=readObjectCache(accountKey("coolanas-study-daily-minutes-v1"));
+let dailyTimeZones=readObjectCache(accountKey("coolanas-study-daily-time-zones-v1"));
+let dailyCongruencySnapshots=readObjectCache(dailySnapshotsKey);
+let dailyConsistencySnapshots=readObjectCache(consistencySnapshotsKey);
 let activeDailyDateKey=null;
-function persistActiveDailyDatePlan() {
-  if(!activeDailyDateKey)return;
-  dailyDatePlans[activeDailyDateKey]=JSON.parse(JSON.stringify(dailyPlan));
-  localStorage.setItem(dailyDatePlansKey,JSON.stringify(dailyDatePlans));
+function localDateFromKey(key) {
+  const [year,month,day]=key.split("-").map(Number);
+  return new Date(year,month-1,day);
+}
+function planVersionAt(versions,timestamp) {
+  let selected=null;
+  for(const version of versions) {
+    if(Date.parse(version.effectiveAt)<=timestamp)selected=version;
+    else break;
+  }
+  return selected;
+}
+function dailyPlanAt(timestamp) {
+  return normaliseDailyPlan(planVersionAt(dailyPlanVersions,timestamp)?.plan)||
+    normaliseDailyPlan(readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan))||defaultDailyPlan();
+}
+function weeklyPlanAt(timestamp) {
+  return normaliseWeeklyPlan(planVersionAt(weeklyPlanVersions,timestamp)?.plan)||
+    normaliseWeeklyPlan(readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan))||defaultWeeklyPlan();
+}
+function weeklyPlanForDate(date) {
+  const start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+  return weeklyPlanAt(start);
+}
+function getDailyPlanHourlyValues(dateKey) {
+  const date=localDateFromKey(dateKey);
+  return Array.from({length:24},(_,hour)=>{
+    let total=0;
+    for(let minute=0;minute<60;minute++) {
+      const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,minute).getTime();
+      total+=Math.max(0,Number(dailyPlanAt(at).values[hour])||0);
+    }
+    return total/60;
+  });
 }
 function activateDailyDatePlan(dateKey) {
-  if(activeDailyDateKey)persistActiveDailyDatePlan();
   activeDailyDateKey=dateKey;
-  const saved=normaliseDailyPlan(dailyDatePlans[dateKey]);
-  dailyPlan=saved||normaliseDailyPlan(readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan))||defaultDailyPlan();
-  if(!saved) {
-    dailyPlan.locked=false;
-    dailyPlan.updatedAt=null;
-  }
-}
-let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
-function hasDailyPlanContent(plan) {
-  return Boolean(plan && (plan.locked || plan.values.some(value=>value>0)));
-}
-function hasWeeklyPlanContent(plan) {
-  return Boolean(plan && plan.sessions.some(value=>value>0));
+  const date=localDateFromKey(dateKey),todayKey=periodDateKey(new Date());
+  const at=dateKey===todayKey?Date.now():date.getTime();
+  dailyPlan=dailyPlanAt(at);
 }
 function cachePlansLocally() {
-  if(activeDailyDateKey)persistActiveDailyDatePlan();
-  else localStorage.setItem(dailyPlanCacheKey,JSON.stringify(dailyPlan));
+  localStorage.setItem(dailyPlanCacheKey,JSON.stringify(dailyPlan));
   localStorage.setItem(weeklyPlanCacheKey,JSON.stringify(weeklyPlan));
+  localStorage.setItem(dailyPlanVersionsKey,JSON.stringify(dailyPlanVersions));
+  localStorage.setItem(weeklyPlanVersionsKey,JSON.stringify(weeklyPlanVersions));
+  localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+  localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
 }
 function getCurrentMonthTotal() {
   const month = currentMonthKey(), totals = readMonthlyTotals();
@@ -217,6 +249,10 @@ function readLocalAnalyticsSnapshot() {
     daily:readDailyTotals(),
     dailySubjects:readDailySubjects(),
     dailyHours:readObject("coolanas-study-daily-hours-v1"),
+    dailyMinutes:readObject("coolanas-study-daily-minutes-v1"),
+    dailyTimeZones:readObject("coolanas-study-daily-time-zones-v1"),
+    dailyCongruencySnapshots:readDailyCongruencyHistory(),
+    dailyConsistencySnapshots:readObject("coolanas-daily-consistency-history-v1"),
     dailyPlan,
     weeklyPlan
   };
@@ -314,19 +350,22 @@ async function loadCloudAnalytics() {
         !Array.isArray(data.dailySubjects) ? data.dailySubjects : {};
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
+      dailyMinutes=data.dailyMinutes&&typeof data.dailyMinutes==="object"&&!Array.isArray(data.dailyMinutes)?data.dailyMinutes:{};
+      dailyTimeZones=data.dailyTimeZones&&typeof data.dailyTimeZones==="object"&&!Array.isArray(data.dailyTimeZones)?data.dailyTimeZones:{};
+      dailyPlanVersions=Array.isArray(data.dailyPlanVersions)?data.dailyPlanVersions:dailyPlanVersions;
+      weeklyPlanVersions=Array.isArray(data.weeklyPlanVersions)?data.weeklyPlanVersions:weeklyPlanVersions;
+      dailyCongruencySnapshots=data.dailyCongruencySnapshots&&typeof data.dailyCongruencySnapshots==="object"?data.dailyCongruencySnapshots:dailyCongruencySnapshots;
+      dailyConsistencySnapshots=data.dailyConsistencySnapshots&&typeof data.dailyConsistencySnapshots==="object"?data.dailyConsistencySnapshots:dailyConsistencySnapshots;
+      if(!dailyPlanVersions.length&&normaliseDailyPlan(data.dailyPlan))dailyPlan=normaliseDailyPlan(data.dailyPlan);
+      else dailyPlan=dailyPlanAt(Date.now());
+      if(!weeklyPlanVersions.length&&normaliseWeeklyPlan(data.weeklyPlan))weeklyPlan=normaliseWeeklyPlan(data.weeklyPlan);
+      else weeklyPlan=weeklyPlanAt(Date.now());
       localStorage.setItem(accountKey("coolanas-study-daily-time-v1"),JSON.stringify(daily));
       localStorage.setItem(accountKey("coolanas-study-daily-subjects-v1"),JSON.stringify(dailySubjects));
       localStorage.setItem(accountKey("coolanas-study-daily-hours-v1"),JSON.stringify(dailyHours));
-      const hasPendingPlanSync=localStorage.getItem(planSyncPendingKey)==="1";
-      if(!hasPendingPlanSync) {
-        const remoteDailyPlan=normaliseDailyPlan(data.dailyPlan);
-        const remoteWeeklyPlan=normaliseWeeklyPlan(data.weeklyPlan);
-        if(remoteDailyPlan)dailyPlan=remoteDailyPlan;
-        else if(hasDailyPlanContent(dailyPlan))queuePlanSync(0);
-        if(remoteWeeklyPlan)weeklyPlan=remoteWeeklyPlan;
-        else if(hasWeeklyPlanContent(weeklyPlan))queuePlanSync(0);
-        cachePlansLocally();
-      }
+      localStorage.setItem(accountKey("coolanas-study-daily-minutes-v1"),JSON.stringify(dailyMinutes));
+      localStorage.setItem(accountKey("coolanas-study-daily-time-zones-v1"),JSON.stringify(dailyTimeZones));
+      cachePlansLocally();
       const monthly = {};
       for (const [date,duration] of Object.entries(daily)) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -336,6 +375,7 @@ async function loadCloudAnalytics() {
       }
       localStorage.setItem(accountKey("coolanas-study-monthly-time-v1"),JSON.stringify(monthly));
       cloudAnalyticsLoaded = true;
+      finalizeHistoricalSnapshots();
       if (data.legacyImportPending === true) {
         setAnalyticsSyncStatus(
           "Cloud sync active · restoring JSON archive",
