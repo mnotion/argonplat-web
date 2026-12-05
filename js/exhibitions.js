@@ -42,27 +42,7 @@ const currentFolder = document.getElementById("current-folder");
 const viewer = document.getElementById("file-viewer");
 const viewerTitle = document.getElementById("viewer-title");
 const viewerContent = document.getElementById("viewer-content");
-const filesThemeToggle = document.getElementById("files-theme-toggle");
-function applyFilesTheme(mode) {
-  window.CoolanasTheme?.apply(mode);
-  document.documentElement.classList.toggle("dark-mode", mode === "dark");
-  document.documentElement.dataset.theme = mode;
-  filesThemeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
-}
-applyFilesTheme(window.CoolanasTheme?.get() || "light");
-window.addEventListener("coolanas:themechange", event => applyFilesTheme(event.detail?.mode || "light"));
-filesThemeToggle.addEventListener("click", () => {
-  const mode = document.documentElement.classList.contains("dark-mode") ? "light" : "dark";
-  window.CoolanasTheme?.set(mode);
-  applyFilesTheme(mode);
-});
-window.addEventListener("storage", event => {
-  if (event.key === "coolanas-theme") {
-    applyFilesTheme(event.newValue === "dark" ? "dark" : "light");
-    const accountToggle = document.getElementById("theme-toggle");
-    if (accountToggle) accountToggle.textContent = event.newValue === "dark" ? "Switch to light mode" : "Switch to dark mode";
-  }
-});
+
 const uploadOverlay = document.getElementById("upload-overlay");
 const uploadTitle = document.getElementById("upload-title");
 const uploadDetail = document.getElementById("upload-detail");
