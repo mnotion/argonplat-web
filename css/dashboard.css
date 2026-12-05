@@ -2299,7 +2299,8 @@ main > .dashboard-calendar-card,
 main > .contribution-card,
 main > #contribution-card,
 .contribution-tooltip { display:none!important; }
-.study-stopwatch-actions { display:none!important; }
+.study-stopwatch { min-height:74px!important; box-sizing:border-box!important; }
+.study-stopwatch-actions { visibility:hidden!important; pointer-events:none!important; }
 .study-stopwatch-time { cursor:pointer!important; }
 html,body,body.timer-running,body.timer-paused,body.timer-focus {
   background:#dedede!important; color:#111!important; isolation:auto!important;
