@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Settings · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/settings.css?v=planner-settings-1">
+  <link rel="stylesheet" href="/css/settings.css?v=study-planner-navigation-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
 </head>
 <body>
@@ -19,7 +19,9 @@
       <h1>Settings</h1>
       <button class="topic active" type="button" data-section="account" aria-pressed="true">Account</button>
       <button class="topic" type="button" data-section="public-profile" aria-pressed="false">Public profile</button>
+      <div class="settings-nav-group-label">Study</div>
       <button class="topic" type="button" data-section="planner" aria-pressed="false">Planner</button>
+      <button class="topic" type="button" data-section="personalisation" aria-pressed="false">Personalisation</button>
     </aside>
     <div class="content">
       <section class="section active" id="section-account">
@@ -44,7 +46,6 @@
       </section>
       <section class="section" id="section-planner">
         <h2>Planner</h2>
-        <p class="intro">Manage your daily study targets and weekly session goals.</p>
         <div class="settings-planner-card">
           <div class="settings-planner-heading"><div><h3>Consistency</h3><p>Set the number of sessions you plan to complete on each day of the week.</p></div></div>
           <div class="settings-planner-score" aria-live="polite">
@@ -75,10 +76,13 @@
           <p id="settings-daily-plan-status" class="settings-planner-status" aria-live="polite">Hover over an hour to preview its target, then click to set it.</p>
         </div>
       </section>
+      <section class="section" id="section-personalisation">
+        <h2>Personalisation</h2>
+      </section>
     </div>
   </main>
   <script type="module" src="/js/settings.js?v=account-settings-4"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
-  <script type="module" src="/js/settings-planner.js?v=planner-settings-1"></script>
+  <script type="module" src="/js/settings-planner.js?v=planner-settings-2"></script>
 </body>
 </html>
