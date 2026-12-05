@@ -2434,3 +2434,26 @@ main > .task-list-card {
   }
   main > .study-stopwatch { margin-top:28px!important; }
 }
+
+
+/* Centre the complete dashboard stack within the available page area. */
+main {
+  min-height:calc(100vh - 72px)!important;
+  box-sizing:border-box!important;
+  justify-content:center!important;
+  align-items:center!important;
+  padding-top:24px!important;
+  padding-bottom:112px!important;
+}
+main > .study-stopwatch {
+  margin-top:0!important;
+  margin-bottom:14px!important;
+}
+main > .study-subjects {
+  margin-top:0!important;
+  margin-bottom:20px!important;
+}
+main > .task-list-card {
+  margin-top:0!important;
+  margin-bottom:0!important;
+}
