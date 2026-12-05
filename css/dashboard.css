@@ -2274,3 +2274,54 @@ body.timer-running .study-stopwatch-actions .primary {
     margin:0 auto 28px!important;
   }
 }
+
+
+/* Final dashboard layout override: one centered vertical workspace. */
+main { display:flow-root!important; }
+main > .study-stopwatch {
+  position:relative!important; inset:auto!important; transform:none!important;
+  display:block!important; width:min(430px,calc(100% - 40px))!important;
+  min-width:0!important; margin:64px auto 14px!important;
+  animation:none!important;
+}
+main > .study-subjects {
+  position:relative!important; inset:auto!important; transform:none!important;
+  display:flex!important; width:min(560px,calc(100% - 40px))!important;
+  margin:0 auto 20px!important; animation:none!important;
+}
+main > .task-list-card {
+  position:relative!important; inset:auto!important; transform:none!important;
+  display:block!important; width:min(520px,calc(100% - 40px))!important;
+  min-width:0!important; max-height:none!important; overflow:visible!important;
+  margin:0 auto 36px!important; animation:none!important;
+}
+main > .dashboard-calendar-card,
+main > .contribution-card,
+main > #contribution-card,
+.contribution-tooltip { display:none!important; }
+.study-stopwatch-actions { display:none!important; }
+.study-stopwatch-time { cursor:pointer!important; }
+html,body,body.timer-running,body.timer-paused,body.timer-focus {
+  background:#dedede!important; color:#111!important; isolation:auto!important;
+}
+body.timer-running::before,body.timer-running::after,
+body.subject-colour-preview::before,body.subject-colour-preview::after {
+  content:none!important; display:none!important; animation:none!important;
+}
+body.timer-running main > *,body.timer-running > * {
+  visibility:visible!important; opacity:1!important; pointer-events:auto!important;
+}
+body.timer-running .study-stopwatch,body.timer-paused .study-stopwatch {
+  background:#f7f7f7!important; color:#111!important;
+  border:1px solid #e5e5e5!important; box-shadow:0 5px 22px rgba(0,0,0,.055)!important;
+}
+body.timer-paused .study-stopwatch-actions .primary,
+body.timer-running .study-stopwatch-actions .primary {
+  background:#222!important; color:#fff!important; border-color:#222!important;
+}
+@media(max-width:620px) {
+  main { padding:20px 14px calc(120px + env(safe-area-inset-bottom))!important; }
+  main > .study-stopwatch { width:100%!important; margin:28px auto 14px!important; }
+  main > .study-subjects { width:100%!important; margin:0 auto 18px!important; }
+  main > .task-list-card { width:100%!important; margin:0 auto 26px!important; }
+}
