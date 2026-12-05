@@ -155,6 +155,25 @@ function readPlanCache(key,normalise,fallback) {
   }
 }
 let dailyPlan=readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan);
+const dailyDatePlansKey=accountKey("coolanas-daily-date-plans-v1");
+let dailyDatePlans={};
+try { const saved=JSON.parse(localStorage.getItem(dailyDatePlansKey)||"{}"); if(saved&&typeof saved==="object"&&!Array.isArray(saved))dailyDatePlans=saved; } catch {}
+let activeDailyDateKey=null;
+function persistActiveDailyDatePlan() {
+  if(!activeDailyDateKey)return;
+  dailyDatePlans[activeDailyDateKey]=JSON.parse(JSON.stringify(dailyPlan));
+  localStorage.setItem(dailyDatePlansKey,JSON.stringify(dailyDatePlans));
+}
+function activateDailyDatePlan(dateKey) {
+  if(activeDailyDateKey)persistActiveDailyDatePlan();
+  activeDailyDateKey=dateKey;
+  const saved=normaliseDailyPlan(dailyDatePlans[dateKey]);
+  dailyPlan=saved||normaliseDailyPlan(readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan))||defaultDailyPlan();
+  if(!saved) {
+    dailyPlan.locked=false;
+    dailyPlan.updatedAt=null;
+  }
+}
 let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
 function hasDailyPlanContent(plan) {
   return Boolean(plan && (plan.locked || plan.values.some(value=>value>0)));
@@ -163,7 +182,8 @@ function hasWeeklyPlanContent(plan) {
   return Boolean(plan && plan.sessions.some(value=>value>0));
 }
 function cachePlansLocally() {
-  localStorage.setItem(dailyPlanCacheKey,JSON.stringify(dailyPlan));
+  if(activeDailyDateKey)persistActiveDailyDatePlan();
+  else localStorage.setItem(dailyPlanCacheKey,JSON.stringify(dailyPlan));
   localStorage.setItem(weeklyPlanCacheKey,JSON.stringify(weeklyPlan));
 }
 function getCurrentMonthTotal() {
@@ -1011,7 +1031,7 @@ function bindPlanGraphControls() {
       dailyPlan.locked=!dailyPlan.locked;
       dailyPlan.updatedAt=new Date().toISOString();
       dailyPlanPreview=null;
-      cachePlansLocally();queuePlanSync(0);
+      cachePlansLocally();if(activeDailyDateKey)persistActiveDailyDatePlan();queuePlanSync(0);
       renderDailyPlanGraph();
     });
   }
@@ -1438,6 +1458,8 @@ function renderCalendarDetails() {
         subjects = Object.entries(dailySubjects[key] || {})
             .filter(([, duration]) => Number(duration) > 0)
             .sort((a, b) => Number(b[1]) - Number(a[1]));
+  activateDailyDatePlan(key);
+  renderDailyPlanGraph();
   const today = new Date(), todayKey = calendarDateKey(today),
         yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1),
         yesterdayKey = calendarDateKey(yesterday),
@@ -1874,6 +1896,7 @@ $("calendar-grid").addEventListener("click", event => {
   if (!cell) return;
   const [year, month, day] = cell.dataset.date.split("-").map(Number);
   selectedCalendarDate = new Date(year, month - 1, day);
+  activateDailyDatePlan(cell.dataset.date);
   calendarDate = new Date(year, month - 1, 1);
   renderCalendar();
 });
