@@ -1859,7 +1859,7 @@ html.dark-mode .calendar-daily-distribution {
   background:transparent;
 }
 .monthly-overview-stat:nth-of-type(odd) {border-right:1px solid #e1e5eb}
-.monthly-overview-stat:nth-of-type(-n+2) {border-bottom:1px solid #e1e5eb}
+.monthly-overview-stat:nth-of-type(-n+4) {border-bottom:1px solid #e1e5eb}
 .monthly-overview-stat:nth-of-type(n+5) {padding-top:15px}
 .monthly-overview-stat span {
   color:#858b96;
@@ -1882,7 +1882,7 @@ html.dark-mode .monthly-overview-panel {
   border-color:#3b424e;
 }
 html.dark-mode .monthly-overview-stat:nth-of-type(odd),
-html.dark-mode .monthly-overview-stat:nth-of-type(-n+2) {border-color:#3b424e}
+html.dark-mode .monthly-overview-stat:nth-of-type(-n+4) {border-color:#3b424e}
 html.dark-mode .monthly-overview-stat span {color:#aab2bf;opacity:.78}
 html.dark-mode .monthly-overview-stat strong {color:#f1f3f6}
 @media(max-width:850px) {
