@@ -916,7 +916,7 @@ function renderDailyPlanGraph() {
     if(peak>0) values.forEach((value,hour)=>{
       if(value===peak) {
         const x=left+(hour+.5)*slot;
-        createAnalyticsSvgNode("line",{x1:x,y1:0,x2:x,y2:baseY,class:"study-peak-marker"},svg);
+        createAnalyticsSvgNode("line",{x1:x,y1:-11,x2:x,y2:baseY,class:"study-peak-marker"},svg);
       }
     });
   }
