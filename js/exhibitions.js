@@ -330,7 +330,6 @@ const profileAvatar = document.getElementById("profile-avatar"),
       drawerAvatarFallback = document.getElementById("drawer-avatar-fallback");
 
 const removePfpButton = document.getElementById("remove-pfp"),
-      themeToggle = document.getElementById("theme-toggle"),
       profilePictureInput = document.getElementById("profile-picture-input");
 
 const displayName =
@@ -339,16 +338,6 @@ document.getElementById("profile-name").textContent = displayName;
 document.getElementById("profile-email").textContent = user.email || "";
 let googleAvatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || "",
     customProfilePicture = false;
-function applyTheme(mode) {
-  window.CoolanasTheme?.set(mode);
-  document.documentElement.classList.toggle("dark-mode", mode === "dark");
-  document.documentElement.dataset.theme = mode;
-  themeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
-}
-applyTheme(window.CoolanasTheme?.get() || "light");
-themeToggle.addEventListener(
-    "click",
-    () => applyTheme(document.documentElement.classList.contains("dark-mode") ? "light" : "dark"));
 function setAvatar(url) {
   for (const img of [profileAvatar, drawerAvatar]) {
     img.onerror = null;
