@@ -2364,3 +2364,10 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 }
 #study-view-daily #daily-selected-heatmap .daily-heat-hour {height:14px;border-radius:4px}
 #study-view-daily #daily-plan-chart {display:block;position:relative}
+
+/* Final visual treatment: warm heatmap, clear separation above the plot, solid X-axis. */
+#study-view-daily .plan-chart-wrap {padding-top:20px}
+#study-view-daily #daily-selected-heatmap {top:0}
+#study-view-daily #daily-selected-heatmap .daily-heat-hour {background:#fff2c2}
+#study-view-daily #daily-selected-heatmap .daily-heat-hour.active {background:rgba(245,178,35,calc(.22 + var(--hour-intensity)*.78))}
+#study-view-daily .plan-baseline {stroke:#8793a3;stroke-dasharray:none;stroke-width:2;opacity:.85}
