@@ -2072,7 +2072,7 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 .dashboard-calendar-card{width:330px;height:auto;max-height:none;min-height:0;padding:14px;background:#f3f3f3;border-radius:16px;overflow:hidden}
 .dashboard-calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .dashboard-calendar-toolbar strong{font-size:14px;font-weight:650}
-.dashboard-calendar-toolbar button{width:30px;height:30px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#333;font:20px/1 inherit;cursor:pointer}
+.dashboard-calendar-toolbar button{width:30px;height:30px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#333;font:20px/1 system-ui,sans-serif;cursor:pointer}
 .dashboard-calendar-toolbar button:disabled{opacity:.3;cursor:default}
 .dashboard-calendar-weekdays,.dashboard-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .dashboard-calendar-weekdays{margin-bottom:7px;color:#888;text-align:center;font-size:10px}
