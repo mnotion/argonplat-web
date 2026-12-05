@@ -419,7 +419,7 @@ function setupStudyStopwatch() {
     const hourlyKey = "coolanas-study-daily-hours-v1:" + activeAccountId;
     const minuteKey = "coolanas-study-daily-minutes-v1:" + activeAccountId;
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    let allHours = {}, allMinutes = {};
+    let allHours = {}, allMinutes = {}, allTimeZones = {};
     try {
       const value = JSON.parse(localStorage.getItem(hourlyKey) || "{}");
       if (value && typeof value === "object" && !Array.isArray(value)) allHours = value;
@@ -427,6 +427,11 @@ function setupStudyStopwatch() {
     try {
       const value = JSON.parse(localStorage.getItem(minuteKey) || "{}");
       if (value && typeof value === "object" && !Array.isArray(value)) allMinutes = value;
+    } catch {}
+    const timeZoneKey = "coolanas-study-daily-time-zones-v1:" + activeAccountId;
+    try {
+      const value = JSON.parse(localStorage.getItem(timeZoneKey) || "{}");
+      if (value && typeof value === "object" && !Array.isArray(value)) allTimeZones = value;
     } catch {}
 
     let cursor = start;
@@ -469,6 +474,7 @@ function setupStudyStopwatch() {
       for (const [minute,duration] of Object.entries(minuteMs)) {
         allMinutes[dateKey][minute]=(Number(allMinutes[dateKey][minute])||0)+duration;
       }
+      allTimeZones[dateKey]=timeZone;
       const subject = window.coolanasSubjectState?.selected || "Unassigned";
       const durationMs = Math.round(segmentEnd - cursor);
       pending.push({date: dateKey, durationMs, hourlyMs, minuteMs, timeZone, subject, eventId: eventPrefix + "-" + crypto.randomUUID()});
@@ -489,6 +495,7 @@ function setupStudyStopwatch() {
     try {
       localStorage.setItem(hourlyKey, JSON.stringify(allHours));
       localStorage.setItem(minuteKey, JSON.stringify(allMinutes));
+      localStorage.setItem(timeZoneKey, JSON.stringify(allTimeZones));
     } catch (error) {
       console.warn("Could not save minute-level study time:", error);
     }
@@ -507,7 +514,7 @@ function setupStudyStopwatch() {
       dailySubjects:readObject("coolanas-study-daily-subjects-v1:" + activeAccountId),
       dailyHours:readObject("coolanas-study-daily-hours-v1:" + activeAccountId),
       dailyMinutes:readObject("coolanas-study-daily-minutes-v1:" + activeAccountId),
-      dailyTimeZones:Object.fromEntries(Object.keys(readObject("coolanas-study-daily-time-v1:" + activeAccountId)).map(key=>[key,Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"]))
+      dailyTimeZones:readObject("coolanas-study-daily-time-zones-v1:" + activeAccountId)
     };
   }
   function readPendingAnalytics() {
