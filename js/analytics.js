@@ -57,6 +57,22 @@ for (const button of document.querySelectorAll(".topic"))
     for (const section of document.querySelectorAll(".section"))
       section.classList.toggle("active", section.id === "section-" + button.dataset.section);
   });
+for (const button of document.querySelectorAll(".study-view-button")) {
+  button.addEventListener("click", () => {
+    const view = button.dataset.studyView;
+    for (const item of document.querySelectorAll(".study-view-button")) {
+      const active = item === button;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    }
+    for (const panel of document.querySelectorAll(".period-view")) {
+      const active = panel.id === "study-view-" + view;
+      panel.classList.toggle("active", active);
+      panel.hidden = !active;
+    }
+    renderPeriodSections();
+  });
+}
 // Study-time totals and the monthly chart.
 function formatDuration(ms) {
   const total = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(total / 3600),
