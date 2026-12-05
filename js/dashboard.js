@@ -279,64 +279,45 @@ async function refreshProfilePicture() {
   setAvatar(customProfilePicture ? result.url : googleAvatarUrl);
 }
 function loadContributionGraph() {
-  const grid = document.getElementById("contribution-grid");
-  const today = new Date();
-  const yearStart = new Date(2026, 0, 1);
-  const yearEnd = new Date(2027, 0, 1);
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const firstWeekday = (yearStart.getDay() + 6) % 7;
-  grid.replaceChildren();
-  let tooltip = document.getElementById("contribution-tooltip");
-  if (!tooltip) {
-    tooltip = document.createElement("div");
-    tooltip.id = "contribution-tooltip";
-    tooltip.className = "contribution-tooltip";
-    tooltip.setAttribute("role", "status");
-    document.body.appendChild(tooltip);
+  const grid=document.getElementById("contribution-grid");
+  const heading=document.getElementById("dashboard-calendar-month");
+  const previous=document.getElementById("dashboard-calendar-prev");
+  const next=document.getElementById("dashboard-calendar-next");
+  if(!grid||!heading||!previous||!next)return;
+  const dailyKey="coolanas-study-daily-time-v1:"+activeAccountId;
+  let viewedMonth=new Date(); viewedMonth=new Date(viewedMonth.getFullYear(),viewedMonth.getMonth(),1);
+  function readTotals(){
+    try{const value=JSON.parse(localStorage.getItem(dailyKey)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}
+    catch{return {};}
   }
-  const hideTooltip = () => tooltip.classList.remove("visible");
-  function positionTooltip(event) {
-    if (event.pointerType === "touch") return;
-    const offset = 12;
-    const width = tooltip.offsetWidth;
-    const height = tooltip.offsetHeight;
-    const left = Math.min(window.innerWidth - width - 8, event.clientX + offset);
-    const top = Math.max(8, event.clientY - height - offset);
-    tooltip.style.left = Math.max(8, left) + "px";
-    tooltip.style.top = top + "px";
+  function render(){
+    const totals=readTotals(),year=viewedMonth.getFullYear(),month=viewedMonth.getMonth();
+    const firstDay=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate(),today=new Date();
+    heading.textContent=viewedMonth.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+    grid.replaceChildren();
+    for(let i=0;i<firstDay;i++){const blank=document.createElement("span");blank.className="contribution-day empty";blank.setAttribute("aria-hidden","true");grid.append(blank);}
+    for(let day=1;day<=days;day++){
+      const date=new Date(year,month,day),key=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+      const studied=Math.max(0,Number(totals[key])||0),cell=document.createElement("span");
+      cell.className="contribution-day";
+      if(studied>0){cell.classList.add("studied");cell.style.setProperty("--study-level",String(Math.min(4,Math.max(1,Math.ceil(studied/1800000)))));}
+      if(date.getFullYear()===today.getFullYear()&&date.getMonth()===today.getMonth()&&date.getDate()===today.getDate())cell.classList.add("today");
+      const label=date.toLocaleDateString(undefined,{dateStyle:"full"});
+      cell.title=label+(studied>0?" · "+formatDashboardCalendarTime(studied)+" studied":" · No study time recorded");
+      cell.setAttribute("aria-label",cell.title);grid.append(cell);
+    }
+    while(grid.children.length<42){const blank=document.createElement("span");blank.className="contribution-day empty";blank.setAttribute("aria-hidden","true");grid.append(blank);}
+    const current=new Date();next.disabled=year===current.getFullYear()&&month===current.getMonth();
   }
-  for (let i = 0; i < firstWeekday; i++) {
-    const blank = document.createElement("span");
-    blank.className = "contribution-day empty";
-    blank.setAttribute("aria-hidden", "true");
-    grid.appendChild(blank);
-  }
-  for (let date = new Date(yearStart); date < yearEnd; date.setDate(date.getDate() + 1)) {
-    const cell = document.createElement("span");
-    cell.className = "contribution-day";
-    const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    if (day < todayStart) cell.classList.add("passed");
-    if (day.getTime() === todayStart.getTime()) cell.classList.add("today");
-    const dateLabel =
-        date.toLocaleDateString(undefined, {year: "numeric", month: "long", day: "numeric"});
-    cell.setAttribute("aria-label", dateLabel + (day < todayStart ? ", passed" : ""));
-    cell.addEventListener("pointerenter", event => {
-      if (event.pointerType === "touch") return;
-      tooltip.textContent = dateLabel;
-      tooltip.classList.add("visible");
-      positionTooltip(event);
-    });
-    cell.addEventListener("pointermove", positionTooltip);
-    cell.addEventListener("pointerleave", hideTooltip);
-    cell.addEventListener("focus", () => {
-      tooltip.textContent = dateLabel;
-      tooltip.classList.add("visible");
-      const rect = cell.getBoundingClientRect();
-      positionTooltip({clientX: rect.right, clientY: rect.top, pointerType: "mouse"});
-    });
-    cell.addEventListener("blur", hideTooltip);
-    grid.appendChild(cell);
-  }
+  previous.addEventListener("click",()=>{viewedMonth=new Date(viewedMonth.getFullYear(),viewedMonth.getMonth()-1,1);render();});
+  next.addEventListener("click",()=>{const current=new Date();if(viewedMonth<new Date(current.getFullYear(),current.getMonth(),1)){viewedMonth=new Date(viewedMonth.getFullYear(),viewedMonth.getMonth()+1,1);render();}});
+  window.addEventListener("storage",event=>{if(event.key===dailyKey)render();});
+  window.addEventListener("coolanas:study-analytics-updated",render);
+  render();
+}
+function formatDashboardCalendarTime(ms){
+  const minutes=Math.floor(Math.max(0,ms)/60000),hours=Math.floor(minutes/60),remainder=minutes%60;
+  return hours?hours+"h "+remainder+"m":minutes+"m";
 }
 // Lightweight YPT-style stopwatch. Elapsed time is persisted locally and
 // recalculated from timestamps, so it remains accurate when the tab sleeps.
@@ -559,7 +540,7 @@ function setupStudyStopwatch() {
         !Array.isArray(data.dailySubjects) ? data.dailySubjects : {};
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
-      localStorage.setItem(dailyKey, JSON.stringify(daily));
+      localStorage.setItem(dailyKey, JSON.stringify(daily));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
       localStorage.setItem("coolanas-study-daily-subjects-v1:" + activeAccountId, JSON.stringify(dailySubjects));
       localStorage.setItem("coolanas-study-daily-hours-v1:" + activeAccountId, JSON.stringify(dailyHours));
       const monthly = {};
@@ -702,7 +683,7 @@ function setupStudyStopwatch() {
       render();
     }
   }
-  toggleButton.addEventListener("click", async () => {
+  timeEl.addEventListener("click", () => toggleButton.click());\n  timeEl.setAttribute("role","button");\n  timeEl.setAttribute("tabindex","0");\n  timeEl.setAttribute("aria-label","Start or pause study timer");\n  timeEl.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();toggleButton.click();}});\n  toggleButton.addEventListener("click", async () => {
     const subjectState = window.coolanasSubjectState;
     if (!subjectState?.ready) return;
     if (!state.startedAt && !subjectState.selected) {
@@ -1385,9 +1366,15 @@ function openProfileDrawer() {
   profileDrawer.classList.add("open");
   profileDrawer.setAttribute("aria-hidden", "false");
   profileButton.setAttribute("aria-expanded", "true");
-  profileBackdrop.hidden = false;
+  profileBackdrop.hidden = true;
 }
-profileButton.addEventListener("click", openProfileDrawer);
+profileButton.addEventListener("click", () => {
+  if(profileDrawer.classList.contains("open")) closeProfileDrawer();
+  else openProfileDrawer();
+});
+document.addEventListener("click",event=>{
+  if(profileDrawer.classList.contains("open")&&!profileDrawer.contains(event.target)&&!profileButton.contains(event.target))closeProfileDrawer();
+});
 document.getElementById("profile-close").addEventListener("click", closeProfileDrawer);
 profileBackdrop.addEventListener("click", closeProfileDrawer);
 document.getElementById("change-pfp").addEventListener("click", () => profilePictureInput.click());
