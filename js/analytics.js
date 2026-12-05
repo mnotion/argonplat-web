@@ -982,27 +982,54 @@ function renderWeeklyStudyTimeGraph(days) {
   const {width,height,left,right,top,bottom}=weeklyGraph;
   const plotWidth=width-left-right,plotHeight=height-top-bottom,baseY=top+plotHeight;
   svg.replaceChildren();
-  const maxValue=Math.max(0,...days.map(day=>day.total));
-  const scaleMs=Math.max(3600000,Math.ceil(maxValue/3600000)*3600000);
-  for(let tick=0;tick<=4;tick++) {
-    const value=scaleMs*tick/4,y=baseY-tick/4*plotHeight;
-    createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
-    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
-    label.textContent=value>=3600000?(value/3600000).toFixed(value%3600000===0?0:1)+"h":Math.round(value/60000)+"m";
-  }
+
+  // The line shows completed sessions derived from recorded time. The bars
+  // reuse the exact weekday targets configured in Settings > Planner.
+  const sessionMinutes=Math.max(1,Number(weeklyPlan.sessionMinutes)||60);
+  const sessionMs=sessionMinutes*60000;
   const points=days.map((day,index)=>({
     x:left+(index/6)*plotWidth,
-    y:baseY-(day.total/scaleMs)*plotHeight,
+    sessions:Math.floor(Math.max(0,Number(day.total)||0)/sessionMs),
+    planned:Math.max(0,Number(weeklyPlan.sessions[(day.date.getDay()+6)%7])||0),
     day
   }));
-  const linePath=points.map((point,index)=>(index?"L ":"M ")+point.x.toFixed(2)+" "+point.y.toFixed(2)).join(" ");
+  const maxSessions=Math.max(3,...points.map(point=>point.sessions),...points.map(point=>point.planned));
+  const tickStep=maxSessions<=6?1:Math.ceil(maxSessions/6);
+  for(let tick=0;tick<=maxSessions;tick+=tickStep) {
+    const y=baseY-tick/maxSessions*plotHeight;
+    createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    label.textContent=String(tick);
+  }
+  if(maxSessions%tickStep!==0) {
+    const y=top;
+    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    label.textContent=String(maxSessions);
+  }
+
+  const linePath=points.map((point,index)=>(index?"L ":"M ")+point.x.toFixed(2)+" "+(baseY-point.sessions/maxSessions*plotHeight).toFixed(2)).join(" ");
   const areaPath=linePath+" L "+points[6].x+" "+baseY+" L "+points[0].x+" "+baseY+" Z";
   createAnalyticsSvgNode("path",{d:areaPath,class:"weekly-time-area"},svg);
+
+  const slot=plotWidth/7,barWidth=Math.min(38,slot*.34);
+  points.forEach(point=>{
+    const barHeight=point.planned/maxSessions*plotHeight;
+    if(barHeight>0) {
+      const bar=createAnalyticsSvgNode("rect",{
+        x:point.x-barWidth/2,y:baseY-barHeight,width:barWidth,height:barHeight,
+        rx:5,class:"weekly-planned-session-bar"
+      },svg);
+      const title=createAnalyticsSvgNode("title",{},bar);
+      title.textContent=point.day.date.toLocaleDateString(undefined,{weekday:"long"})+": "+point.planned+" planned session"+(point.planned===1?"":"s");
+    }
+  });
+
   createAnalyticsSvgNode("path",{d:linePath,class:"weekly-time-line"},svg);
   points.forEach((point,index)=>{
-    const circle=createAnalyticsSvgNode("circle",{cx:point.x,cy:point.y,r:5,class:"weekly-time-point"},svg);
+    const y=baseY-point.sessions/maxSessions*plotHeight;
+    const circle=createAnalyticsSvgNode("circle",{cx:point.x,cy:y,r:5,class:"weekly-time-point"},svg);
     const title=createAnalyticsSvgNode("title",{},circle);
-    title.textContent=point.day.date.toLocaleDateString(undefined,{weekday:"long"})+": "+formatCalendarTime(point.day.total);
+    title.textContent=point.day.date.toLocaleDateString(undefined,{weekday:"long"})+": "+point.sessions+" session"+(point.sessions===1?"":"s")+" studied · "+point.planned+" planned";
     const label=createAnalyticsSvgNode("text",{x:point.x,y:height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);
     label.textContent=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][index];
   });
