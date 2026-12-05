@@ -2353,23 +2353,35 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
   position:absolute;
   z-index:2;
   top:0;
-  left:0;
-  right:0;
+  /* Match the SVG's 4px horizontal inset and its 54/900, 22/900 plot margins. */
+  left:calc(4px + 6%);
+  right:calc(4px + 2.45%);
   height:18px;
-  padding-left:6%;
-  padding-right:2.45%;
-  gap:3px;
+  padding:0;
+  gap:0;
+  grid-template-columns:repeat(24,minmax(0,1fr));
   box-sizing:border-box;
   pointer-events:none;
 }
-#study-view-daily #daily-selected-heatmap .daily-heat-hour {height:14px;border-radius:4px}
+#study-view-daily #daily-selected-heatmap .daily-heat-hour {
+  height:14px;
+  margin:0 1.5px;
+  border-radius:4px;
+  background:#e5e7eb;
+  opacity:1;
+}
+#study-view-daily #daily-selected-heatmap .daily-heat-hour.active {
+  background:rgba(245,178,35,calc(.2 + var(--hour-intensity)*.8));
+}
 #study-view-daily #daily-plan-chart {display:block;position:relative}
 
-/* Final visual treatment: warm heatmap, clear separation above the plot, solid X-axis. */
+/* Keep the activity strip aligned to the chart plot and distinguish inactivity. */
 #study-view-daily .plan-chart-wrap {padding-top:20px}
 #study-view-daily #daily-selected-heatmap {top:0}
-#study-view-daily #daily-selected-heatmap .daily-heat-hour {background:#fff2c2}
-#study-view-daily #daily-selected-heatmap .daily-heat-hour.active {background:rgba(245,178,35,calc(.22 + var(--hour-intensity)*.78))}
 #study-view-daily .plan-baseline {stroke:#8793a3;stroke-dasharray:none;stroke-width:2;opacity:.85}
+html.dark-mode #study-view-daily #daily-selected-heatmap .daily-heat-hour {background:#454b55}
+html.dark-mode #study-view-daily #daily-selected-heatmap .daily-heat-hour.active {
+  background:rgba(245,178,35,calc(.2 + var(--hour-intensity)*.8));
+}
 
 #study-view-daily #daily-plan-chart {overflow:visible}
