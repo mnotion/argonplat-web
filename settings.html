@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Settings · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/settings.css?v=settings-surfaces-2">
+  <link rel="stylesheet" href="/css/settings.css?v=planner-settings-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
 </head>
 <body>
@@ -16,6 +16,7 @@
       <h1>Settings</h1>
       <button class="topic active" type="button" data-section="account" aria-pressed="true">Account</button>
       <button class="topic" type="button" data-section="public-profile" aria-pressed="false">Public profile</button>
+      <button class="topic" type="button" data-section="planner" aria-pressed="false">Planner</button>
     </aside>
     <div class="content">
       <section class="section active" id="section-account">
@@ -38,9 +39,43 @@
           <p class="status" id="username-status" role="status"></p>
         </form>
       </section>
+      <section class="section" id="section-planner">
+        <h2>Planner</h2>
+        <p class="intro">Manage your daily study targets and weekly session goals.</p>
+        <div class="settings-planner-card">
+          <div class="settings-planner-heading"><div><h3>Consistency</h3><p>Set the number of sessions you plan to complete on each day of the week.</p></div></div>
+          <div class="settings-planner-score" aria-live="polite">
+            <div class="settings-planner-scoreline"><strong id="settings-weekly-consistency-value">Plan something</strong><span>Consistent</span></div>
+            <p id="settings-weekly-consistency-caption">Set your planned sessions for the week.</p>
+          </div>
+          <div class="settings-planner-chart-wrap"><svg id="settings-weekly-sessions-chart" viewBox="0 0 900 340" role="img" aria-label="Editable planned session count for each day of the week"></svg></div>
+          <p id="settings-weekly-plan-status" class="settings-planner-status" aria-live="polite">Click the chart to set planned sessions. Click the y-axis maximum to change its scale.</p>
+          <div class="settings-session-duration">
+            <label for="settings-weekly-session-duration-value">Time needed for one session</label>
+            <div><input id="settings-weekly-session-duration-value" type="number" min="1" max="1440" step="1" value="60" inputmode="numeric">
+              <select id="settings-weekly-session-duration-unit" aria-label="Session duration unit"><option value="minutes">Minutes</option><option value="hours">Hours</option></select>
+              <span>Actual sessions are calculated from recorded study time.</span>
+            </div>
+          </div>
+        </div>
+        <div class="settings-planner-card">
+          <div class="settings-planner-heading settings-daily-heading">
+            <div><h3>Daily congruency</h3><p>Set intended study minutes for each hour of a selected date.</p></div>
+            <label for="settings-daily-plan-date">Date <input id="settings-daily-plan-date" type="date"></label>
+          </div>
+          <div class="settings-planner-score" aria-live="polite">
+            <div class="settings-planner-scoreline"><strong id="settings-daily-congruency-value">—</strong><span>Congruency</span></div>
+            <p id="settings-daily-congruency-caption">Set hourly targets, then lock the plan to calculate congruency.</p>
+          </div>
+          <div class="settings-daily-actions"><button id="settings-daily-plan-toggle" class="settings-planner-action" type="button">Lock plan</button></div>
+          <div class="settings-planner-chart-wrap"><div id="settings-daily-heatmap" aria-label="24-hour recorded study activity"></div><svg id="settings-daily-plan-chart" viewBox="0 0 900 340" role="img" aria-label="Editable 24-hour daily study plan"></svg></div>
+          <p id="settings-daily-plan-status" class="settings-planner-status" aria-live="polite">Hover over an hour to preview its target, then click to set it.</p>
+        </div>
+      </section>
     </div>
   </main>
   <script type="module" src="/js/settings.js?v=account-settings-4"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
+  <script type="module" src="/js/settings-planner.js?v=planner-settings-1"></script>
 </body>
 </html>
