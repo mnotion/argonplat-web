@@ -1019,12 +1019,13 @@ function bindPlanGraphControls() {
   }
 }
 function renderDailySection() {
-  const {now,total,subjectEntries}=getDailyPeriodData();
+  const {now,todayKey,total,subjectEntries}=getDailyPeriodData();
   const label=$("daily-date-label");if(label)label.textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const totalNode=$("daily-total");if(totalNode)totalNode.textContent=formatCalendarTime(total);
   const count=$("daily-subject-count");if(count)count.textContent=String(subjectEntries.length);
+  const hourly=$("daily-hourly-chart");
+  if(hourly){hourly.replaceChildren();renderCalendarHourlyGraph(hourly,todayKey);}
   const list=$("daily-subjects");if(list)appendPeriodSubjectPie(list,subjectEntries);
-  renderDailyPlanGraph();
 }
 function renderWeeklySection() {
   const {start,end,days,elapsedDays,weekTotal,subjectEntries}=getWeeklyPeriodData();
