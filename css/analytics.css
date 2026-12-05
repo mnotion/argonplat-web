@@ -2144,3 +2144,62 @@ html.dark-mode .plan-chart-wrap{background:linear-gradient(180deg,#222a35,#252d3
 .daily-hourly-chart .calendar-hourly-chart h3{display:none}
 .daily-hourly-chart .calendar-hourly-chart svg{width:100%;max-height:300px}
 html.dark-mode .daily-hourly-heading p{color:#9aa6b6}
+
+/* Daily congruency score, shown above the daily planner. */
+.daily-congruency-card{
+  box-sizing:border-box;
+  margin:0 0 18px;
+  padding:22px 24px 18px;
+  border:1px solid #e6eaf1;
+  border-radius:16px;
+  background:linear-gradient(135deg,#fbfcff 0%,#fff 72%);
+  box-shadow:0 3px 12px rgba(24,39,75,.025);
+}
+.daily-congruency-scoreline{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:9px;
+  min-height:72px;
+}
+.daily-congruency-scoreline strong{
+  color:#1d2b42;
+  font-size:clamp(58px,7vw,78px);
+  font-weight:750;
+  line-height:.95;
+  letter-spacing:-.065em;
+  font-variant-numeric:tabular-nums;
+}
+.daily-congruency-percent{
+  color:#53647c;
+  font-size:clamp(29px,3.5vw,40px);
+  font-weight:650;
+  letter-spacing:-.04em;
+}
+.daily-congruency-label{
+  margin-left:5px;
+  color:#48566b;
+  font-size:19px;
+  font-weight:650;
+  letter-spacing:-.3px;
+}
+.daily-congruency-card p{
+  margin:9px 0 0;
+  color:#8992a1;
+  font-size:12px;
+  line-height:1.5;
+}
+html.dark-mode .daily-congruency-card{
+  border-color:#3a4554;
+  background:linear-gradient(135deg,#252f3d 0%,#252d38 72%);
+  box-shadow:0 3px 12px rgba(0,0,0,.12);
+}
+html.dark-mode .daily-congruency-scoreline strong{color:#f1f4f8}
+html.dark-mode .daily-congruency-percent{color:#a9c5f1}
+html.dark-mode .daily-congruency-label{color:#d5deeb}
+html.dark-mode .daily-congruency-card p{color:#9aa6b6}
+@media(max-width:560px){
+  .daily-congruency-card{padding:18px 17px 15px}
+  .daily-congruency-scoreline{gap:7px;min-height:60px}
+  .daily-congruency-label{font-size:17px;margin-left:2px}
+}
