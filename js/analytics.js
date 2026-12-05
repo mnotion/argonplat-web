@@ -1052,7 +1052,7 @@ function renderDailyCongruency() {
   const valueNode=$("daily-congruency-value"),captionNode=$("daily-congruency-caption");
   if(!valueNode||!captionNode)return;
   const showUnavailable=message=>{
-    valueNode.textContent="—";
+    valueNode.textContent="0";
     captionNode.textContent=message;
     valueNode.setAttribute("aria-label","Congruency not available");
   };
