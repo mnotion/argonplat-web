@@ -2203,3 +2203,76 @@ html.dark-mode .daily-congruency-card p{color:#9aa6b6}
   .daily-congruency-scoreline{gap:7px;min-height:60px}
   .daily-congruency-label{font-size:17px;margin-left:2px}
 }
+
+/* Weekly session length and consistency readouts. */
+.weekly-session-duration{
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid #e9edf3;
+}
+.weekly-session-duration>label{
+  display:block;
+  margin-bottom:9px;
+  color:#344054;
+  font-size:13px;
+  font-weight:650;
+}
+.weekly-session-duration-controls{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:9px;
+}
+.weekly-session-duration-controls input,
+.weekly-session-duration-controls select{
+  min-height:40px;
+  padding:8px 11px;
+  border:1px solid #d9e0ea;
+  border-radius:9px;
+  background:#fff;
+  color:#263449;
+  font:inherit;
+}
+.weekly-session-duration-controls input{width:104px}
+.weekly-session-duration-hint{
+  flex-basis:100%;
+  color:#8a94a4;
+  font-size:11px;
+}
+.weekly-consistency-scoreline{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+  margin-top:16px;
+  padding-top:14px;
+  border-top:1px solid rgba(130,145,165,.2);
+}
+.weekly-consistency-scoreline strong{
+  color:#263d5d;
+  font-size:clamp(28px,4vw,38px);
+  font-weight:750;
+  letter-spacing:-.045em;
+  font-variant-numeric:tabular-nums;
+}
+.weekly-consistency-scoreline span{
+  color:#56657a;
+  font-size:15px;
+  font-weight:650;
+}
+#weekly-consistency-caption{
+  margin:5px 0 0;
+  color:#8a94a4;
+  font-size:11px;
+  line-height:1.5;
+}
+html.dark-mode .weekly-session-duration{border-color:#3a4554}
+html.dark-mode .weekly-session-duration>label{color:#d5deeb}
+html.dark-mode .weekly-session-duration-controls input,
+html.dark-mode .weekly-session-duration-controls select{
+  border-color:#465365;background:#202a36;color:#e8edf4;
+}
+html.dark-mode .weekly-consistency-scoreline strong{color:#b8d1f5}
+html.dark-mode .weekly-consistency-scoreline span{color:#d5deeb}
+html.dark-mode #weekly-consistency-caption,
+html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
+.monthly-overview-stat #monthly-overview-consistency{font-size:clamp(16px,2vw,22px)}
