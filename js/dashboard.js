@@ -620,11 +620,16 @@ function setupStudyStopwatch() {
     document.body.classList.toggle("timer-idle", !running && !paused);
     document.body.classList.toggle("timer-focus", running);
     const label = running ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
+    const status = document.getElementById("study-stopwatch-status");
+    if (status) {
+      status.textContent = running ? "RUNNING" : (paused ? "PAUSED" : "READY");
+      status.dataset.state = running ? "running" : (paused ? "paused" : "idle");
+    }
     toggleButton.setAttribute("aria-label", label + " timer");
     toggleButton.title = label;
     toggleButton.innerHTML = running ?
-        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5h4v14H6zM14 5h4v14h-4z\"/></svg>" :
-        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z\"/></svg>";
+        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5h4v14H6zM14 5h4v14h-4z\"/></svg><span>Pause</span>" :
+        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z\"/></svg><span>" + label + "</span>";
   }
   toggleButton.disabled = true;
   resetButton.disabled = true;
@@ -671,7 +676,11 @@ function setupStudyStopwatch() {
       }
       await applyStopwatchRow(row);
       const hint = document.getElementById("subject-selection-hint");
-      if (hint) hint.classList.remove("visible");
+      document.body.classList.remove("subject-pick-mode");
+      if (hint) {
+        hint.textContent = "";
+        hint.classList.remove("visible");
+      }
     } catch (error) {
       console.error("Could not sync the account stopwatch terminal:", error);
       const hint = document.getElementById("subject-selection-hint");
