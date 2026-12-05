@@ -2067,3 +2067,41 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 @media(prefers-reduced-motion:reduce) {
   .task-day-lock,.task-lock-shackle,.task-lock-body {transition:none!important}
 }
+
+/* Dashboard refinement: monthly calendar, compact profile popup and quieter add control. */
+.dashboard-calendar-card{width:330px;height:auto;max-height:none;min-height:0;padding:14px;background:#f3f3f3;border-radius:16px;overflow:hidden}
+.dashboard-calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.dashboard-calendar-toolbar strong{font-size:14px;font-weight:650}
+.dashboard-calendar-toolbar button{width:30px;height:30px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#333;font:20px/1 inherit;cursor:pointer}
+.dashboard-calendar-toolbar button:disabled{opacity:.3;cursor:default}
+.dashboard-calendar-weekdays,.dashboard-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.dashboard-calendar-weekdays{margin-bottom:7px;color:#888;text-align:center;font-size:10px}
+.dashboard-calendar-grid{grid-template-rows:repeat(6,34px);height:auto}
+.dashboard-calendar-grid .contribution-day{display:grid;place-items:center;width:100%;height:34px;border-radius:8px;background:#fff;color:#555;font-size:12px}
+.dashboard-calendar-grid .contribution-day.studied{background:rgba(217,75,75,calc(.18 + var(--study-level,1)*.16));color:#222}
+.dashboard-calendar-grid .contribution-day.today{outline:2px solid #d94b4b;outline-offset:1px}
+.dashboard-calendar-grid .contribution-day.empty{visibility:hidden}
+.profile-backdrop{display:none!important}
+.profile-drawer{z-index:30;top:74px;right:22px;width:min(340px,calc(100vw - 28px));height:auto;max-height:min(78vh,620px);overflow:auto;padding:16px;background:rgba(255,255,255,.97);border:1px solid rgba(0,0,0,.08);border-radius:18px;box-shadow:0 14px 42px rgba(0,0,0,.16);transform:translateY(-9px) scale(.97);transform-origin:top right;opacity:0;visibility:hidden;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility .18s}
+.profile-drawer.open{transform:translateY(0) scale(1);opacity:1;visibility:visible}
+.profile-drawer-head{padding:2px 0 14px}
+.profile-actions{padding-top:12px;gap:3px}
+.profile-actions .menu-item{width:100%;text-align:left;border:0;border-radius:9px;background:transparent;cursor:pointer}
+.profile-actions .menu-item:hover{background:#f1f1f1}
+.profile-page-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0 0 13px;border-bottom:1px solid #eee}
+.profile-page-links a{display:flex;align-items:center;justify-content:center;min-height:38px;padding:0 8px;border:1px solid #e4e4e4;border-radius:10px;background:#f7f7f7;color:#333;text-decoration:none;font-size:12px;font-weight:650}
+.profile-page-links a[aria-current=page]{background:#222;color:#fff;border-color:#222}
+.study-stopwatch-actions{visibility:hidden;pointer-events:none}
+.study-stopwatch-time{pointer-events:auto;cursor:pointer}
+.study-subject-add{opacity:.3;transition:opacity .16s ease,transform .16s ease,box-shadow .16s ease}
+.study-subject-add:hover,.study-subject-add:focus-visible,.study-subject-add:active{opacity:1}
+html.dark-mode .profile-drawer{background:rgba(38,38,38,.98);border-color:#444}
+html.dark-mode .profile-page-links{border-color:#444}
+html.dark-mode .profile-page-links a{background:#303030;color:#eee;border-color:#505050}
+html.dark-mode .profile-page-links a[aria-current=page]{background:#eee;color:#111;border-color:#eee}
+html.dark-mode .profile-actions .menu-item:hover{background:#333}
+html.dark-mode .dashboard-calendar-card{background:#242424}
+html.dark-mode .dashboard-calendar-grid .contribution-day{background:#333;color:#eee}
+html.dark-mode .dashboard-calendar-grid .contribution-day.studied{color:#fff}
+@media(max-width:480px){.profile-drawer{top:62px;right:14px}.dashboard-calendar-card{width:min(320px,calc(100vw - 150px));padding:10px}.dashboard-calendar-grid{grid-template-rows:repeat(6,29px)}.dashboard-calendar-grid .contribution-day{height:29px}}
+@media(prefers-reduced-motion:reduce){.profile-drawer{transition:none}}
