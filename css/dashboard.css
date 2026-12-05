@@ -2093,8 +2093,8 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 .profile-page-links a[aria-current=page]{background:#222;color:#fff;border-color:#222}
 .study-stopwatch-actions{visibility:hidden;pointer-events:none}
 .study-stopwatch-time{pointer-events:auto;cursor:pointer}
-.study-subject-add{opacity:.3;transition:opacity .16s ease,transform .16s ease,box-shadow .16s ease}
-.study-subject-add:hover,.study-subject-add:focus-visible,.study-subject-add:active{opacity:1}
+.study-subject-add,#study-subject-add{opacity:.3;transition:opacity .16s ease,transform .16s ease,box-shadow .16s ease}
+.study-subject-add:hover,.study-subject-add:focus-visible,.study-subject-add:active,#study-subject-add:hover,#study-subject-add:focus-visible,#study-subject-add:active{opacity:1}
 html.dark-mode .profile-drawer{background:rgba(38,38,38,.98);border-color:#444}
 html.dark-mode .profile-page-links{border-color:#444}
 html.dark-mode .profile-page-links a{background:#303030;color:#eee;border-color:#505050}
@@ -2113,3 +2113,43 @@ html.dark-mode .dashboard-calendar-grid .contribution-day.studied{color:#fff}
 .site-topbar-actions .mail-button:hover,.site-topbar-actions .profile-button:hover{background:#fff!important;box-shadow:0 3px 12px rgba(0,0,0,.13)!important}
 .site-topbar-actions .mail-button svg{width:19px;height:19px}
 @media(max-width:480px){.site-topbar-actions{top:12px!important;right:14px!important}}
+
+
+/* Dashboard layout correction: keep the three main widgets readable at desktop sizes. */
+@media(min-width:621px){
+  .dashboard-calendar-card{
+    width:330px!important;
+    min-width:330px;
+    height:auto!important;
+    min-height:210px;
+    max-height:none!important;
+    padding:14px!important;
+    left:22px!important;
+    top:50%!important;
+    transform:translateY(-50%)!important;
+  }
+  .dashboard-calendar-grid{grid-template-rows:repeat(6,34px)!important}
+  .dashboard-calendar-grid .contribution-day{height:34px!important}
+  .study-stopwatch{
+    width:min(390px,calc(100vw - 720px))!important;
+    min-width:300px!important;
+  }
+  .study-subjects{width:min(520px,calc(100vw - 620px))!important}
+  .task-list-card{
+    width:330px!important;
+    min-width:330px!important;
+    max-height:min(72vh,650px)!important;
+    right:22px!important;
+    top:50%!important;
+    bottom:auto!important;
+    left:auto!important;
+    transform:translateY(-50%)!important;
+    padding:16px!important;
+    overflow:auto!important;
+  }
+}
+@media(max-width:620px){
+  .dashboard-calendar-card{display:none!important}
+  .study-stopwatch{width:calc(100vw - 28px)!important;min-width:0!important}
+  .task-list-card{width:100%!important;min-width:0!important}
+}
