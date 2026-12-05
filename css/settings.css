@@ -409,8 +409,6 @@ html.dark-mode .fallback {
 .settings-planner-chart-wrap svg .plan-bar {fill:#2588e8}
 .settings-planner-chart-wrap svg .plan-preview-bar {fill:#9aa3af;opacity:.48}
 .settings-planner-status {margin:12px 0 0;color:#728091;font-size:12px;line-height:1.5}
-.settings-planner-status[data-sync="pending"]::after {content:" · Saving…"}
-.settings-planner-status[data-sync="saved"]::after {content:" · Synced";color:#38866d}
 .settings-session-duration {margin-top:20px;padding-top:16px;border-top:1px solid #eceef1}
 .settings-session-duration>label {display:block;margin-bottom:9px;font-size:13px;font-weight:650}
 .settings-session-duration>div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -447,16 +445,5 @@ html.dark-mode #settings-daily-heatmap span.active {background:rgba(245,178,35,c
 }
 
 /* Settings navigation grouping for study tools. */
-.settings-nav-group-label {
-  margin:22px 10px 5px;
-  padding-top:16px;
-  border-top:1px solid #eceef1;
-  color:#858b96;
-  font-size:11px;
-  font-weight:700;
-  letter-spacing:.08em;
-  text-transform:uppercase;
-}
+.settings-nav-group-label {margin:22px 10px 5px;padding-top:16px;border-top:1px solid #eceef1;color:#858b96;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 html.dark-mode .settings-nav-group-label {border-color:#3b3b3b;color:#a5adba}
-.settings-planner-status[data-sync="pending"]::after,
-.settings-planner-status[data-sync="saved"]::after {content:none!important}
