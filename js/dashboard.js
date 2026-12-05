@@ -279,31 +279,64 @@ async function refreshProfilePicture() {
   setAvatar(customProfilePicture ? result.url : googleAvatarUrl);
 }
 function loadContributionGraph() {
-  const grid=document.getElementById("contribution-grid"), heading=document.getElementById("dashboard-calendar-month");
-  const previous=document.getElementById("dashboard-calendar-prev"), next=document.getElementById("dashboard-calendar-next");
-  let view=new Date(); view=new Date(view.getFullYear(),view.getMonth(),1);
-  const storageKey="coolanas-study-daily-time-v1:"+activeAccountId;
-  function render(){
-    let totals={}; try{const saved=JSON.parse(localStorage.getItem(storageKey)||"{}");if(saved&&typeof saved==="object")totals=saved;}catch{}
-    const now=new Date(),todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
-    const year=view.getFullYear(),month=view.getMonth(),days=new Date(year,month+1,0).getDate(),offset=(new Date(year,month,1).getDay()+6)%7;
-    heading.textContent=view.toLocaleDateString(undefined,{month:"long",year:"numeric"});
-    grid.replaceChildren();
-    for(let i=0;i<offset;i++){const blank=document.createElement("span");blank.className="contribution-day empty";blank.setAttribute("aria-hidden","true");grid.append(blank);}
-    for(let day=1;day<=days;day++){
-      const cell=document.createElement("span"),key=[year,String(month+1).padStart(2,"0"),String(day).padStart(2,"0")].join("-");
-      const duration=Math.max(0,Number(totals[key])||0);
-      cell.className="contribution-day"+(duration>0?" studied":"")+(key===todayKey?" today":"");
-      cell.textContent=String(day);cell.title=new Date(year,month,day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})+(duration>0?" · "+Math.round(duration/60000)+" min studied":" · No study time recorded");
-      cell.setAttribute("aria-label",cell.title);grid.append(cell);
-    }
-    while(grid.children.length<42){const blank=document.createElement("span");blank.className="contribution-day empty";blank.setAttribute("aria-hidden","true");grid.append(blank);}
-    previous.disabled=year===2020&&month===0;next.disabled=year===now.getFullYear()&&month===now.getMonth();
+  const grid = document.getElementById("contribution-grid");
+  const today = new Date();
+  const yearStart = new Date(2026, 0, 1);
+  const yearEnd = new Date(2027, 0, 1);
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const firstWeekday = (yearStart.getDay() + 6) % 7;
+  grid.replaceChildren();
+  let tooltip = document.getElementById("contribution-tooltip");
+  if (!tooltip) {
+    tooltip = document.createElement("div");
+    tooltip.id = "contribution-tooltip";
+    tooltip.className = "contribution-tooltip";
+    tooltip.setAttribute("role", "status");
+    document.body.appendChild(tooltip);
   }
-  previous.addEventListener("click",()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render();});
-  next.addEventListener("click",()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render();});
-  window.addEventListener("storage",event=>{if(event.key===storageKey)render();});
-  render();
+  const hideTooltip = () => tooltip.classList.remove("visible");
+  function positionTooltip(event) {
+    if (event.pointerType === "touch") return;
+    const offset = 12;
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
+    const left = Math.min(window.innerWidth - width - 8, event.clientX + offset);
+    const top = Math.max(8, event.clientY - height - offset);
+    tooltip.style.left = Math.max(8, left) + "px";
+    tooltip.style.top = top + "px";
+  }
+  for (let i = 0; i < firstWeekday; i++) {
+    const blank = document.createElement("span");
+    blank.className = "contribution-day empty";
+    blank.setAttribute("aria-hidden", "true");
+    grid.appendChild(blank);
+  }
+  for (let date = new Date(yearStart); date < yearEnd; date.setDate(date.getDate() + 1)) {
+    const cell = document.createElement("span");
+    cell.className = "contribution-day";
+    const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    if (day < todayStart) cell.classList.add("passed");
+    if (day.getTime() === todayStart.getTime()) cell.classList.add("today");
+    const dateLabel =
+        date.toLocaleDateString(undefined, {year: "numeric", month: "long", day: "numeric"});
+    cell.setAttribute("aria-label", dateLabel + (day < todayStart ? ", passed" : ""));
+    cell.addEventListener("pointerenter", event => {
+      if (event.pointerType === "touch") return;
+      tooltip.textContent = dateLabel;
+      tooltip.classList.add("visible");
+      positionTooltip(event);
+    });
+    cell.addEventListener("pointermove", positionTooltip);
+    cell.addEventListener("pointerleave", hideTooltip);
+    cell.addEventListener("focus", () => {
+      tooltip.textContent = dateLabel;
+      tooltip.classList.add("visible");
+      const rect = cell.getBoundingClientRect();
+      positionTooltip({clientX: rect.right, clientY: rect.top, pointerType: "mouse"});
+    });
+    cell.addEventListener("blur", hideTooltip);
+    grid.appendChild(cell);
+  }
 }
 // Lightweight YPT-style stopwatch. Elapsed time is persisted locally and
 // recalculated from timestamps, so it remains accurate when the tab sleeps.
@@ -683,7 +716,7 @@ function setupStudyStopwatch() {
     }
     await accountStopwatchAction(state.startedAt ? "pause" : "start");
   });
-  timeEl.addEventListener("click", () => toggleButton.click());
+  resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
   void loadStopwatch().catch(error => {
     console.error("Could not load the account stopwatch:", error);
     const hint = document.getElementById("subject-selection-hint");
@@ -1352,19 +1385,9 @@ function openProfileDrawer() {
   profileDrawer.classList.add("open");
   profileDrawer.setAttribute("aria-hidden", "false");
   profileButton.setAttribute("aria-expanded", "true");
-  profileBackdrop.hidden = true;
+  profileBackdrop.hidden = false;
 }
-profileButton.addEventListener("click", () => {
-  if (profileDrawer.classList.contains("open")) closeProfileDrawer();
-  else openProfileDrawer();
-});
-document.addEventListener("click", event => {
-  if (profileDrawer.classList.contains("open") &&
-      !profileDrawer.contains(event.target) && !profileButton.contains(event.target)) closeProfileDrawer();
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && profileDrawer.classList.contains("open")) closeProfileDrawer();
-});
+profileButton.addEventListener("click", openProfileDrawer);
 document.getElementById("profile-close").addEventListener("click", closeProfileDrawer);
 profileBackdrop.addEventListener("click", closeProfileDrawer);
 document.getElementById("change-pfp").addEventListener("click", () => profilePictureInput.click());
