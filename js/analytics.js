@@ -1250,7 +1250,7 @@ function renderPeriodSections() {
 // Calendar view.
 let calendarDate = new Date();
 calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1);
-let selectedCalendarDate = null;
+let selectedCalendarDate = new Date();
 function calendarDateKey(date) {
   return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") +
       "-" + String(date.getDate()).padStart(2, "0");
