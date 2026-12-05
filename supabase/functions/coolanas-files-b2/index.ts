@@ -12,14 +12,17 @@ import {
 } from "npm:@aws-sdk/client-s3@3.1164.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
 
-const cors = {
-  "Access-Control-Allow-Origin": "https://coolanas.com",
+const allowedOrigins = new Set([
+  "https://coolanas.com",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+]);
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
-};
-const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+});
 
 function cleanName(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -44,8 +47,15 @@ function copySource(bucket: string, key: string) {
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (origin && origin !== "https://coolanas.com") return json(403, { error: "Origin not allowed." });
+  const cors = corsHeaders(origin);
+  const json = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+  if (req.method === "OPTIONS") {
+    if (origin && !allowedOrigins.has(origin)) return new Response("Origin not allowed.", { status: 403 });
+    return new Response("ok", { headers: cors });
+  }
+  if (origin && !allowedOrigins.has(origin)) return json(403, { error: "Origin not allowed." });
   if (req.method !== "POST") return json(405, { error: "POST required." });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
