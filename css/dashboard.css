@@ -2085,3 +2085,149 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 @media(prefers-reduced-motion:reduce) {
   .task-day-lock,.task-lock-shackle,.task-lock-body {transition:none!important}
 }
+
+
+/* Dashboard checkpoint layout: centred vertical timer and task workspace. */
+html,body {
+  min-height:100%;
+  background:#dedede!important;
+  color:#111!important;
+}
+body,body.timer-running,body.timer-paused,body.timer-focus {
+  background:#dedede!important;
+  isolation:isolate!important;
+}
+/* Replace the old dark timer-running overlay with a restrained white star field. */
+body::before,body::after,
+body.timer-running::before,body.timer-running::after {
+  content:""!important;
+  display:block!important;
+  position:fixed!important;
+  inset:-30vh -30vw!important;
+  z-index:0!important;
+  pointer-events:none!important;
+  opacity:1!important;
+  border:0!important;
+  filter:none!important;
+  background-color:transparent!important;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.75) 0 .8px,transparent 1.6px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.1px,transparent 2px);
+  background-size:137px 151px,193px 181px,251px 227px;
+  background-position:0 0,43px 71px,117px 29px;
+  animation:coolanas-star-drift-one 90s linear infinite!important;
+}
+body::after,body.timer-running::after {
+  opacity:.55!important;
+  background-size:223px 197px,337px 281px;
+  background-position:83px 37px,11px 149px;
+  animation:coolanas-star-drift-two 130s linear infinite!important;
+}
+@keyframes coolanas-star-drift-one {
+  to { transform:translate3d(85px,62px,0); }
+}
+@keyframes coolanas-star-drift-two {
+  to { transform:translate3d(-70px,48px,0); }
+}
+main {
+  position:relative!important;
+  z-index:1!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:0!important;
+  width:100%!important;
+  min-height:100vh!important;
+  height:auto!important;
+  box-sizing:border-box!important;
+  padding:36px 20px!important;
+  overflow:visible!important;
+}
+main > .contribution-card { display:none!important; }
+main > .study-stopwatch,
+main > .study-subjects,
+main > .task-list-card {
+  position:relative!important;
+  inset:auto!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:auto!important;
+  left:auto!important;
+  transform:none!important;
+  float:none!important;
+  flex:none!important;
+  align-self:center!important;
+  box-sizing:border-box!important;
+}
+main > .study-stopwatch {
+  order:1!important;
+  width:min(430px,calc(100vw - 40px))!important;
+  min-width:0!important;
+  margin:0 auto 14px!important;
+  padding:13px 14px!important;
+  border:1px solid rgba(255,255,255,.78)!important;
+  border-radius:18px!important;
+  background:rgba(255,255,255,.56)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(145%)!important;
+  backdrop-filter:blur(20px) saturate(145%)!important;
+  box-shadow:0 10px 34px rgba(35,35,35,.075),inset 0 1px 0 rgba(255,255,255,.7)!important;
+  color:#111!important;
+}
+main > .study-subjects {
+  order:2!important;
+  display:flex!important;
+  width:min(560px,calc(100vw - 40px))!important;
+  min-width:0!important;
+  margin:0 auto 22px!important;
+  justify-content:center!important;
+}
+main > .task-list-card {
+  order:3!important;
+  display:block!important;
+  width:min(520px,calc(100vw - 40px))!important;
+  min-width:0!important;
+  max-height:none!important;
+  margin:0 auto!important;
+  padding:18px!important;
+  border:1px solid rgba(255,255,255,.78)!important;
+  border-radius:18px!important;
+  background:rgba(255,255,255,.52)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(145%)!important;
+  backdrop-filter:blur(20px) saturate(145%)!important;
+  box-shadow:0 10px 34px rgba(35,35,35,.075),inset 0 1px 0 rgba(255,255,255,.7)!important;
+  color:#111!important;
+}
+main > .study-stopwatch .study-stopwatch-time {
+  color:#111!important;
+}
+.subject-selection-hint:empty,
+.subject-selection-hint:not(.visible) {
+  display:none!important;
+}
+.bottom-nav { display:none!important; }
+#profile-button,#mail-button {
+  z-index:50!important;
+}
+@media(max-width:620px) {
+  main {
+    min-height:100svh!important;
+    padding:72px 16px 36px!important;
+    justify-content:center!important;
+  }
+  main > .study-stopwatch,
+  main > .study-subjects,
+  main > .task-list-card {
+    width:100%!important;
+    max-width:520px!important;
+  }
+  main > .study-stopwatch { margin-bottom:12px!important; }
+  main > .study-subjects { margin-bottom:18px!important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body::before,body::after,
+  body.timer-running::before,body.timer-running::after {
+    animation:none!important;
+  }
+}
