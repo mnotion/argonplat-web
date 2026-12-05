@@ -2346,3 +2346,21 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 #study-view-daily .daily-heat-hour {background:rgba(49,112,220,.08);opacity:1}
 #study-view-daily .daily-heat-hour.active {background:rgba(49,112,220,calc(.12 + var(--hour-intensity)*.88));opacity:1}
 #study-view-daily .study-peak-marker {stroke:#64748b;stroke-width:1.6;stroke-dasharray:5 5;opacity:.85;pointer-events:none}
+
+/* Put hourly activity directly above the congruency graph's 60m plot boundary. */
+#study-view-daily .plan-chart-wrap {position:relative;padding-top:0}
+#study-view-daily #daily-selected-heatmap {
+  position:absolute;
+  z-index:2;
+  top:0;
+  left:0;
+  right:0;
+  height:18px;
+  padding-left:6%;
+  padding-right:2.45%;
+  gap:3px;
+  box-sizing:border-box;
+  pointer-events:none;
+}
+#study-view-daily #daily-selected-heatmap .daily-heat-hour {height:14px;border-radius:4px}
+#study-view-daily #daily-plan-chart {display:block;position:relative}
