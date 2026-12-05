@@ -2310,3 +2310,6 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 .daily-selected-score p {margin:4px 0 0;font-size:12px;color:var(--muted-text,#858b96)}
 .daily-selected-plan-heading {margin-top:10px}
 @media(max-width:700px){.daily-overview-grid{grid-template-columns:1fr}.daily-selected-heatmap{gap:2px}.daily-heat-hour{height:24px}}
+
+/* Daily date view replaces the legacy calendar task-detail panel. */
+#section-calendar .calendar-details {display:none !important}
