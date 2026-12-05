@@ -916,7 +916,7 @@ function renderDailyPlanGraph() {
     if(peak>0) values.forEach((value,hour)=>{
       if(value===peak) {
         const x=left+(hour+.5)*slot;
-        createAnalyticsSvgNode("line",{x1:x,y1:top,x2:x,y2:baseY,class:"study-peak-marker"},svg);
+        createAnalyticsSvgNode("line",{x1:x,y1:0,x2:x,y2:baseY,class:"study-peak-marker"},svg);
       }
     });
   }
@@ -1838,7 +1838,7 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   if(!dailyPlan.locked){score.textContent="—";caption.textContent="Set hourly targets, then lock this date's plan to calculate congruency.";}
   else if(!dailyPlan.values.some(minutes=>minutes>0)){score.textContent="—";caption.textContent="Add at least one planned hour to calculate congruency.";}
   else if(dateKey>todayKey){score.textContent="—";caption.textContent="Congruency will be available after the planned hours have passed.";}
-  else{const limit=dateKey===todayKey?new Date().getHours():24;let plannedMs=0,shortfallMs=0,surplusMs=0;for(let hour=0;hour<limit;hour++){const target=Math.max(0,Number(dailyPlan.values[hour])||0)*60000,actual=Math.max(0,Number(dayHours[hour])||0);plannedMs+=target;if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;}if(plannedMs<=0){score.textContent="—";caption.textContent="Congruency appears after the first planned hour has finished.";}else{const result=Math.max(0,Math.round(100-shortfallMs/plannedMs*100+surplusMs/60000));score.textContent=result+"%";const details=[];if(shortfallMs>0)details.push(Math.round(shortfallMs/60000)+"m below plan");if(surplusMs>0)details.push(Math.round(surplusMs/60000)+"m extra");caption.textContent=details.length?details.join(" · "):"Recorded time matches the plan for completed hours.";saveDailyCongruencySnapshot(dateKey,result);}}
+  else{const now=new Date(),currentHour=now.getHours(),limit=dateKey===todayKey?currentHour:24;let plannedMs=0,shortfallMs=0,surplusMs=0;for(let hour=0;hour<limit;hour++){const target=Math.max(0,Number(dailyPlan.values[hour])||0)*60000,actual=Math.max(0,Number(dayHours[hour])||0);plannedMs+=target;if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;}if(dateKey===todayKey){const elapsedMs=((now.getMinutes()*60)+now.getSeconds())*1000;const target=Math.max(0,Number(dailyPlan.values[currentHour])||0)*60000*(elapsedMs/3600000);const actual=Math.max(0,Number(dayHours[currentHour])||0);plannedMs+=target;if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;}if(plannedMs<=0){score.textContent="—";caption.textContent="Congruency appears after the first planned hour has finished.";}else{const result=Math.max(0,Math.round(100-shortfallMs/plannedMs*100+surplusMs/60000));score.textContent=result+"%";const details=[];if(shortfallMs>0)details.push(Math.round(shortfallMs/60000)+"m below plan");if(surplusMs>0)details.push(Math.round(surplusMs/60000)+"m extra");caption.textContent=details.length?details.join(" · "):"Recorded time matches the plan for completed hours.";saveDailyCongruencySnapshot(dateKey,result);}}
   renderDailyPlanGraph();
 }
 
@@ -2578,7 +2578,8 @@ setInterval(() => {
   renderMonthlyChart();
   renderPeriodSections();
   renderCalendar();
-}, 15000);
+  if(selectedCalendarDate){const key=calendarDateKey(selectedCalendarDate);if(key===calendarDateKey(new Date())){const totals=readDailyTotals(),subjects=readDailySubjects();const entries=Object.entries(subjects[key]||{}).sort((a,b)=>Number(b[1])-Number(a[1]));renderSelectedDayOverview(key,Number(totals[key])||0,entries);}}
+}, 1000);
 setInterval(() => {
   void loadCloudAnalytics();
 }, 5000);
