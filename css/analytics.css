@@ -1838,10 +1838,10 @@ html.dark-mode .calendar-daily-distribution {
 .study-insights-row .study-heatmap {min-width:0;margin:0;padding:0;border:0}
 .monthly-overview {min-width:0;width:100%;display:flex;align-items:center;justify-content:center}
 .monthly-overview-panel {
-  width:min(100%,320px);
+  width:min(100%,400px);
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-rows:repeat(2,minmax(94px,auto));
+  grid-template-rows:repeat(3,minmax(94px,auto));
   border:1px solid #e1e5eb;
   border-radius:12px;
   overflow:hidden;
@@ -1859,7 +1859,16 @@ html.dark-mode .calendar-daily-distribution {
   background:transparent;
 }
 .monthly-overview-stat:nth-child(odd) {border-right:1px solid #e1e5eb}
-.monthly-overview-stat:nth-child(-n+2) {border-bottom:1px solid #e1e5eb}
+.monthly-overview-stat:nth-child(2),
+.monthly-overview-stat:nth-child(3) {border-bottom:1px solid #e1e5eb}
+.monthly-overview-divider {
+  grid-column:1 / -1;
+  height:1px;
+  background:#e1e5eb;
+}
+.monthly-overview-stat:nth-child(4),
+.monthly-overview-stat:nth-child(5) {padding-top:15px}
+.monthly-overview-stat:nth-child(4) {border-right:1px solid #e1e5eb}
 .monthly-overview-stat span {
   color:#858b96;
   opacity:.78;
@@ -1881,7 +1890,10 @@ html.dark-mode .monthly-overview-panel {
   border-color:#3b424e;
 }
 html.dark-mode .monthly-overview-stat:nth-child(odd),
-html.dark-mode .monthly-overview-stat:nth-child(-n+2) {border-color:#3b424e}
+html.dark-mode .monthly-overview-stat:nth-child(2),
+html.dark-mode .monthly-overview-stat:nth-child(3),
+html.dark-mode .monthly-overview-stat:nth-child(4),
+html.dark-mode .monthly-overview-divider {border-color:#3b424e;background-color:#3b424e}
 html.dark-mode .monthly-overview-stat span {color:#aab2bf;opacity:.78}
 html.dark-mode .monthly-overview-stat strong {color:#f1f3f6}
 @media(max-width:850px) {
