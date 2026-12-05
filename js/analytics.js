@@ -571,22 +571,25 @@ function renderSubjectDistribution(subjectsByDay, monthPrefix, year, month, opti
 function renderMonthlyConsistency(year,month,totals) {
   const daysInMonth=new Date(year,month+1,0).getDate();
   const today=new Date();today.setHours(0,0,0,0);
+  const firstDate=new Date(year,month,1);firstDate.setHours(0,0,0,0);
+  const weekStart=new Date(firstDate);
+  weekStart.setDate(firstDate.getDate()-((firstDate.getDay()+6)%7));
   const weekScores=[];
   let hasAnyPlan=false;
-  for(let firstDay=1;firstDay<=daysInMonth;firstDay+=7) {
-    const lastDay=Math.min(daysInMonth,firstDay+6);
+  while(weekStart.getMonth()===month || weekStart<new Date(year,month+1,1)) {
     let sum=0,count=0;
-    for(let day=firstDay;day<=lastDay;day++) {
-      const date=new Date(year,month,day);date.setHours(0,0,0,0);
-      if(date>today)continue;
+    for(let offset=0;offset<7;offset++) {
+      const date=new Date(weekStart);date.setDate(weekStart.getDate()+offset);
+      if(date.getMonth()!==month||date>today)continue;
       const weekday=(date.getDay()+6)%7,planned=weeklyPlan.sessions[weekday];
       if(planned>0)hasAnyPlan=true;
-      const key=periodDateKey(date);
-      const actualMs=Math.max(0,Number(totals[key])||0);
-      const dailyScore=getDailySessionConsistency(key,planned,actualMs).score;
-      sum+=dailyScore;count++;
+      const key=periodDateKey(date),actualMs=Math.max(0,Number(totals[key])||0);
+      sum+=getDailySessionConsistency(key,planned,actualMs).score;
+      count++;
     }
     if(count)weekScores.push(sum/count);
+    weekStart.setDate(weekStart.getDate()+7);
+    if(weekStart.getFullYear()>year||(weekStart.getFullYear()===year&&weekStart.getMonth()>month))break;
   }
   if(!hasAnyPlan||!weekScores.length)return "Plan something";
   return Math.round(weekScores.reduce((sum,value)=>sum+value,0)/weekScores.length)+"%";
