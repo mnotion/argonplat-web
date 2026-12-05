@@ -2153,3 +2153,124 @@ html.dark-mode .dashboard-calendar-grid .contribution-day.studied{color:#fff}
   .study-stopwatch{width:calc(100vw - 28px)!important;min-width:0!important}
   .task-list-card{width:100%!important;min-width:0!important}
 }
+
+
+/* Dashboard layout: remove the calendar and stack the timer, subjects and tasks. */
+.study-stopwatch,
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch,
+body.timer-focus .study-stopwatch {
+  position:relative!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:auto!important;
+  left:auto!important;
+  transform:none!important;
+  width:min(430px,calc(100vw - 40px))!important;
+  min-width:0!important;
+  margin:72px auto 16px!important;
+  padding:8px 12px!important;
+  background:#f7f7f7!important;
+  color:#111!important;
+  border:1px solid #e5e5e5!important;
+  border-radius:17px!important;
+  box-shadow:0 5px 22px rgba(0,0,0,.055)!important;
+  animation:none!important;
+}
+.study-stopwatch-time,
+body.timer-focus .study-stopwatch-time,
+body.timer-paused .study-stopwatch-time {
+  font-size:34px!important;
+  cursor:pointer;
+}
+.study-stopwatch-actions { visibility:hidden!important; pointer-events:none!important; }
+.study-subjects,
+body.timer-paused #study-subjects,
+body.timer-running #study-subjects {
+  position:relative!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:auto!important;
+  left:auto!important;
+  transform:none!important;
+  width:min(560px,calc(100vw - 40px))!important;
+  margin:0 auto 22px!important;
+  justify-content:center;
+  animation:none!important;
+}
+.task-list-card {
+  position:relative!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:auto!important;
+  left:auto!important;
+  transform:none!important;
+  display:block!important;
+  width:min(520px,calc(100vw - 40px))!important;
+  min-width:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  margin:0 auto 36px!important;
+  animation:none!important;
+}
+.task-items { max-height:min(42vh,420px); overflow:auto; }
+
+/* Timer state changes must not alter the page colour or hide the task list. */
+html,body,
+body.timer-running,body.timer-running:has(main),
+body.timer-paused,body.timer-paused:has(main),
+body.timer-idle,body.timer-idle:has(main) {
+  background:#dedede!important;
+  color:#111!important;
+  isolation:auto!important;
+}
+body.timer-running::before,
+body.timer-running::after,
+body.subject-colour-preview::before,
+body.subject-colour-preview::after {
+  display:none!important;
+  content:none!important;
+  animation:none!important;
+  opacity:0!important;
+}
+body.timer-running main > *:not(.study-stopwatch),
+body.timer-running > *:not(main) {
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch {
+  background:#f7f7f7!important;
+  color:#111!important;
+  border-color:#e5e5e5!important;
+  box-shadow:0 5px 22px rgba(0,0,0,.055)!important;
+}
+body.timer-paused .study-stopwatch-actions .primary,
+body.timer-running .study-stopwatch-actions .primary {
+  background:#222!important;
+  color:#fff!important;
+  border-color:#222!important;
+}
+.active-subject-label { top:calc(100% + 8px)!important; }
+.dashboard-calendar-card,.contribution-card,.contribution-tooltip { display:none!important; }
+@media(max-width:620px) {
+  main { padding:24px 14px calc(120px + env(safe-area-inset-bottom))!important; }
+  .study-stopwatch,
+  body.timer-running .study-stopwatch,
+  body.timer-paused .study-stopwatch,
+  body.timer-focus .study-stopwatch {
+    width:100%!important;
+    margin:36px auto 16px!important;
+  }
+  .study-subjects,
+  body.timer-paused #study-subjects,
+  body.timer-running #study-subjects {
+    width:100%!important;
+    margin:0 auto 20px!important;
+  }
+  .task-list-card {
+    width:100%!important;
+    margin:0 auto 28px!important;
+  }
+}
