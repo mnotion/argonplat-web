@@ -590,47 +590,6 @@ Deno.serve(async (req) => {
       return await syncAnalyticsDocuments(records,snapshot);
     }
 
-    if (action === "home_layout_get") {
-      const key = prefix + "/assets/settings/home-edit.json";
-      try {
-        const object = await s3.send(new GetObjectCommand({Bucket:bucket,Key:key}));
-        const raw = await object.Body?.transformToString();
-        const layout = raw ? JSON.parse(raw) : null;
-        return json(200,{success:true,layout:isRecord(layout) ? layout : null});
-      } catch (error) {
-        if (isB2NotFound(error)) return json(200,{success:true,layout:null});
-        throw error;
-      }
-    }
-
-    if (action === "home_layout_save") {
-      const layout = body?.layout;
-      if (!isRecord(layout) || JSON.stringify(layout).length > 30000 ||
-          layout.version !== 1 || !Array.isArray(layout.widgets) || layout.widgets.length > 20) {
-        return json(400,{error:"Invalid home layout."});
-      }
-      const allowed = new Set(["heatmap","stopwatch","subjects","tasks","notes","focus","clock","calendar","weekly","quote"]);
-      const ids = new Set<string>();
-      for (const widget of layout.widgets) {
-        if (!isRecord(widget) || typeof widget.id !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(widget.id) ||
-            ids.has(widget.id) || !allowed.has(widget.type) ||
-            ![widget.x,widget.y,widget.w,widget.h].every(value => typeof value === "number" && Number.isFinite(value)) ||
-            widget.x < 0 || widget.y < 0 || widget.w < (widget.type === "heatmap" ? 80 : 120) || widget.h < (widget.type === "subjects" ? 40 : 80) ||
-            widget.x > 1440 || widget.y > 900 || widget.w > 1440 || widget.h > 900 ||
-            widget.x + widget.w > 1440 || widget.y + widget.h > 900) {
-          return json(400,{error:"A home widget has invalid layout data."});
-        }
-        ids.add(widget.id);
-      }
-      const key = prefix + "/assets/settings/home-edit.json";
-      const saved = {version:1,widgets:layout.widgets,updatedAt:new Date().toISOString()};
-      await s3.send(new PutObjectCommand({
-        Bucket:bucket,Key:key,Body:JSON.stringify(saved),
-        ContentType:"application/json; charset=utf-8"
-      }));
-      return json(200,{success:true,layout:saved});
-    }
-
     if (action === "profile_picture_get") {
       for (const key of [prefix + "/assets/settings/profile-picture.gif", profilePictureKey]) {
         try {
