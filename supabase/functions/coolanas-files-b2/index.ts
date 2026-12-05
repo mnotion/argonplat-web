@@ -206,17 +206,75 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
     const emptyAnalyticsDoc = () => ({
-      version:5,daily:{},dailySubjects:{},dailyHours:{},dailyPlan:null,weeklyPlan:null,events:{}
+      version:6,daily:{},dailySubjects:{},dailyHours:{},dailyMinutes:{},dailyTimeZones:{},
+      dailyPlan:null,weeklyPlan:null,dailyPlanVersions:[],weeklyPlanVersions:[],
+      dailyCongruencySnapshots:{},dailyConsistencySnapshots:{},events:{}
+    });
+    const normaliseVersionList = (value: unknown, normalisePlan: (plan: unknown) => any) => {
+      if (!Array.isArray(value)) return [];
+      return value.flatMap((entry: any) => {
+        if (!isRecord(entry) || typeof entry.effectiveAt !== "string" ||
+            !Number.isFinite(Date.parse(entry.effectiveAt)) || typeof entry.timeZone !== "string") return [];
+        let validZone = true;
+        try { new Intl.DateTimeFormat("en-US",{timeZone:entry.timeZone}).format(new Date()); } catch { validZone = false; }
+        const plan = normalisePlan(entry.plan);
+        if (!validZone || !plan) return [];
+        return [{
+          id:typeof entry.id === "string" ? entry.id : crypto.randomUUID(),
+          effectiveAt:new Date(entry.effectiveAt).toISOString(),timeZone:entry.timeZone,plan
+        }];
+      }).sort((a: any,b: any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+    };
+    const normaliseSnapshotMap = (value: unknown) => {
+      if (!isRecord(value)) return {};
+      const result: Record<string,any> = {};
+      for (const [date,entry] of Object.entries(value)) {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !isRecord(entry) ||
+            !Number.isFinite(Number(entry.score)) || Number(entry.score)<0 || Number(entry.score)>10000) continue;
+        result[date] = {
+          score:Number(entry.score),
+          recordedAt:typeof entry.recordedAt === "string" ? entry.recordedAt : new Date().toISOString(),
+          ...(Array.isArray(entry.planVersionIds) ? {planVersionIds:entry.planVersionIds.filter((id: unknown)=>typeof id==="string").slice(0,50)} : {})
+        };
+      }
+      return result;
+    };
+    const analyticsHistoryFields = (saved: any) => ({
+      dailyMinutes:saved.dailyMinutes,dailyTimeZones:saved.dailyTimeZones,
+      dailyPlanVersions:saved.dailyPlanVersions,weeklyPlanVersions:saved.weeklyPlanVersions,
+      dailyCongruencySnapshots:saved.dailyCongruencySnapshots,
+      dailyConsistencySnapshots:saved.dailyConsistencySnapshots
     });
     const normaliseAnalyticsDoc = (value: unknown) => {
       const source = isRecord(value) ? value : {};
+      const dailyMinutes: Record<string,any> = {};
+      if (isRecord(source.dailyMinutes)) for (const [date,minutes] of Object.entries(source.dailyMinutes)) {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !isRecord(minutes)) continue;
+        dailyMinutes[date] = {};
+        for (const [minute,duration] of Object.entries(minutes)) {
+          if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
+              typeof duration === "number" && Number.isSafeInteger(duration) && duration>0)
+            dailyMinutes[date][minute] = duration;
+        }
+      }
+      const dailyTimeZones: Record<string,string> = {};
+      if (isRecord(source.dailyTimeZones)) for (const [date,zone] of Object.entries(source.dailyTimeZones)) {
+        if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date) && typeof zone==="string") {
+          try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); dailyTimeZones[date]=zone; } catch {}
+        }
+      }
       return {
-        version:5,
+        version:6,
         daily:isRecord(source.daily) ? source.daily : {},
         dailySubjects:isRecord(source.dailySubjects) ? source.dailySubjects : {},
         dailyHours:isRecord(source.dailyHours) ? source.dailyHours : {},
+        dailyMinutes,dailyTimeZones,
         dailyPlan:normaliseDailyPlan(source.dailyPlan),
         weeklyPlan:normaliseWeeklyPlan(source.weeklyPlan),
+        dailyPlanVersions:normaliseVersionList(source.dailyPlanVersions,normaliseDailyPlan),
+        weeklyPlanVersions:normaliseVersionList(source.weeklyPlanVersions,normaliseWeeklyPlan),
+        dailyCongruencySnapshots:normaliseSnapshotMap(source.dailyCongruencySnapshots),
+        dailyConsistencySnapshots:normaliseSnapshotMap(source.dailyConsistencySnapshots),
         events:isRecord(source.events) ? source.events : {},
         ...(typeof source.updatedAt === "string" ? {updatedAt:source.updatedAt} : {})
       };
@@ -288,6 +346,26 @@ Deno.serve(async (req) => {
         for (const [hour,value] of Object.entries(hours)) {
           if (/^(?:[0-9]|1[0-9]|2[0-3])$/.test(hour) && typeof value === "number" && Number.isFinite(value) && value >= 0)
             current.dailyHours[date][hour] = Math.max(0,Number(current.dailyHours[date][hour]) || 0,value);
+        }
+      }
+      for (const [date,minutes] of Object.entries(isRecord(snapshot.dailyMinutes) ? snapshot.dailyMinutes : {})) {
+        if (!validDate(date) || !isRecord(minutes)) continue;
+        if (!isRecord(current.dailyMinutes[date])) current.dailyMinutes[date] = {};
+        for (const [minute,value] of Object.entries(minutes)) {
+          if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
+              typeof value === "number" && Number.isSafeInteger(value) && value > 0)
+            current.dailyMinutes[date][minute] = Math.max(0,Number(current.dailyMinutes[date][minute])||0,value);
+        }
+      }
+      for (const [date,zone] of Object.entries(isRecord(snapshot.dailyTimeZones) ? snapshot.dailyTimeZones : {})) {
+        if (!validDate(date) || typeof zone !== "string") continue;
+        try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); current.dailyTimeZones[date]=zone; } catch {}
+      }
+      for (const field of ["dailyCongruencySnapshots","dailyConsistencySnapshots"] as const) {
+        const incoming = normaliseSnapshotMap(snapshot[field]);
+        for (const [date,entry] of Object.entries(incoming)) {
+          if (!validDate(date) || current[field][date]) continue;
+          current[field][date] = entry;
         }
       }
       const dailyPlan = normaliseDailyPlan(snapshot.dailyPlan);
@@ -445,7 +523,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,totalMs,legacyImportPending:false,mirrorPending
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
             });
           });
         }
@@ -568,10 +646,43 @@ Deno.serve(async (req) => {
               }
             }
           }
+          if (isRecord(record.minuteMs)) {
+            if (!isRecord(saved.dailyMinutes[record.date])) saved.dailyMinutes[record.date] = {};
+            for (const [minute,value] of Object.entries(record.minuteMs)) {
+              if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
+                  typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 60000) {
+                saved.dailyMinutes[record.date][minute] =
+                  Math.max(0,Number(saved.dailyMinutes[record.date][minute])||0)+value;
+              }
+            }
+          }
+          if (typeof record.timeZone === "string") {
+            try { new Intl.DateTimeFormat("en-US",{timeZone:record.timeZone}); saved.dailyTimeZones[record.date]=record.timeZone; } catch {}
+          }
           saved.events[record.eventId] = true;
           accepted++;
         }
         if (snapshot) mergeLegacySnapshot(saved,snapshot,validDate);
+        if (snapshot?.planChange) {
+          const change=snapshot.planChange;
+          const type=change.type;
+          const plan=type==="daily"?normaliseDailyPlan(change.plan):type==="weekly"?normaliseWeeklyPlan(change.plan):null;
+          const effectiveMs=typeof change.effectiveAt==="string"?Date.parse(change.effectiveAt):NaN;
+          const zone=typeof change.timeZone==="string"?change.timeZone:"";
+          let validZone=true;
+          try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); } catch { validZone=false; }
+          if (!plan || !Number.isFinite(effectiveMs) || effectiveMs<Date.now()-5000 || !validZone)
+            return json(400,{error:"Invalid or retroactive planner change."});
+          const effectiveAt=new Date(effectiveMs).toISOString();
+          const list=type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
+          const replacementIndex=list.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
+          const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
+          if(replacementIndex>=0)list[replacementIndex]=version;
+          else list.push(version);
+          list.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+          if(type==="daily")saved.dailyPlan=plan;
+          else saved.weeklyPlan=plan;
+        }
         const updatedAt = new Date().toISOString();
         saved.updatedAt = updatedAt;
         await saveAnalyticsState(saved,migrated,checkedAt || updatedAt,mirrorPending);
@@ -607,7 +718,8 @@ Deno.serve(async (req) => {
         return json(400,{error:"Invalid study-time record."});
       }
       return await syncAnalyticsDocuments([{
-        date,durationMs,eventId,subject:body?.subject,hourlyMs:body?.hourlyMs
+        date,durationMs,eventId,subject:body?.subject,hourlyMs:body?.hourlyMs,
+        minuteMs:body?.minuteMs,timeZone:body?.timeZone
       }],null);
     }
 
