@@ -1831,9 +1831,8 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   const dayHours=allHours[dateKey]&&typeof allHours[dateKey]==="object"?allHours[dateKey]:{};
   const maxHour=Math.max(0,...Array.from({length:24},(_,hour)=>Math.max(0,Number(dayHours[hour])||0)));
   for(let hour=0;hour<24;hour++){const ms=Math.max(0,Number(dayHours[hour])||0),cell=document.createElement("div");cell.className="daily-heat-hour"+(ms>0?" active":"");cell.style.setProperty("--hour-intensity",String(maxHour>0?ms/maxHour:0));cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);heat.append(cell);}
-  const subjectBox=$("daily-selected-subjects");subjectBox.replaceChildren();
-  if(subjects.length)for(const [name,duration] of subjects){const row=document.createElement("div"),label=document.createElement("span"),time=document.createElement("strong");row.className="daily-subject-row";label.textContent=name;time.textContent=formatSubjectTime(Number(duration));row.append(label,time);subjectBox.append(row);}
-  else{const empty=document.createElement("p");empty.className="calendar-details-empty";empty.textContent="No subject study time recorded for this date.";subjectBox.append(empty);}
+  const subjectBox=$("daily-selected-subjects");
+  if(subjectBox)appendPeriodSubjectPie(subjectBox,subjects);
   const score=$("daily-selected-congruency"),caption=$("daily-selected-congruency-caption"),todayKey=calendarDateKey(new Date());
   if(!dailyPlan.locked){score.textContent="—";caption.textContent="Set hourly targets, then lock this date's plan to calculate congruency.";}
   else if(!dailyPlan.values.some(minutes=>minutes>0)){score.textContent="—";caption.textContent="Add at least one planned hour to calculate congruency.";}
