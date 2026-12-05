@@ -2435,3 +2435,11 @@ html.dark-mode .analytics-settings-button:hover {
 @media(prefers-reduced-motion:reduce) {
   .analytics-settings-button {transition:none}
 }
+
+
+/* Study > Daily shows the Settings planner as a read-only mirror. */
+#daily-plan-chart{pointer-events:none;cursor:default}
+.plan-readonly-label{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px solid #e2e7ef;border-radius:10px;background:#f6f8fb;color:#64748b;font-size:12px;font-weight:600;white-space:nowrap}
+.plan-status[data-mode="readonly"]{color:#64748b}
+html.dark-mode .plan-readonly-label{background:#292e37;border-color:#48515f;color:#aab6c6}
+html.dark-mode .plan-status[data-mode="readonly"]{color:#aab6c6}
