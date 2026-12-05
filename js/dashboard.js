@@ -540,7 +540,8 @@ function setupStudyStopwatch() {
         !Array.isArray(data.dailySubjects) ? data.dailySubjects : {};
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
-      localStorage.setItem(dailyKey, JSON.stringify(daily));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
+      localStorage.setItem(dailyKey, JSON.stringify(daily));
+      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));\n      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
       localStorage.setItem("coolanas-study-daily-subjects-v1:" + activeAccountId, JSON.stringify(dailySubjects));
       localStorage.setItem("coolanas-study-daily-hours-v1:" + activeAccountId, JSON.stringify(dailyHours));
       const monthly = {};
@@ -585,6 +586,7 @@ function setupStudyStopwatch() {
     }
     try {
       localStorage.setItem(dailyKey, JSON.stringify(daily));
+      window.dispatchEvent(new Event("coolanas:study-analytics-updated"));
     } catch (error) {
       console.warn("Could not save daily study time:", error);
     }
@@ -1451,13 +1453,6 @@ async function leaveAccount() {
 document.getElementById("profile-settings")
     .addEventListener("click", () => location.assign("/settings.html"));
 document.getElementById("profile-signout").addEventListener("click", async () => {
-  try {
-    await leaveAccount();
-  } catch (error) {
-    alert(error.message);
-  }
-});
-document.getElementById("change-account").addEventListener("click", async () => {
   try {
     await leaveAccount();
   } catch (error) {
