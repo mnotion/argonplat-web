@@ -213,6 +213,7 @@ async function loadCloudAnalytics() {
       }
       renderTimer();
       renderMonthlyChart();
+      renderPeriodSections();
       if (selectedCalendarDate) renderCalendarDetails();
     } catch (error) {
       setAnalyticsSyncStatus("Cloud sync unavailable · showing last saved data","error",error?.message || "Cloud analytics sync failed.");
@@ -617,6 +618,90 @@ function renderMonthlyChart() {
     }
   }
 }
+// Daily and weekly analytics sections. Calendar code remains available but its UI is hidden.
+function periodDateKey(date) {
+  return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+}
+function getDailyPeriodData() {
+  const daily=readDailyTotals(), subjects=readDailySubjects(), now=new Date();
+  const todayKey=periodDateKey(now);
+  let total=Math.max(0,Number(daily[todayKey])||0);
+  const timer=readTimerState();
+  if(timer.startedAt) {
+    const start=Math.max(timer.startedAt,new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime());
+    if(start< Date.now()) total+=Date.now()-start;
+  }
+  const subjectEntries=Object.entries(subjects[todayKey]||{}).filter(([,ms])=>Number(ms)>0).sort((a,b)=>Number(b[1])-Number(a[1]));
+  return {now,todayKey,total,subjectEntries};
+}
+function appendPeriodSubjectRows(container, entries) {
+  container.replaceChildren();
+  if(!entries.length) {
+    const empty=document.createElement("p");empty.className="empty";empty.textContent="No subject time recorded for this period.";
+    container.append(empty);return;
+  }
+  const total=entries.reduce((sum,[,ms])=>sum+Math.max(0,Number(ms)||0),0);
+  for(const [name,ms] of entries) {
+    const row=document.createElement("div");row.className="period-subject-row";
+    const label=document.createElement("span");label.className="period-subject-name";label.textContent=name;
+    const track=document.createElement("span");track.className="period-subject-track";
+    const fill=document.createElement("span");fill.className="period-subject-fill";
+    fill.style.width=(total?Math.max(0,Number(ms)||0)/total*100:0)+"%";
+    fill.style.backgroundColor=calendarSubjectColours[name]||"#397fe0";track.append(fill);
+    const time=document.createElement("strong");time.textContent=formatSubjectTime(Number(ms)||0);
+    row.append(label,track,time);container.append(row);
+  }
+}
+function renderDailySection() {
+  const {now,total,subjectEntries}=getDailyPeriodData();
+  const label=$("daily-date-label");if(label)label.textContent=now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const totalNode=$("daily-total");if(totalNode)totalNode.textContent=formatCalendarTime(total);
+  const count=$("daily-subject-count");if(count)count.textContent=String(subjectEntries.length);
+  const list=$("daily-subjects");if(list)appendPeriodSubjectRows(list,subjectEntries);
+}
+function renderWeeklySection() {
+  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const mondayOffset=(today.getDay()+6)%7,start=new Date(today);start.setDate(today.getDate()-mondayOffset);
+  const daily=readDailyTotals(),subjects=readDailySubjects(),timer=readTimerState();
+  const days=[];
+  for(let index=0;index<7;index++) {
+    const date=new Date(start);date.setDate(start.getDate()+index);
+    const key=periodDateKey(date);let total=Math.max(0,Number(daily[key])||0);
+    if(timer.startedAt) {
+      const dayStart=date.getTime(),dayEnd=dayStart+86400000;
+      total+=Math.max(0,Math.min(Date.now(),dayEnd)-Math.max(timer.startedAt,dayStart));
+    }
+    days.push({date,key,total});
+  }
+  const elapsedDays=Math.min(7,mondayOffset+1);
+  const weekTotal=days.reduce((sum,day)=>sum+day.total,0);
+  const end=new Date(start);end.setDate(start.getDate()+6);
+  const range=$("weekly-date-label");
+  if(range)range.textContent=start.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" – "+end.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+  const totalNode=$("weekly-total");if(totalNode)totalNode.textContent=formatCalendarTime(weekTotal);
+  const average=$("weekly-average");if(average)average.textContent=formatCalendarTime(weekTotal/elapsedDays);
+  const max=Math.max(1,...days.map(day=>day.total)),list=$("weekly-days");
+  if(list) {
+    list.replaceChildren();
+    for(const day of days) {
+      const row=document.createElement("div");row.className="weekly-day-row";
+      const name=document.createElement("span");name.textContent=day.date.toLocaleDateString(undefined,{weekday:"short"});
+      const track=document.createElement("span");track.className="weekly-day-track";
+      const fill=document.createElement("span");fill.className="weekly-day-fill";fill.style.width=(day.total/max*100)+"%";track.append(fill);
+      const time=document.createElement("strong");time.textContent=formatCalendarTime(day.total);
+      row.append(name,track,time);list.append(row);
+    }
+  }
+  const combined={};
+  for(const day of days)for(const [name,ms] of Object.entries(subjects[day.key]||{}))combined[name]=(combined[name]||0)+Math.max(0,Number(ms)||0);
+  const entries=Object.entries(combined).sort((a,b)=>b[1]-a[1]);
+  const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectRows(subjectsList,entries);
+}
+function renderPeriodSections() {
+  renderDailySection();
+  renderWeeklySection();
+}
+
 // Calendar view.
 let calendarDate = new Date();
 calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1);
@@ -1892,9 +1977,10 @@ async function loadBuckets(){
 }
 renderTimer();
 renderMonthlyChart();
+renderPeriodSections();
 void loadCloudAnalytics();
 renderCalendar();
-void loadCalendarSubjectColours().then(renderCalendarDetails);
+void loadCalendarSubjectColours().then(() => { renderCalendarDetails(); renderPeriodSections(); });
 void loadCalendarTasks().then(renderCalendarDetails);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void loadCalendarTasks().then(renderCalendarDetails); });
 window.addEventListener("focus", () => { void loadCalendarTasks().then(renderCalendarDetails); });
@@ -1902,6 +1988,7 @@ loadBuckets();
 setInterval(() => {
   renderTimer();
   renderMonthlyChart();
+  renderPeriodSections();
   renderCalendar();
 }, 15000);
 setInterval(() => {
