@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f7f7f7">
   <title>Analytics · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/analytics.css?v=monthly-congruency-1">
+  <link rel="stylesheet" href="/css/analytics.css?v=planner-settings-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
 </head>
@@ -29,7 +29,7 @@
       <p id="analytics-sync-status" class="analytics-sync-status" role="status" aria-live="polite">Connecting to your account…</p>
       <button class="topic active" type="button" data-section="time" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>Monthly</button>
       <button class="topic" type="button" data-section="study" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-2"/></svg>Study</button>
-      <button class="topic" type="button" data-section="regularity" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 14l3-3 3 2 5-6"/></svg>Regularity</button>
+      <button class="topic" type="button" data-section="planner" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/></svg>Planner</button>
       <button class="topic" type="button" data-section="buckets" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7"/><path d="M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z"/><path d="M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0"/></svg>Buckets</button>
     </aside>
     <div class="content">
@@ -106,33 +106,17 @@
         </div>
       </div>
       </section>
-      <section class="section" id="section-regularity">
-        <div class="section-heading-block"><h2>Regularity</h2><p>Plan your study rhythm and compare intentions with your actual activity.</p></div>
-        <div class="daily-congruency-card" aria-live="polite" aria-label="Daily congruency score">
-          <div class="daily-congruency-scoreline">
-            <strong id="daily-congruency-value">—</strong><span class="daily-congruency-percent">%</span><span class="daily-congruency-label">Congruent</span>
-          </div>
-          <p id="daily-congruency-caption">Lock your daily plan to calculate congruency.</p>
-          <div class="weekly-consistency-scoreline">
-            <strong id="weekly-consistency-value">Plan something</strong><span>Consistent</span>
-          </div>
-          <p id="weekly-consistency-caption">Set your planned sessions for the week.</p>
-        </div>
-        <div class="period-panel plan-panel">
+      <section class="section" id="section-planner">
+        <div class="section-heading-block"><h2>Planner</h2><p>Set your study targets and compare them with recorded activity.</p></div>
+        <div class="period-panel plan-panel planner-subsection">
           <div class="plan-panel-heading">
-            <div><h3>Daily study plan</h3><p>Set the amount of study time you intend to spend in each hour.</p></div>
-            <button id="daily-plan-toggle" class="plan-action-button" type="button">Lock plan</button>
+            <div><h3>Consistency</h3><p>Set the number of sessions you plan to complete on each day of the week.</p></div>
           </div>
-          <div class="plan-chart-wrap">
-            <svg id="daily-plan-chart" viewBox="0 0 900 340" role="img" aria-label="Editable daily study plan by hour"></svg>
-          </div>
-          <p id="daily-plan-status" class="plan-status" aria-live="polite">Hover over an hour and click to set its planned study time.</p>
-        </div>
-        
-        <div class="period-panel plan-panel">
-          <div class="plan-panel-heading">
-            <div><h3>Planned sessions</h3><p>Hover over a day and click to set how many sessions you plan.</p></div>
-            <button id="weekly-axis-scale" class="chart-axis-scale" type="button">Y-axis max: 5 sessions</button>
+          <div class="daily-congruency-card planner-score-card" aria-live="polite" aria-label="Weekly consistency score">
+            <div class="weekly-consistency-scoreline">
+              <strong id="weekly-consistency-value">Plan something</strong><span>Consistent</span>
+            </div>
+            <p id="weekly-consistency-caption">Set your planned sessions for the week.</p>
           </div>
           <div class="plan-chart-wrap">
             <svg id="weekly-sessions-chart" viewBox="0 0 900 340" role="img" aria-label="Editable planned session count for each day of the week"></svg>
@@ -150,7 +134,22 @@
             </div>
           </div>
         </div>
-        
+        <div class="period-panel plan-panel planner-subsection">
+          <div class="plan-panel-heading">
+            <div><h3>Congruency</h3><p>Set your intended study time for each hour of the day.</p></div>
+            <button id="daily-plan-toggle" class="plan-action-button" type="button">Lock plan</button>
+          </div>
+          <div class="daily-congruency-card planner-score-card" aria-live="polite" aria-label="Daily congruency score">
+            <div class="daily-congruency-scoreline">
+              <strong id="daily-congruency-value">—</strong><span class="daily-congruency-percent">%</span><span class="daily-congruency-label">Congruent</span>
+            </div>
+            <p id="daily-congruency-caption">Lock your daily plan to calculate congruency.</p>
+          </div>
+          <div class="plan-chart-wrap">
+            <svg id="daily-plan-chart" viewBox="0 0 900 340" role="img" aria-label="Editable daily study plan by hour"></svg>
+          </div>
+          <p id="daily-plan-status" class="plan-status" aria-live="polite">Hover over an hour and click to set its planned study time.</p>
+        </div>
       </section>
       <section class="section" id="section-calendar" hidden>
         <div class="calendar-card">
@@ -174,7 +173,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/analytics.js?v=monthly-congruency-1"></script>
+  <script type="module" src="/js/analytics.js?v=planner-settings-1"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 </body>
 </html>
