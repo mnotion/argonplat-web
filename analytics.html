@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f7f7f7">
   <title>Analytics · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/analytics.css?v=study-daily-readonly-1">
+  <link rel="stylesheet" href="/css/analytics.css?v=weekly-session-comparison-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
 </head>
@@ -108,9 +108,13 @@
           <article class="period-stat"><span>Daily average</span><strong id="weekly-average">—</strong></article>
         </div>
         <div class="period-panel">
-          <h3>Daily study time</h3>
+          <h3>Sessions studied</h3>
           <div class="plan-chart-wrap weekly-time-chart-wrap">
-            <svg id="weekly-time-chart" viewBox="0 0 900 340" role="img" aria-label="Line graph of actual study time for each day this week"></svg>
+            <svg id="weekly-time-chart" viewBox="0 0 900 340" role="img" aria-label="Actual sessions studied compared with planned sessions for each day this week"></svg>
+            <div class="weekly-session-graph-legend" aria-label="Chart legend">
+              <span><i class="weekly-session-legend-line"></i>Sessions studied</span>
+              <span><i class="weekly-session-legend-bar"></i>Planned sessions</span>
+            </div>
           </div>
         </div>
         <div class="period-panel">
@@ -160,7 +164,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/analytics.js?v=study-daily-readonly-1"></script>
+  <script type="module" src="/js/analytics.js?v=weekly-session-comparison-1"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 </body>
 </html>
