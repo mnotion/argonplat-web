@@ -1765,7 +1765,7 @@ function renderCalendarDetails() {
     }
     tasksSection.append(tasksMain, tasksEmpty);
   }
-  content.append(tasksSection);
+  content.append(tasksSection);\n  renderSelectedDayOverview(key,total,subjects);
   if (key <= todayKey) {
     renderCalendarHourlyGraph(panel, key);
     const dailyDistribution=document.createElement("section");
@@ -1803,7 +1803,28 @@ function renderCalendarDetails() {
   }
   panel.hidden = false;
 }
-function removeCalendarTask(task) {
+
+function renderSelectedDayOverview(dateKey,total,subjects) {
+  const overview=$("daily-selected-overview"); if(!overview)return; overview.hidden=false;
+  const date=selectedCalendarDate||new Date();
+  $("daily-selected-date-label").textContent=date.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("daily-selected-total").textContent=formatCalendarTime(total);
+  const heat=$("daily-selected-heatmap");heat.replaceChildren();
+  let allHours={};try{const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-study-daily-hours-v1"))||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))allHours=saved;}catch{}
+  const dayHours=allHours[dateKey]&&typeof allHours[dateKey]==="object"?allHours[dateKey]:{};
+  const maxHour=Math.max(1,...Array.from({length:24},(_,hour)=>Math.max(0,Number(dayHours[hour])||0)));
+  for(let hour=0;hour<24;hour++){const ms=Math.max(0,Number(dayHours[hour])||0),cell=document.createElement("div");cell.className="daily-heat-hour"+(ms>0?" active":"");cell.style.setProperty("--hour-intensity",String(ms/maxHour));cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);heat.append(cell);}
+  const subjectBox=$("daily-selected-subjects");subjectBox.replaceChildren();
+  if(subjects.length)for(const [name,duration] of subjects){const row=document.createElement("div"),label=document.createElement("span"),time=document.createElement("strong");row.className="daily-subject-row";label.textContent=name;time.textContent=formatSubjectTime(Number(duration));row.append(label,time);subjectBox.append(row);}
+  else{const empty=document.createElement("p");empty.className="calendar-details-empty";empty.textContent="No subject study time recorded for this date.";subjectBox.append(empty);}
+  const score=$("daily-selected-congruency"),caption=$("daily-selected-congruency-caption"),todayKey=calendarDateKey(new Date());
+  if(!dailyPlan.locked){score.textContent="—";caption.textContent="Set hourly targets, then lock this date's plan to calculate congruency.";}
+  else if(!dailyPlan.values.some(minutes=>minutes>0)){score.textContent="—";caption.textContent="Add at least one planned hour to calculate congruency.";}
+  else if(dateKey>todayKey){score.textContent="—";caption.textContent="Congruency will be available after the planned hours have passed.";}
+  else{const limit=dateKey===todayKey?new Date().getHours():24;let plannedMs=0,shortfallMs=0,surplusMs=0;for(let hour=0;hour<limit;hour++){const target=Math.max(0,Number(dailyPlan.values[hour])||0)*60000,actual=Math.max(0,Number(dayHours[hour])||0);plannedMs+=target;if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;}if(plannedMs<=0){score.textContent="—";caption.textContent="Congruency appears after the first planned hour has finished.";}else{const result=Math.max(0,Math.round(100-shortfallMs/plannedMs*100+surplusMs/60000));score.textContent=result+"%";const details=[];if(shortfallMs>0)details.push(Math.round(shortfallMs/60000)+"m below plan");if(surplusMs>0)details.push(Math.round(surplusMs/60000)+"m extra");caption.textContent=details.length?details.join(" · "):"Recorded time matches the plan for completed hours.";saveDailyCongruencySnapshot(dateKey,result);}}
+  renderDailyPlanGraph();
+}
+\nfunction removeCalendarTask(task) {
   calendarTasks = calendarTasks.filter(item => item.id !== task.id);
   queueCalendarTasksSync();
   const todayKey = calendarDateKey(new Date());
