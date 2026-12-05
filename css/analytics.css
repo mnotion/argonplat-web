@@ -2442,7 +2442,6 @@ html.dark-mode .weekly-session-graph-legend{color:#aab2bf}
 }
 #study-view-weekly .period-stat {min-width:0}
 #study-view-weekly .weekly-time-endpoint {
-  r:5;
   stroke:var(--panel-background,#fff);
   stroke-width:2.2;
 }
