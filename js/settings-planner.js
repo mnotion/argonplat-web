@@ -228,7 +228,7 @@ async function load(){
    if(remoteDaily){dailyPlan=remoteDaily;localStorage.setItem(dailyPlanKey,JSON.stringify(remoteDaily));}
    if(remoteWeekly){weeklyPlan=remoteWeekly;localStorage.setItem(weeklyPlanKey,JSON.stringify(remoteWeekly));}
   }
- }catch(error){console.warn("Could not load cloud planner data:",error);$("settings-daily-plan-status").textContent="Showing locally saved planner data. Cloud sync will retry when changes are made.";}
+ }catch(error){console.warn("Could not load cloud planner data:",error);$("settings-daily-plan-status").textContent="Showing locally saved planner data.";}
  dailyPlan=readDatePlan(dateKey(selectedDate));
  bind();renderDuration();renderDaily();renderWeekly();
 }
