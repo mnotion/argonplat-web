@@ -18,7 +18,8 @@ const allowedOrigins = new Set([
   "http://127.0.0.1:5500",
 ]);
 const corsHeaders = (origin: string | null) => ({
-  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  ...(origin === "*" ? { "Access-Control-Allow-Origin": "*" } :
+    origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
