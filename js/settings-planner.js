@@ -172,7 +172,7 @@ function renderConsistency(){
  const planned=days.map(day=>weeklyPlan.sessions[(day.date.getDay()+6)%7]);
  const hasPlan=planned.some(v=>v>0);
  const value=$("settings-weekly-consistency-value"),caption=$("settings-weekly-consistency-caption");
- if(!hasPlan){value.textContent="Plan something";caption.textContent="Set at least one planned session to calculate consistency.";return;}
+ if(!hasPlan){value.textContent="Plan something";caption.textContent="";return;}
  const scores=days.map(day=>{const target=weeklyPlan.sessions[(day.date.getDay()+6)%7],actual=Math.floor(day.total/(weeklyPlan.sessionMinutes*60000));return target>0?actual/target*100:0;});
  value.textContent=Math.round(scores.reduce((sum,v)=>sum+v,0)/Math.max(1,scores.length))+"%";
  const unplanned=planned.filter(v=>v===0).length;
