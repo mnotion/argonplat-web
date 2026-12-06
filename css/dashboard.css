@@ -2124,42 +2124,43 @@ html.dark-mode .username-dialog { background:var(--theme-surface, #202020); colo
 @media(min-width:621px) {
   .study-stopwatch,
   body.timer-paused .study-stopwatch {
-    width:min(540px,calc(100vw - 220px));
+    width:min(1000px,calc(100vw - 260px));
     min-width:0;
     padding:0;
     border-radius:0;
   }
   .study-stopwatch-time,
   body.timer-paused .study-stopwatch-time {
-    font-size:clamp(54px,5vw,68px);
-    font-weight:700;
-    letter-spacing:-.06em;
+    font-size:clamp(88px,10.5vw,156px);
+    font-weight:650;
+    letter-spacing:-.055em;
+    line-height:1;
   }
   .study-stopwatch-actions,
   body.timer-paused .study-stopwatch-actions {
-    min-height:68px;
+    min-height:104px;
   }
   .study-stopwatch-actions button,
   body.timer-paused .study-stopwatch-actions button:not(.primary) {
-    width:54px;
-    height:54px;
+    width:66px;
+    height:66px;
   }
   .study-stopwatch-actions .primary,
   body.timer-paused .study-stopwatch-actions .primary {
-    width:68px;
-    height:68px;
+    width:82px;
+    height:82px;
   }
-  .study-stopwatch-actions button svg {width:23px;height:23px}
-  .study-stopwatch-actions .primary svg {width:27px;height:27px}
+  .study-stopwatch-actions button svg {width:27px;height:27px}
+  .study-stopwatch-actions .primary svg {width:32px;height:32px}
 
   body.timer-focus .study-stopwatch {
-    width:min(620px,calc(100vw - 180px));
+    width:min(1120px,calc(100vw - 220px));
     padding:0;
   }
-  body.timer-focus .study-stopwatch-time {font-size:clamp(68px,6vw,84px)}
-  body.timer-focus .study-stopwatch-actions {min-height:82px}
-  body.timer-focus .study-stopwatch-actions button:not(.primary) {width:64px;height:64px}
-  body.timer-focus .study-stopwatch-actions .primary {width:80px;height:80px}
+  body.timer-focus .study-stopwatch-time {font-size:clamp(100px,11.5vw,172px)}
+  body.timer-focus .study-stopwatch-actions {min-height:116px}
+  body.timer-focus .study-stopwatch-actions button:not(.primary) {width:72px;height:72px}
+  body.timer-focus .study-stopwatch-actions .primary {width:90px;height:90px}
 }
 
 /* Naked stopwatch: remove the pill behind the time and controls. */
