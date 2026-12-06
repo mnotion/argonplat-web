@@ -46,6 +46,17 @@ function versionAt(versions,timestamp){
 }
 function dailyPlanAt(timestamp){return dailyPlanVersions.length?(normaliseDaily(versionAt(dailyPlanVersions,timestamp)?.plan)||defaultDaily()):(normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily());}
 function weeklyPlanAt(timestamp){return weeklyPlanVersions.length?(normaliseWeekly(versionAt(weeklyPlanVersions,timestamp)?.plan)||defaultWeekly()):(normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly());}
+function dailyPlanValuesForDate(key){
+ const date=dateFromKey(key);
+ return Array.from({length:24},(_,hour)=>{
+  let total=0;
+  for(let minute=0;minute<60;minute++){
+   const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,minute).getTime();
+   total+=Math.max(0,Number(dailyPlanAt(at).values[hour])||0);
+  }
+  return total/60;
+ });
+}
 function effectiveDailyTimestamp(){
  const today=localMidnight(new Date()),selected=localMidnight(selectedDate);
  return selected>today?selected:new Date(nextMinute().getTime());
@@ -136,34 +147,30 @@ function dailySelection(event){
  return {index,minutes:Math.max(0,Math.min(60,Math.round(ratio*60/5)*5))};
 }
 function scoreDaily(key,planOverride=null){
- const date=dateFromKey(key),todayKey=dateKey(new Date()),isToday=key===todayKey;
- const end=isToday?new Date():new Date(date.getFullYear(),date.getMonth(),date.getDate()+1);
- const minutesMap=dailyMinutes[key]&&typeof dailyMinutes[key]==="object"?dailyMinutes[key]:null;
+ const date=dateFromKey(key),todayKey=dateKey(new Date()),isToday=key===todayKey,now=new Date();
+ const limit=isToday?now.getHours()*60+now.getMinutes():1440;
+ const minuteMap=dailyMinutes[key]&&typeof dailyMinutes[key]==="object"?dailyMinutes[key]:{};
  const hoursMap=dailyHours[key]||{};
  let planned=0,shortfall=0,surplus=0;
- if(minutesMap&&Object.keys(minutesMap).length){
-  const limit=isToday?date.getHours()*60+date.getMinutes():1440;
-  for(let minute=0;minute<limit;minute++){
-   const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),Math.floor(minute/60),minute%60).getTime();
-   const plan=planOverride||dailyPlanAt(at);
-   const target=Math.max(0,Number(plan.values[Math.floor(minute/60)])||0)*1000;
-   const actual=Math.max(0,Number(minutesMap[minute])||0);
-   planned+=target;if(actual<target)shortfall+=target-actual;else surplus+=actual-target;
-  }
- }else{
-  const limit=isToday?end.getHours():24;
-  for(let hour=0;hour<limit;hour++){
-   const plan=planOverride||dailyPlanAt(new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour).getTime());
-   const target=Math.max(0,Number(plan.values[hour])||0)*60000;
-   const actual=Math.max(0,Number(hoursMap[hour])||0);
-   planned+=target;if(actual<target)shortfall+=target-actual;else surplus+=actual-target;
-  }
-  if(isToday){
-   const minute=end.getMinutes(),elapsedMs=(minute*60+end.getSeconds())*1000;
-   const plan=planOverride||dailyPlanAt(new Date(date.getFullYear(),date.getMonth(),date.getDate(),end.getHours()).getTime());
-   const target=Math.max(0,Number(plan.values[end.getHours()])||0)*60000*(elapsedMs/3600000);
-   const actual=Math.max(0,Number(hoursMap[end.getHours()])||0);
-   planned+=target;if(actual<target)shortfall+=target-actual;else surplus+=actual-target;
+ for(let hour=0;hour<24;hour++){
+  const start=hour*60,end=Math.min(start+60,limit);if(end<=start)continue;
+  const actualHour=Math.max(0,Number(hoursMap[hour])||0);
+  let minuteSum=0;for(let minute=start;minute<end;minute++)minuteSum+=Math.max(0,Number(minuteMap[minute])||0);
+  const hasMinuteCoverage=Object.keys(minuteMap).length>0&&(actualHour===0||minuteSum>=actualHour-1500);
+  if(hasMinuteCoverage){
+   for(let minute=start;minute<end;minute++){
+    const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,minute).getTime();
+    const plan=planOverride||dailyPlanAt(at),target=Math.max(0,Number(plan.values[hour])||0)*1000;
+    const actual=Math.max(0,Number(minuteMap[minute])||0);
+    planned+=target;if(actual<target)shortfall+=target-actual;else surplus+=actual-target;
+   }
+  }else{
+   let target=0;
+   for(let minute=start;minute<end;minute++){
+    const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,minute).getTime();
+    target+=Math.max(0,Number((planOverride||dailyPlanAt(at)).values[hour])||0)*1000;
+   }
+   planned+=target;if(actualHour<target)shortfall+=target-actualHour;else surplus+=actualHour-target;
   }
  }
  if(planned<=0)return null;
@@ -210,7 +217,8 @@ function renderDaily(){
  const values=Array.from({length:24},(_,i)=>Math.max(0,Number(hours[i])||0)),peak=Math.max(0,...values);
  if(peak>0)values.forEach((v,i)=>{if(v===peak){const x=g.left+(i+.5)*slot;svgNode("line",{x1:x,y1:-11,x2:x,y2:baseY,class:"study-peak-marker"},svg);}});
  const barW=Math.min(22,slot*.58);
- dailyPlan.values.forEach((minutes,index)=>{
+ const displayValues=dailyPlanValuesForDate(key);
+ displayValues.forEach((minutes,index)=>{
   const x=g.left+(index+.5)*slot-barW/2,value=Math.max(0,Number(minutes)||0),h=value/60*plotH;
   if(value>0)svgNode("rect",{x,y:baseY-h,width:barW,height:h,rx:4,class:"plan-bar"},svg);
   if(dailyPreview?.index===index&&!dailyPlan.locked){const ph=dailyPreview.minutes/60*plotH;if(ph>0)svgNode("rect",{x,y:baseY-ph,width:barW,height:ph,rx:4,class:"plan-preview-bar"},svg);}
@@ -344,8 +352,11 @@ async function load(){
   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_get",timeZone}});
   if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load planner data.");
   dailyHours=data.dailyHours||{};dailyMinutes=data.dailyMinutes||{};dailyTotals=data.daily||{};
-  dailyCongruencySnapshots=data.dailyCongruencySnapshots||readJSON(dailySnapshotsKey,{});
-  dailyConsistencySnapshots=data.dailyConsistencySnapshots||readJSON(consistencySnapshotsKey,{});
+  const cutoff=dateKey(new Date());
+  const localDailyScores=readJSON(dailySnapshotsKey,{}),localConsistencyScores=readJSON(consistencySnapshotsKey,{});
+  const completedOnly=map=>Object.fromEntries(Object.entries(map||{}).filter(([key])=>key<cutoff));
+  dailyCongruencySnapshots={...completedOnly(localDailyScores),...completedOnly(data.dailyCongruencySnapshots)};
+  dailyConsistencySnapshots={...completedOnly(localConsistencyScores),...completedOnly(data.dailyConsistencySnapshots)};
   dailyPlanVersions=Array.isArray(data.dailyPlanVersions)?data.dailyPlanVersions:[];
   weeklyPlanVersions=Array.isArray(data.weeklyPlanVersions)?data.weeklyPlanVersions:[];
   await migrateLegacyPlans(data);
