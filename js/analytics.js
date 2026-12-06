@@ -843,7 +843,7 @@ function createAnalyticsSvgNode(tag,attributes={},parent=null) {
   if(parent)parent.append(element);
   return element;
 }
-function appendPeriodSubjectPie(container,entries) {
+function appendPeriodSubjectPie(container,entries,showStatConnectors=false) {
   container.replaceChildren();
   const usable=entries.filter(([,value])=>Number(value)>0);
   if(!usable.length) {
@@ -851,7 +851,7 @@ function appendPeriodSubjectPie(container,entries) {
     container.append(empty);return;
   }
   const total=usable.reduce((sum,[,value])=>sum+Math.max(0,Number(value)||0),0);
-  const layout=document.createElement("div");layout.className="period-pie-layout";
+  const layout=document.createElement("div");layout.className="period-pie-layout"+(showStatConnectors?" period-pie-layout-connected":"");
   const svg=createAnalyticsSvgNode("svg",{viewBox:"0 0 220 220",role:"img","aria-label":"Subject study time distribution"});
   const palette=["#397fe0","#e8bd5b","#ad8bce","#56ad91","#e58b76","#65a8c7","#9aa4b2","#c27c9c"];
   let angle=-Math.PI/2;
@@ -878,7 +878,9 @@ function appendPeriodSubjectPie(container,entries) {
     const details=document.createElement("div");details.className="period-pie-details";
     const title=document.createElement("strong");title.textContent=name;
     const meta=document.createElement("span");meta.textContent=formatSubjectTime(Number(duration)||0)+" · "+Math.round((Number(duration)||0)/total*100)+"%";
-    details.append(title,meta);row.append(swatch,details);legend.append(row);
+    if(showStatConnectors){const connector=document.createElement("i");connector.className="period-pie-connector";details.append(title,connector,meta);}
+    else details.append(title,meta);
+    row.append(swatch,details);legend.append(row);
   });
   layout.append(svg,legend);container.append(layout);
 }
@@ -1005,8 +1007,10 @@ function renderWeeklyStudyTimeGraph(days) {
   for(let tick=0;tick<=maxSessions;tick+=tickStep) {
     const y=baseY-tick/maxSessions*plotHeight;
     createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
-    const label=createAnalyticsSvgNode("text",{x:left-28,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
-    label.textContent=String(tick);
+    if(tick>0){
+      const label=createAnalyticsSvgNode("text",{x:left-28,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+      label.textContent=String(tick);
+    }
   }
   if(maxSessions%tickStep!==0) {
     const y=top;
@@ -1018,7 +1022,7 @@ function renderWeeklyStudyTimeGraph(days) {
   const areaPath=linePath+" L "+points[6].x+" "+baseY+" L "+points[0].x+" "+baseY+" Z";
   createAnalyticsSvgNode("path",{d:areaPath,class:"weekly-time-area"},svg);
 
-  const slot=plotWidth/7,barWidth=Math.min(38,slot*.34);
+  const slot=plotWidth/7,barWidth=Math.min(27,slot*.25);
   points.forEach(point=>{
     const barHeight=point.planned/maxSessions*plotHeight;
     if(barHeight>0) {
@@ -1260,7 +1264,7 @@ function renderWeeklySection() {
   const average=$("weekly-average");if(average)average.textContent=formatCalendarTime(weekTotal/elapsedDays);
   renderWeeklyStudyTimeGraph(days);
   renderWeeklyConsistency(days);
-  const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectPie(subjectsList,subjectEntries);
+  const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectPie(subjectsList,subjectEntries,true);
 }
 function renderPeriodSections() {
   renderDailySection();
