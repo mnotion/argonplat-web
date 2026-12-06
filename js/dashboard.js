@@ -911,12 +911,51 @@ function setupStudyStopwatch() {
   }
   function render() {
     const displayTime = format(elapsedNow());
-    // Keep the text node stable so the 250ms render loop never replaces the
-    // pointer target while the user is pressing the timer digits.
-    if (timeEl.firstChild) timeEl.firstChild.nodeValue = displayTime;
-    else timeEl.textContent = displayTime;
+    // Keep digit nodes stable; only changed digits roll upward like a mechanical stopwatch.
+    const digitValues = displayTime.replace(/:/g, "").split("");
+    if (timeEl.querySelectorAll(".stopwatch-digit").length !== 6) {
+      timeEl.replaceChildren();
+      let digitIndex = 0;
+      for (const char of displayTime) {
+        if (char === ":") {
+          const separator = document.createElement("span");
+          separator.className = "stopwatch-separator";
+          separator.textContent = ":";
+          timeEl.appendChild(separator);
+        } else {
+          const digit = document.createElement("span");
+          digit.className = "stopwatch-digit";
+          digit.dataset.value = char;
+          const face = document.createElement("span");
+          face.className = "stopwatch-digit-face";
+          face.textContent = char;
+          digit.appendChild(face);
+          digit.dataset.index = String(digitIndex++);
+          timeEl.appendChild(digit);
+        }
+      }
+    } else {
+      timeEl.querySelectorAll(".stopwatch-digit").forEach((digit, index) => {
+        const next = digitValues[index];
+        if (digit.dataset.value === next) return;
+        digit.dataset.value = next;
+        const face = digit.firstElementChild;
+        face.textContent = next;
+        digit.classList.remove("is-rolling");
+        void digit.offsetWidth;
+        digit.classList.add("is-rolling");
+      });
+    }
+    timeEl.setAttribute("aria-label", displayTime);
     const running = Boolean(state.startedAt);
     const paused = !running && state.elapsed > 0;
+    const actionState = running ? "running" : (paused ? "paused" : "idle");
+    if (timeEl.dataset.actionState && timeEl.dataset.actionState !== actionState) {
+      timeEl.classList.remove("timer-action-move");
+      void timeEl.offsetWidth;
+      timeEl.classList.add("timer-action-move");
+    }
+    timeEl.dataset.actionState = actionState;
     const statusHint = document.getElementById("subject-selection-hint");
     if (statusHint && paused) {
       statusHint.textContent = "On a break";
@@ -2109,6 +2148,29 @@ supabase.auth.onAuthStateChange((event, nextSession) => {
   if (isSigningOut) return;
   if ((nextSession?.user?.id || null) !== activeAccountId) location.reload();
 });
+
+// Dashboard side panels expand from their fixed edge positions.
+function setupExpandableDashboardPanels() {
+  const taskCard = document.getElementById("task-list-card");
+  const taskToggle = document.getElementById("task-list-toggle");
+  const heatmap = document.getElementById("contribution-card");
+  const heatmapToggle = document.getElementById("contribution-toggle");
+  const bind = (panel, toggle, label) => {
+    if (!panel || !toggle) return;
+    panel.classList.add("is-collapsed");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      const expanded = panel.classList.toggle("is-expanded");
+      panel.classList.toggle("is-collapsed", !expanded);
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.setAttribute("aria-label", (expanded ? "Collapse " : "Expand ") + label);
+      toggle.title = (expanded ? "Collapse " : "Expand ") + label;
+    });
+  };
+  bind(taskCard, taskToggle, "task list");
+  bind(heatmap, heatmapToggle, "yearly heatmap");
+}
+setupExpandableDashboardPanels();
 
 // Dashboard navigation panels.
 const navSearch = document.getElementById("search-toggle");
