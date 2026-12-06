@@ -935,8 +935,12 @@ function setupStudyStopwatch() {
       return;
     }
     const revisionAtStart = stopwatchActionRevision;
-    const {data, error} = await supabase.rpc(
-        "coolanas_account_stopwatch_action", {p_action:"get"});
+    const response = await Promise.race([
+      supabase.rpc("coolanas_account_stopwatch_action", {p_action:"get"}),
+      new Promise((_, reject) => setTimeout(
+        () => reject(new Error("Stopwatch cloud request timed out; switching to local mode.")), 3500))
+    ]);
+    const {data, error} = response;
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) throw new Error("The stopwatch terminal returned no state.");
@@ -1070,7 +1074,9 @@ function setupStudyStopwatch() {
     void accountStopwatchAction("start");
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
-  const initialStopwatchLoad = loadStopwatch().catch(error => {
+  const initialStopwatchLoad = loadStopwatch().then(() => {
+    subscribeStopwatchRealtime();
+  }).catch(error => {
     console.warn("Could not reach the shared stopwatch; using the local timer:", error);
     markDashboardOffline();
     localOnlyStopwatch = true;
@@ -1100,7 +1106,6 @@ function setupStudyStopwatch() {
         }
       });
   }
-  subscribeStopwatchRealtime();
   render();
   const initialAnalyticsLoad = canSyncDashboard() ? bootstrapCloudAnalytics() : Promise.resolve();
   function checkpointAndSync({keepalive = false} = {}) {
@@ -1133,7 +1138,13 @@ function setupStudyStopwatch() {
   window.addEventListener("online", () => {
     dashboardOfflineFallback = false;
     supabase.realtime.connect();
-    subscribeStopwatchRealtime();
+    void loadStopwatch().then(() => {
+      subscribeStopwatchRealtime();
+      subscribeDashboardDataRealtime();
+    }).catch(error => {
+      markDashboardOffline();
+      console.warn("Cloud stopwatch reconnect deferred:", error);
+    });
     void flushPendingAnalytics();
     void bootstrapCloudAnalytics();
     void window.CoolanasRefreshDashboardSubjects?.().catch(error => console.warn("Subject sync retry failed:",error));
@@ -1986,8 +1997,10 @@ try {
   console.error("Coolanas OAuth callback failed:", authError);
 }
 if (activeAccountId) localStorage.removeItem("coolanas-study-pending-analytics-v1");
-if (activeAccountId) {
-  supabase.channel("coolanas-dashboard-data-" + activeAccountId)
+let dashboardDataChannel = null;
+function subscribeDashboardDataRealtime() {
+  if (!activeAccountId || !canSyncDashboard() || dashboardDataChannel) return;
+  dashboardDataChannel = supabase.channel("coolanas-dashboard-data-" + activeAccountId)
     .on("postgres_changes", {
       event:"*", schema:"public", table:"coolanas_dashboard_data",
       filter:"user_id=eq." + activeAccountId
@@ -2002,6 +2015,7 @@ if (activeAccountId) {
       }
     });
 }
+if (activeAccountId && canSyncDashboard()) subscribeDashboardDataRealtime();
 supabase.auth.onAuthStateChange((event, nextSession) => {
   activeSession = nextSession;
   // Supabase emits SIGNED_OUT before leaveAccount's promise resolves. Redirect
