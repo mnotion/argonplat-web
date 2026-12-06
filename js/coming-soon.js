@@ -16,7 +16,7 @@ const {data: profile} =
     await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
 const displayName = profile?.username || user.user_metadata?.full_name || user.email || "Account";
 document.getElementById("profile-name").textContent = displayName;
-document.getElementById("profile-email").textContent = user.email || "";
+document.getElementById("profile-email").textContent = user.email?.endsWith("@auth.coolanas.com") ? "Coolanas account" : (user.email || "");
 const userList = document.getElementById("user-list");
 try {
   const {data, error} = await supabase.functions.invoke(
