@@ -2298,3 +2298,63 @@ body.timer-running .active-subject-label {
     top:calc(100% + 46px);
   }
 }
+
+
+/* Focus mode is a true distraction-free fullscreen timer view. */
+body.timer-focus {
+  overflow:hidden!important;
+}
+body.timer-focus .site-topbar,
+body.timer-focus main > :not(.study-stopwatch),
+body.timer-focus .subject-context-menu,
+body.timer-focus .subject-selection-hint,
+body.timer-focus .profile-drawer,
+body.timer-focus .profile-backdrop {
+  display:none!important;
+}
+body.timer-focus main {
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+}
+body.timer-focus .study-stopwatch {
+  position:fixed!important;
+  z-index:999999!important;
+  top:50%!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:auto!important;
+  width:min(1200px,94vw)!important;
+  height:1.15em!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  transform:translate(-50%,-50%)!important;
+  display:block!important;
+  overflow:visible!important;
+}
+body.timer-focus .study-stopwatch-time {
+  width:100%!important;
+  font-size:clamp(72px,12vw,180px)!important;
+  line-height:1!important;
+  color:#fff!important;
+}
+body.timer-focus .study-stopwatch-reset-option {
+  top:calc(100% + 118px)!important;
+}
+@media(max-width:620px) {
+  body.timer-focus .study-stopwatch {
+    width:96vw!important;
+  }
+  body.timer-focus .study-stopwatch-time {
+    font-size:clamp(38px,12vw,76px)!important;
+  }
+  body.timer-focus .study-stopwatch-reset-option {
+    top:calc(100% + 54px)!important;
+  }
+}
