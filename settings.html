@@ -43,7 +43,7 @@
         <h2>Public profile</h2><p class="intro">Manage the name other Coolanas users see.</p>
         <form class="username-form" id="username-form">
           <label for="username">Username</label><input id="username" name="username" type="text" minlength="4" maxlength="100" autocomplete="username" required>
-          <p class="help">4–100 characters. No spaces or emojis. Usernames must be unique.</p>
+          <p class="help">4–100 characters. No spaces or emojis. Usernames are unique regardless of capitalisation.</p>
           <button class="primary" id="save-username" type="submit">Save username</button>
           <p class="status" id="username-status" role="status"></p>
         </form>
@@ -82,7 +82,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/settings.js?v=username-auth-refresh-5"></script>
+  <script type="module" src="/js/settings.js?v=username-casefold-signout-6"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
   <script type="module" src="/js/settings-planner.js?v=remove-daily-date-picker-1"></script>
 </body>
