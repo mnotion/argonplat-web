@@ -59,14 +59,14 @@ h1 {
 .coolanas-auth-input {
   width:100%; height:46px; padding:7px 12px; border:2px solid #111; border-radius:5px;
   background:#fff; color:#111; box-shadow:4px 4px #111; outline:none;
-  font:600 15px/1.2 inherit;
+  font-family:inherit; font-size:15px; font-weight:600; line-height:1.2;
 }
 .coolanas-auth-input::placeholder { color:#666; opacity:.85; }
 .coolanas-auth-input:focus { border-color:#666; box-shadow:4px 4px #666; }
 .coolanas-auth-button {
   display:flex; align-items:center; justify-content:center; width:132px; min-height:42px;
   margin:8px 0 0; padding:8px 14px; border:2px solid #111; border-radius:5px;
-  background:#fff; color:#111; box-shadow:4px 4px #111; font:700 16px/1.2 inherit;
+  background:#fff; color:#111; box-shadow:4px 4px #111; font-family:inherit; font-size:16px; font-weight:700; line-height:1.2;
   cursor:pointer; transition:transform .12s ease,box-shadow .12s ease,background .2s ease;
 }
 .coolanas-auth-button:active { box-shadow:0 0 #111; transform:translate(3px,3px); }
@@ -78,7 +78,7 @@ h1 {
 .coolanas-auth-legacy { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:24px; color:#666; font-size:12px; }
 .coolanas-auth-legacy button {
   width:auto; min-height:36px; padding:7px 15px; border:1px solid #111; border-radius:5px;
-  background:#fff; color:#111; font:600 13px/1.2 inherit; cursor:pointer;
+  background:#fff; color:#111; font-family:inherit; font-size:13px; font-weight:600; line-height:1.2; cursor:pointer;
 }
 .coolanas-auth-legacy button:active { background:#eee; }
 button:focus-visible { outline:2px solid #777; outline-offset:3px; }
