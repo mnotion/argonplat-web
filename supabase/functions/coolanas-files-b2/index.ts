@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
       if (!isRecord(value)) return {};
       const result: Record<string,any> = {};
       for (const [date,entry] of Object.entries(value)) {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !isRecord(entry) ||
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRecord(entry) ||
             !Number.isFinite(Number(entry.score)) || Number(entry.score)<0 || Number(entry.score)>10000) continue;
         result[date] = {
           score:Number(entry.score),
@@ -249,7 +249,7 @@ Deno.serve(async (req) => {
       const source = isRecord(value) ? value : {};
       const dailyMinutes: Record<string,any> = {};
       if (isRecord(source.dailyMinutes)) for (const [date,minutes] of Object.entries(source.dailyMinutes)) {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !isRecord(minutes)) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRecord(minutes)) continue;
         dailyMinutes[date] = {};
         for (const [minute,duration] of Object.entries(minutes)) {
           if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
       }
       const dailyTimeZones: Record<string,string> = {};
       if (isRecord(source.dailyTimeZones)) for (const [date,zone] of Object.entries(source.dailyTimeZones)) {
-        if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date) && typeof zone==="string") {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date) && typeof zone==="string") {
           try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); dailyTimeZones[date]=zone; } catch {}
         }
       }
