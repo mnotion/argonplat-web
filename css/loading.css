@@ -1,0 +1,82 @@
+.argon-sync-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--theme-page, #f7f7f7);
+  color: var(--theme-text, #17191d);
+  opacity: 1;
+  transition: opacity .18s ease;
+}
+.argon-sync-screen[hidden] { display: none !important; }
+.argon-sync-cloud {
+  --cloud-color: #4387f4;
+  --arrows-color: #80b1ff;
+  --time-animation: 1s;
+  transform: scale(1);
+}
+.argon-sync-cloud #argon-cloud {
+  display: block;
+  width: 100px;
+  height: 100px;
+}
+.argon-sync-cloud #argon-cloud rect { fill: var(--cloud-color); }
+.argon-sync-cloud #argon-cloud g:nth-child(3) {
+  transform-origin: 50% 72.8938%;
+  fill: var(--arrows-color);
+  filter: drop-shadow(0 0 8px rgba(0,0,0,.28));
+  animation: argon-cloud-rotation var(--time-animation) linear infinite;
+}
+.argon-sync-cloud #argon-shapes g g circle {
+  animation: argon-cloud-motion calc(var(--time-animation) * 2) linear infinite;
+}
+.argon-sync-cloud #argon-shapes g g circle:nth-child(2) {
+  animation-delay: calc((var(--time-animation) * 2) / -3);
+}
+.argon-sync-cloud #argon-shapes g g circle:nth-child(3) {
+  animation-delay: calc((var(--time-animation) * 2) / -1.5);
+}
+.argon-sync-cloud #argon-lines g line {
+  stroke-width: 5;
+  transform-origin: 50% 50%;
+  rotate: -65deg;
+  animation: argon-cloud-lines calc(var(--time-animation) / 1.33) linear infinite;
+}
+.argon-sync-label {
+  margin: 0;
+  color: var(--theme-text, #242424);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: .01em;
+  text-align: center;
+}
+@keyframes argon-cloud-rotation {
+  0% { transform: rotate(0deg); }
+  50% { transform: rotate(180deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes argon-cloud-lines {
+  0% { transform: translateY(-10px); }
+  100% { transform: translateY(8px); }
+}
+@keyframes argon-cloud-motion {
+  0% { cx: 20; cy: 60; r: 15; }
+  50% { cx: 50; cy: 45; r: 20; }
+  100% { cx: 80; cy: 60; r: 15; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .argon-sync-cloud #argon-cloud g:nth-child(3),
+  .argon-sync-cloud #argon-shapes g g circle,
+  .argon-sync-cloud #argon-lines g line {
+    animation: none !important;
+  }
+}
