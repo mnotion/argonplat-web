@@ -1,16 +1,7 @@
 // Account settings, status messages, and theme.
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: false,
-    storage: window.localStorage,
-    experimental: {passkey: true}
-  }
-});
+const {supabase} = await import("./supabase-client.js");
 
 const $ = id => document.getElementById(id);
 $("settings-signout").addEventListener("click", async () => {
