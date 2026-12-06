@@ -1546,7 +1546,7 @@ taskDayLockButton?.addEventListener("click", async () => {
     taskDayLockButton.disabled = false;
   }
 });
-const taskCacheKey = "coolanas-dashboard-tasks-cache-v1:" + activeAccountId;
+function taskCacheKey() { return "coolanas-dashboard-tasks-cache-v1:" + activeAccountId; }
 function applyTaskResult(result) {
     taskDays = Array.isArray(result.taskDays) ? result.taskDays : [];
     const todayKey = taskDateKey();
@@ -1564,7 +1564,7 @@ function applyTaskResult(result) {
     renderTasks();
 }
 function saveTaskCache() {
-  try { localStorage.setItem(taskCacheKey, JSON.stringify({tasks,taskDays,savedAt:Date.now()})); }
+  try { localStorage.setItem(taskCacheKey(), JSON.stringify({tasks,taskDays,savedAt:Date.now()})); }
   catch (error) { console.warn("Could not cache dashboard tasks:",error); }
 }
 async function loadTasks() {
@@ -1575,7 +1575,7 @@ async function loadTasks() {
     if (before !== JSON.stringify({tasks,taskDays})) saveTaskCache();
   };
   let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(taskCacheKey) || "null"); } catch {}
+  try { cached = JSON.parse(localStorage.getItem(taskCacheKey()) || "null"); } catch {}
   if (cached && Array.isArray(cached.tasks) && Array.isArray(cached.taskDays)) {
     applyTaskResult(cached);
     void window.CoolanasRefreshDashboardTasks().catch(error => console.warn("Background task refresh failed:",error));
