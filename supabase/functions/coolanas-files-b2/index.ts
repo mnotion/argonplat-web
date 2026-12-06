@@ -683,12 +683,11 @@ Deno.serve(async (req) => {
         if (snapshot?.planChange) {
           const change=snapshot.planChange;
           const type=change.type;
-          const plan=type==="daily"?normaliseDailyPlan(change.plan):type==="weekly"?normaliseWeeklyPlan(change.plan):null;
           const effectiveMs=typeof change.effectiveAt==="string"?Date.parse(change.effectiveAt):NaN;
           const zone=typeof change.timeZone==="string"?change.timeZone:"";
           let validZone=true;
           try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); } catch { validZone=false; }
-          const list=type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
+          const list=type==="daily"?saved.dailyPlanVersions:type==="weekly"?saved.weeklyPlanVersions:[];
           let validBaseline=false;
           if(change.baseline===true && list.length===0 && Number.isFinite(effectiveMs) && validZone) {
             const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(effectiveMs));
@@ -698,16 +697,28 @@ Deno.serve(async (req) => {
             validBaseline=part("year")+"-"+part("month")+"-"+part("day")===nowPart("year")+"-"+nowPart("month")+"-"+nowPart("day") &&
               part("hour")==="00" && part("minute")==="00" && part("second")==="00";
           }
-          if (!plan || !Number.isFinite(effectiveMs) || (effectiveMs<Date.now()-5000 && !validBaseline) || !validZone)
+          if (!Number.isFinite(effectiveMs) || (effectiveMs<Date.now()-5000 && !validBaseline) || !validZone)
             return json(400,{error:"Invalid or retroactive planner change."});
           const effectiveAt=new Date(effectiveMs).toISOString();
-          const replacementIndex=list.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
-          const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
-          if(replacementIndex>=0)list[replacementIndex]=version;
-          else list.push(version);
-          list.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
-          if(type==="daily")saved.dailyPlan=plan;
-          else saved.weeklyPlan=plan;
+          if(type==="daily") {
+            const plan=normaliseDailyPlan(change.plan);
+            if(!plan)return json(400,{error:"Invalid daily planner version."});
+            const replacementIndex=saved.dailyPlanVersions.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
+            const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
+            if(replacementIndex>=0)saved.dailyPlanVersions[replacementIndex]=version;
+            else saved.dailyPlanVersions.push(version);
+            saved.dailyPlanVersions.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+            saved.dailyPlan=plan;
+          } else if(type==="weekly") {
+            const plan=normaliseWeeklyPlan(change.plan);
+            if(!plan)return json(400,{error:"Invalid weekly planner version."});
+            const replacementIndex=saved.weeklyPlanVersions.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
+            const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
+            if(replacementIndex>=0)saved.weeklyPlanVersions[replacementIndex]=version;
+            else saved.weeklyPlanVersions.push(version);
+            saved.weeklyPlanVersions.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+            saved.weeklyPlan=plan;
+          } else return json(400,{error:"Unknown planner type."});
         }
         const updatedAt = new Date().toISOString();
         saved.updatedAt = updatedAt;
