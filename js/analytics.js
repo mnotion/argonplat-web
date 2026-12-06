@@ -2477,5 +2477,5 @@ setInterval(() => {
 }, 1000);
 setInterval(() => {
   void loadCloudAnalytics();
-}, 5000);
+}, 1000);
 setInterval(loadBuckets, 60000);
