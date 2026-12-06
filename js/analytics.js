@@ -1705,8 +1705,15 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   const heat=$("daily-selected-heatmap");heat.replaceChildren();
   let allHours={};try{const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-study-daily-hours-v1"))||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))allHours=saved;}catch{}
   const dayHours=allHours[dateKey]&&typeof allHours[dateKey]==="object"?allHours[dateKey]:{};
-  const maxHour=Math.max(0,...Array.from({length:24},(_,hour)=>Math.max(0,Number(dayHours[hour])||0)));
-  for(let hour=0;hour<24;hour++){const ms=Math.max(0,Number(dayHours[hour])||0),cell=document.createElement("div");cell.className="daily-heat-hour"+(ms>0?" active":"");cell.style.setProperty("--hour-intensity",String(maxHour>0?ms/maxHour:0));cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);heat.append(cell);}
+  for(let hour=0;hour<24;hour++){
+    const ms=Math.max(0,Number(dayHours[hour])||0);
+    const level=ms<=0?0:Math.min(4,Math.ceil(ms/(15*60*1000)));
+    const cell=document.createElement("div");
+    cell.className="daily-heat-hour";
+    cell.dataset.level=String(level);
+    cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);
+    heat.append(cell);
+  }
   const subjectBox=$("daily-selected-subjects");
   if(subjectBox)appendPeriodSubjectPie(subjectBox,subjects);
   const taskHost=$("daily-selected-tasks");
