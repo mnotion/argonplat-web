@@ -745,8 +745,9 @@ function setupStudyStopwatch() {
           "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z\"/></svg>";
     }
   }
-  toggleButton.disabled = false;
-  resetButton.disabled = false;
+  toggleButton.disabled = stopwatchActionPending ||
+      (!state.startedAt && !window.coolanasSubjectState?.ready);
+  resetButton.disabled = stopwatchActionPending;
   toggleButton.title = state.startedAt ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
   async function applyStopwatchRow(row) {
     if (!row) return;
@@ -776,11 +777,12 @@ function setupStudyStopwatch() {
     if (!row) throw new Error("The stopwatch terminal returned no state.");
     if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
     stopwatchReady = true;
-    toggleButton.disabled = false;
-    resetButton.disabled = false;
+    render();
   }
+  let stopwatchActionPending = false;
   async function accountStopwatchAction(action) {
-    if (!stopwatchReady) return;
+    if (!stopwatchReady || stopwatchActionPending) return;
+    stopwatchActionPending = true;
     const revision = ++stopwatchActionRevision;
     try {
       const wasRunning = Boolean(state.startedAt);
@@ -826,32 +828,15 @@ function setupStudyStopwatch() {
         hint.classList.add("visible");
       }
     } finally {
-      toggleButton.disabled = false;
-      resetButton.disabled = false;
+      stopwatchActionPending = false;
       render();
     }
   }
-  // Hardware pointer capture + Escape provide a path to pause even if a
-  // page overlay intercepts ordinary button clicks.
-  document.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !state.startedAt) return;
-    const rect = toggleButton.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    void accountStopwatchAction("pause");
-  }, true);
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && state.startedAt) {
-      event.preventDefault();
-      void accountStopwatchAction("pause");
-    }
-  }, true);
-  toggleButton.addEventListener("click", async () => {
-    // Pausing an active timer must never depend on the subjects panel loading.
+  // Keep all timer actions on their actual controls. Document-level coordinate
+  // handlers can race the button click and accidentally restart a just-paused timer.
+  toggleButton.addEventListener("click", () => {
     if (state.startedAt) {
-      await accountStopwatchAction("pause");
+      void accountStopwatchAction("pause");
       return;
     }
     const subjectState = window.coolanasSubjectState;
@@ -865,27 +850,9 @@ function setupStudyStopwatch() {
       }
       return;
     }
-    await accountStopwatchAction("start");
+    void accountStopwatchAction("start");
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
-  // Capture timer clicks at document level. If a focus overlay or another
-  // positioned layer becomes the hit target, normal button listeners never run.
-  // Use the visible button rectangles so pause/reset still work regardless.
-  document.addEventListener("click", event => {
-    const pointX=event.clientX, pointY=event.clientY;
-    const isKeyboardClick=event.detail===0;
-    for (const [button,action] of [[toggleButton, state.startedAt ? "pause" : "start"],[resetButton,"reset"]]) {
-      const rect=button.getBoundingClientRect();
-      const inside=isKeyboardClick ? event.target===button || button.contains(event.target) :
-        pointX>=rect.left && pointX<=rect.right && pointY>=rect.top && pointY<=rect.bottom;
-      if(!inside)continue;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      void accountStopwatchAction(action);
-      return;
-    }
-  },true);
   void loadStopwatch().catch(error => {
     console.error("Could not load the account stopwatch:", error);
     const hint = document.getElementById("subject-selection-hint");
