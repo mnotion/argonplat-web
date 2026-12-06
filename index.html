@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>Log in · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/index.css?v=google-spinner-1">
+  <link rel="stylesheet" href="/css/index.css?v=social-oauth-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/loading.css?v=argon-cloud-1">
   <script src="/js/loading.js?v=argon-cloud-1"></script>
@@ -96,11 +96,16 @@
       </div>
     </div>
     <p class="status" id="login-status" role="status" aria-live="polite" hidden></p>
-    <div class="coolanas-auth-legacy">
-      <button id="google-login" type="button" aria-label="Continue with Google" title="Continue with Google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" aria-hidden="true"></button>
+    <div class="coolanas-auth-legacy" aria-label="Other sign-in options">
+      <button class="social-auth-button" id="google-login" type="button" aria-label="Continue with Google">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" aria-hidden="true">
+        <span>Continue with Google</span>
+      </button>
+      <button class="social-auth-button" id="discord-login" type="button">Continue with Discord</button>
+      <button class="social-auth-button" id="linkedin-login" type="button">Continue with LinkedIn</button>
     </div>
   </main>
-  <script type="module" src="/js/index.js?v=argon-cloud-loader-1"></script>
+  <script type="module" src="/js/index.js?v=social-oauth-1"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
 </body>
 </html>
