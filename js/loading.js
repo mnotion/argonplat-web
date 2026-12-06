@@ -41,7 +41,6 @@
       ? [
           ".contribution-card",
           ".study-stopwatch",
-          ".subject-selection-hint",
           ".study-subjects",
           ".study-subjects > *",
           ".task-list-card",
@@ -78,7 +77,9 @@
       [...document.querySelectorAll(selector)]))]
       .filter(element => !element.hidden &&
         element.getAttribute("aria-hidden") !== "true" &&
-        element.getClientRects().length > 0);
+        element.getClientRects().length > 0 &&
+        getComputedStyle(element).visibility !== "hidden" &&
+        Number(getComputedStyle(element).opacity) > 0);
     if (!targets.length || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
     // Animate after the loading overlay has been removed. Keep each element's
@@ -89,8 +90,8 @@
         element.dataset.coolanasRevealRunning = "1";
         const animation = element.animate(
           [
-            { opacity: 0, transform: "translate3d(0, 16px, 0)" },
-            { opacity: 1, transform: "translate3d(0, 0, 0)" }
+            { opacity: 0, filter: "blur(4px)" },
+            { opacity: 1, filter: "blur(0px)" }
           ],
           {
             duration: 520,
