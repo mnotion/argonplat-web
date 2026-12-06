@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="canonical" href="https://argonplat.com/analytics/">
+  <meta charset="utf-8">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f7">
+  <title>Analytics · Coolanas</title>
+  <script src="/js/theme.js?v=light-default-1"></script>
+  <link rel="stylesheet" href="/css/analytics.css?v=daily-hour-heatmap-intensity-fix-8">
+  <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
+  <link rel="stylesheet" href="/css/site-navigation.css?v=3">
+</head>
+<body>
+  <header class="site-topbar">
+  <span class="site-topbar-spacer" aria-hidden="true"></span>
+  <nav class="site-navigation" aria-label="Main navigation">
+    <a href="/dashboard/" data-nav="home">Home</a>
+    <a href="/exhibitions/" data-nav="bucket">Bucket</a>
+    <a href="/analytics/" data-nav="analytics" aria-current="page">Analytics</a>
+
+  </nav>
+  <span class="site-topbar-spacer" aria-hidden="true"></span>
+</header>
+  <a class="analytics-settings-button" href="/settings/?planner=20261205-1" aria-label="Open settings" title="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/>
+      <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/>
+    </svg>
+  </a>
+  <main class="layout">
+    <aside class="sidebar" aria-label="Analytics sections">
+      <h1>Analytics</h1>
+      <button class="topic active" type="button" data-section="time" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>Monthly</button>
+      <button class="topic" type="button" data-section="study" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-2"/></svg>Concurrent</button>
+      <button class="topic" type="button" data-section="buckets" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7"/><path d="M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z"/><path d="M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0"/></svg>Buckets</button>
+    </aside>
+    <div class="content">
+      <section class="section active" id="section-time">
+        <h2>Monthly</h2>
+        <div class="time-card monthly-chart-card">
+          <div class="setting-copy"><strong>Monthly study time</strong></div>
+          <div class="chart-wrap"><svg id="monthly-time-chart" viewBox="0 0 760 280" role="img" aria-label="Monthly study time chart"></svg><div id="chart-tooltip" class="chart-tooltip" role="status" aria-live="polite"></div></div>
+          <div class="study-insights-row">
+            <section class="study-heatmap" aria-labelledby="study-heatmap-title">
+              <div class="study-heatmap-heading"><strong id="study-heatmap-title">Heat map</strong></div>
+              <div class="study-heatmap-scroll" id="study-heatmap-scroll" tabindex="0" aria-label="Study time heatmap from January to today">
+                <div class="study-heatmap-months" id="study-heatmap-months"></div>
+                <div class="study-heatmap-body">
+                  <div class="study-heatmap-weekdays" aria-hidden="true"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
+                  <div class="study-heatmap-grid" id="study-heatmap-grid"></div>
+                </div>
+              </div>
+            </section>
+            <section class="monthly-overview" aria-label="Monthly overview">
+              <div class="monthly-overview-panel">
+                <article class="monthly-overview-stat"><span>Total study time</span><strong id="monthly-overview-total">—</strong></article>
+                <article class="monthly-overview-stat"><span>Days studied</span><strong id="monthly-overview-days">—</strong></article>
+                <article class="monthly-overview-stat"><span>Daily average</span><strong id="monthly-overview-average">—</strong></article>
+                <article class="monthly-overview-stat"><span>Best study day</span><strong id="monthly-overview-best">—</strong></article>
+                <article class="monthly-overview-stat"><span>Monthly consistency</span><strong id="monthly-overview-consistency">Plan something</strong></article>
+                <article class="monthly-overview-stat"><span>Monthly congruency</span><strong id="monthly-overview-congruency">—</strong></article>
+              </div>
+            </section>
+          </div>
+ 
+        </div>
+      </section>
+      <section class="section" id="section-study">
+        <div class="study-section-heading"><div><h2>Study</h2></div>
+          <div class="study-view-switch" role="group" aria-label="Study period">
+            <button type="button" class="study-view-button active" data-study-view="daily" aria-pressed="true">Daily</button>
+            <button type="button" class="study-view-button" data-study-view="weekly" aria-pressed="false">Weekly</button>
+          </div>
+        </div>
+        <div class="period-view active" id="study-view-daily">
+        <div class="daily-date-workspace">
+          <div class="calendar-card">
+          <div class="calendar-toolbar"><div class="calendar-month" id="calendar-month"></div></div>
+          <div class="calendar-grid" id="calendar-grid" aria-label="Monthly calendar"></div>
+        </div>
+        <section class="calendar-details" id="calendar-details" aria-live="polite" hidden>
+          <div class="calendar-details-heading"><div><div class="calendar-details-date" id="calendar-details-date"></div><div class="calendar-details-total" id="calendar-details-total"></div></div></div>
+          <div class="calendar-details-content" id="calendar-details-content"></div>
+        </section>
+        <section class="period-panel daily-selected-overview" id="daily-selected-overview" hidden>
+          <div class="daily-overview-heading"><h3 id="daily-selected-date-label">Selected day</h3><strong id="daily-selected-total">00:00</strong></div>
+          <div class="daily-overview-grid">
+            <div class="daily-overview-column"><h4>Subject breakdown</h4><div id="daily-selected-subjects" class="daily-selected-subjects"></div></div>
+            <div class="daily-overview-column daily-selected-tasks" id="daily-selected-tasks"></div>
+          </div>
+          <div class="daily-selected-score"><span>Congruency</span><strong id="daily-selected-congruency">—</strong><p id="daily-selected-congruency-caption">Select a day to view its congruency.</p></div>
+          <div class="plan-panel-heading daily-selected-plan-heading"><div><h3>Congruency map</h3></div></div>
+          <div class="plan-chart-wrap"><div id="daily-selected-heatmap" class="daily-selected-heatmap" aria-label="24-hour study activity"></div><svg id="daily-plan-chart" viewBox="0 0 900 340" role="img" aria-label="Read-only 24-hour congruency plan for the selected date"></svg></div>
+        </section>
+        </div>
+      </div>
+      <div class="period-view" id="study-view-weekly" hidden>
+        <h2>Weekly</h2>
+        <p class="intro" id="weekly-date-label"></p>
+        <div class="period-summary">
+          <article class="period-stat"><span>Study time this week</span><strong id="weekly-total">—</strong></article>
+          <article class="period-stat"><span>Daily average</span><strong id="weekly-average">—</strong></article>
+        </div>
+        <div class="period-panel weekly-study-panel">
+          <div class="weekly-consistency-summary" aria-live="polite">
+            <span>Consistent</span>
+            <strong id="weekly-consistency-value">y%</strong>
+          </div>
+          <h3>Sessions studied</h3>
+          <div class="plan-chart-wrap weekly-time-chart-wrap">
+            <svg id="weekly-time-chart" viewBox="0 0 900 340" role="img" aria-label="Actual sessions studied compared with planned sessions for each day this week"></svg>
+            <div class="weekly-session-graph-legend" aria-label="Chart legend">
+              <span><i class="weekly-session-legend-line"></i>Sessions studied</span>
+              <span><i class="weekly-session-legend-bar"></i>Planned sessions</span>
+            </div>
+          </div>
+        </div>
+        <div class="period-panel">
+          <h3>Subject breakdown</h3>
+          <div id="weekly-subjects" class="period-pie-chart"><p class="empty">Loading study data…</p></div>
+        </div>
+      </div>
+      </section>
+      <section class="section" id="section-buckets">
+        <h2>Buckets</h2>
+        <div class="bucket-summary"><div class="bucket-stat"><strong id="bucket-count">—</strong><span>Buckets</span></div><div class="bucket-stat"><strong id="file-count">—</strong><span>Files</span></div></div>
+        <!-- From Uiverse.io by ashif_6672 - https://uiverse.io/ashif_6672/nice-warthog-84 | MIT License, Copyright (c) ashif_6672 (Ashif) -->
+        <div class="tree-container" id="bucket-tree" aria-live="polite"><p class="empty">Loading bucket structure…</p></div>
+        <div class="bucket-list" id="bucket-list" hidden></div>
+        <hr class="bucket-section-divider">
+        <h3 class="shared-bucket-section-title">Shared with me</h3>
+        <div class="tree-container shared-bucket-tree-container" id="shared-bucket-tree" aria-live="polite"><p class="empty">Loading shared buckets…</p></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/js/analytics.js?v=subject-hourly-logging-fix-2"></script>
+  <script src="/js/upload-manager.js?v=3" defer></script>
+</body>
+</html>
