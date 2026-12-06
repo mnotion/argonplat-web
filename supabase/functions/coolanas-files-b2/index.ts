@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
   if (!token) return json(401, { error: "Sign-in required." });
 
   const supabase = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: "Bearer " + token } },
+    global: { headers: { Authorization: "Bearer " + token }, fetch: (input,init={}) => fetch(input,{...init,signal:req.signal}) },
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
@@ -415,6 +415,7 @@ Deno.serve(async (req) => {
         return json(200,{success:true,settings:initial.settings_json,created:false,legacyImportPending:true});
       }
       return await withAnalyticsWriteLock(async () => {
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const row = await readAccountSyncRow();
         if (row?.settings_b2_migrated === true && isRecord(row.settings_json)) {
           let mirrorPending = row.settings_b2_mirror_pending === true;
@@ -606,7 +607,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const syncAnalyticsDocuments = async (records: any[], snapshot: any) => {
+    const syncAnalyticsDocuments = async (records: any[], snapshot: any, signal?: AbortSignal) => {
       const key = prefix + "/stats/analytics.json";
       const validDate = (value: unknown): value is string => {
         if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -680,14 +681,26 @@ Deno.serve(async (req) => {
           accepted++;
         }
         if (snapshot) mergeLegacySnapshot(saved,snapshot,validDate);
-        if (snapshot?.planChange) {
-          const change=snapshot.planChange;
+        const requestedPlanChanges = Array.isArray(snapshot?.planChanges)
+          ? snapshot.planChanges
+          : snapshot?.planChange ? [snapshot.planChange] : [];
+        if (requestedPlanChanges.length > 20) return json(413,{error:"Too many planner changes in one save."});
+        const validatedPlanChanges: Array<{type:"daily"|"weekly";id:string;effectiveAt:string;timeZone:string;plan:any;baseline:boolean}> = [];
+        const seenChangeIds = new Set<string>();
+        for (const change of requestedPlanChanges) {
+          if (!change || typeof change !== "object" ||
+              (change.type !== "daily" && change.type !== "weekly") ||
+              typeof change.id !== "string" || !/^[0-9a-f-]{36}$/i.test(change.id) ||
+              seenChangeIds.has(change.id)) {
+            return json(400,{error:"Invalid planner change."});
+          }
+          seenChangeIds.add(change.id);
           const type=change.type;
           const effectiveMs=typeof change.effectiveAt==="string"?Date.parse(change.effectiveAt):NaN;
           const zone=typeof change.timeZone==="string"?change.timeZone:"";
           let validZone=true;
           try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); } catch { validZone=false; }
-          const list=type==="daily"?saved.dailyPlanVersions:type==="weekly"?saved.weeklyPlanVersions:[];
+          const list=type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
           let validBaseline=false;
           if(change.baseline===true && list.length===0 && Number.isFinite(effectiveMs) && validZone) {
             const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(effectiveMs));
@@ -699,30 +712,27 @@ Deno.serve(async (req) => {
           }
           if (!Number.isFinite(effectiveMs) || (effectiveMs<Date.now()-5000 && !validBaseline) || !validZone)
             return json(400,{error:"Invalid or retroactive planner change."});
-          const effectiveAt=new Date(effectiveMs).toISOString();
-          if(type==="daily") {
-            const plan=normaliseDailyPlan(change.plan);
-            if(!plan)return json(400,{error:"Invalid daily planner version."});
-            const replacementIndex=saved.dailyPlanVersions.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
-            const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
-            if(replacementIndex>=0)saved.dailyPlanVersions[replacementIndex]=version;
-            else saved.dailyPlanVersions.push(version);
-            saved.dailyPlanVersions.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
-            saved.dailyPlan=plan;
-          } else if(type==="weekly") {
-            const plan=normaliseWeeklyPlan(change.plan);
-            if(!plan)return json(400,{error:"Invalid weekly planner version."});
-            const replacementIndex=saved.weeklyPlanVersions.findIndex((entry:any)=>entry.effectiveAt===effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
-            const version={id:crypto.randomUUID(),effectiveAt,timeZone:zone,plan};
-            if(replacementIndex>=0)saved.weeklyPlanVersions[replacementIndex]=version;
-            else saved.weeklyPlanVersions.push(version);
-            saved.weeklyPlanVersions.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
-            saved.weeklyPlan=plan;
-          } else return json(400,{error:"Unknown planner type."});
+          const plan=type==="daily"?normaliseDailyPlan(change.plan):normaliseWeeklyPlan(change.plan);
+          if(!plan)return json(400,{error:type==="daily"?"Invalid daily planner version.":"Invalid weekly planner version."});
+          validatedPlanChanges.push({type,id:change.id,effectiveAt:new Date(effectiveMs).toISOString(),timeZone:zone,plan,baseline:validBaseline});
         }
+        // All planner changes are validated before any are applied, so one Save is atomic.
+        for (const change of validatedPlanChanges) {
+          const list=change.type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
+          if(list.some((entry:any)=>entry.id===change.id))continue;
+          const replacementIndex=list.findIndex((entry:any)=>entry.effectiveAt===change.effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
+          const version={id:change.id,effectiveAt:change.effectiveAt,timeZone:change.timeZone,plan:change.plan};
+          if(replacementIndex>=0)list[replacementIndex]=version;
+          else list.push(version);
+          list.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+          if(change.type==="daily")saved.dailyPlan=change.plan;
+          else saved.weeklyPlan=change.plan;
+        }
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const updatedAt = new Date().toISOString();
         saved.updatedAt = updatedAt;
         await saveAnalyticsState(saved,migrated,checkedAt || updatedAt,mirrorPending);
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         if (migrated && (!row?.analytics_b2_mirror_pending || shouldRetryB2Import(checkedAt))) {
           const mirrorAttemptAt = new Date().toISOString();
           try {
@@ -757,7 +767,7 @@ Deno.serve(async (req) => {
       return await syncAnalyticsDocuments([{
         date,durationMs,eventId,subject:body?.subject,hourlyMs:body?.hourlyMs,
         minuteMs:body?.minuteMs,timeZone:body?.timeZone
-      }],null);
+      }],null,req.signal);
     }
 
     if (action === "analytics_sync") {
@@ -767,7 +777,7 @@ Deno.serve(async (req) => {
           (snapshot !== null && (!isRecord(snapshot) || JSON.stringify(snapshot).length > 1500000))) {
         return json(400,{error:"Invalid analytics sync payload."});
       }
-      return await syncAnalyticsDocuments(records,snapshot);
+      return await syncAnalyticsDocuments(records,snapshot,req.signal);
     }
 
     if (action === "profile_picture_get") {
