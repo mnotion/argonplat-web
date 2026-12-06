@@ -2,6 +2,7 @@
   let overlay = null;
   let labelNode = null;
   let startupHold = true;
+  let startupFallbackTimer = null;
   let nextToken = 0;
   const activeLoads = new Map();
 
@@ -23,6 +24,11 @@
   }
 
   function begin(label = "page") {
+    startupHold = false;
+    if (startupFallbackTimer !== null) {
+      window.clearTimeout(startupFallbackTimer);
+      startupFallbackTimer = null;
+    }
     const token = ++nextToken;
     activeLoads.set(token, String(label || "page").replace(/^Loading\s+/i, ""));
     render();
@@ -45,11 +51,30 @@
 
   function releaseStartupHold() {
     render();
-    window.setTimeout(() => {
+    // Keep the transition screen up until the destination page explicitly
+    // starts its initial sync. This prevents a blank/cache-first flash while
+    // module scripts and their authentication checks are still starting.
+    startupFallbackTimer = window.setTimeout(() => {
       startupHold = false;
+      startupFallbackTimer = null;
       render();
-    }, 220);
+    }, 20000);
   }
+
+  document.addEventListener("click", event => {
+    const link = event.target.closest?.("a[href]");
+    if (!link || event.defaultPrevented || link.target === "_blank" ||
+        event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    let destination;
+    try { destination = new URL(link.href, location.href); } catch { return; }
+    if (destination.origin !== location.origin ||
+        !/^\/(dashboard|analytics|exhibitions)\/?$/.test(destination.pathname) ||
+        destination.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, ""))
+      return;
+    begin(destination.pathname.includes("analytics") ? "analytics" :
+          destination.pathname.includes("exhibitions") ? "buckets" : "dashboard");
+  }, true);
 
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", releaseStartupHold, {once: true});
