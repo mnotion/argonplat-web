@@ -468,7 +468,15 @@ function setupStudyStopwatch() {
     request.onerror = () => reject(request.error || new Error("Could not open analytics queue."));
   });
   let pendingWritePromise = Promise.resolve();
+  let legacyPendingMigrated = false;
   function savePending(records) {
+    if (!legacyPendingMigrated) {
+      legacyPendingMigrated = true;
+      try {
+        const legacy = JSON.parse(localStorage.getItem(pendingKey) || "[]");
+        if (Array.isArray(legacy)) records = [...legacy, ...records];
+      } catch {}
+    }
     const seen = new Set();
     const unique = records.filter(record => {
       if (!record?.eventId || seen.has(record.eventId)) return false;
