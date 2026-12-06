@@ -129,18 +129,20 @@ modeToggle.addEventListener("change", () => {
   document.getElementById(active ? "signup-username" : "login-username").focus();
 });
 googleButton.addEventListener("click", async () => {
-  setBusy(googleButton,true,"Redirecting…");
-  setStatus("Redirecting to Google…","success");
+  googleButton.disabled = true;
+  googleButton.classList.add("is-loading");
+  setStatus("");
   try {
     const client = await getClient();
     const {error} = await client.auth.signInWithOAuth({
       provider:"google",
-      options:{redirectTo:"https://coolanas.com/dashboard/",queryParams:{prompt:"select_account"}}
+      options:{redirectTo:"https://argonplat.com/dashboard/",queryParams:{prompt:"select_account"}}
     });
     if (error) throw error;
   } catch (error) {
     setStatus(error.message || "Google sign-in could not start.");
-    setBusy(googleButton,false);
+    googleButton.disabled = false;
+    googleButton.classList.remove("is-loading");
   }
 });
 (async () => {
