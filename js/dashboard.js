@@ -781,16 +781,15 @@ function setupStudyStopwatch() {
     render();
   }
   async function loadStopwatch() {
-    try {
-      const revisionAtStart = stopwatchActionRevision;
-      const {data, error} = await supabase.rpc(
-          "coolanas_account_stopwatch_action", {p_action:"get"});
-      if (error) throw error;
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!row) throw new Error("The stopwatch terminal returned no state.");
-      if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
-      stopwatchReady = true;
-      render();
+    const revisionAtStart = stopwatchActionRevision;
+    const {data, error} = await supabase.rpc(
+        "coolanas_account_stopwatch_action", {p_action:"get"});
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error("The stopwatch terminal returned no state.");
+    if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
+    stopwatchReady = true;
+    render();
   }
   let stopwatchActionPending = false;
   async function accountStopwatchAction(action) {
