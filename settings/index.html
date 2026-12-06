@@ -100,7 +100,10 @@
                 <input id="picture-input" type="file" accept="image/*" hidden>
               </div>
             </details>
-            <div class="account-preference-row"><span>Category</span><span class="account-preference-value">Year 13</span></div>
+            <button class="account-preference-row tier-setting-row" id="open-tier-picker" type="button" aria-haspopup="dialog" aria-controls="tier-picker">
+              <span>Tier</span>
+              <span class="account-preference-trailing"><span class="account-preference-value" id="account-tier-value">Not set</span><span class="account-preference-chevron" aria-hidden="true">›</span></span>
+            </button>
           </div>
           <div class="account-preferences-group">
             <div class="account-preference-row"><span>Theme settings</span><span class="account-preference-chevron" aria-hidden="true">›</span></div>
@@ -160,6 +163,21 @@
         <h2>Personalisation</h2>
       </section>
     </div>
+  <div class="tier-picker-backdrop" id="tier-picker" hidden>
+    <section class="tier-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="tier-picker-title">
+      <div class="tier-picker-heading">
+        <div><h2 id="tier-picker-title">Choose your tier</h2><p>Select your stage in the UK education system.</p></div>
+        <button class="tier-picker-close" id="close-tier-picker" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="tier-picker-options" role="group" aria-label="Education tier">
+        <button class="tier-option" type="button" data-tier="Key Stage 2">Key Stage 2</button>
+        <button class="tier-option" type="button" data-tier="Key Stage 3">Key Stage 3</button>
+        <button class="tier-option" type="button" data-tier="Key Stage 4">Key Stage 4</button>
+        <button class="tier-option" type="button" data-tier="Key Stage 5">Key Stage 5</button>
+      </div>
+      <p class="tier-picker-status" id="tier-picker-status" role="status" aria-live="polite"></p>
+    </section>
+  </div>
   </main>
   <script type="module" src="/js/settings.js?v=argon-cloud-loader-1"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
