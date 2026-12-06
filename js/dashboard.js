@@ -514,7 +514,8 @@ function setupStudyStopwatch() {
       dailySubjects:readObject("coolanas-study-daily-subjects-v1:" + activeAccountId),
       dailyHours:readObject("coolanas-study-daily-hours-v1:" + activeAccountId),
       dailyMinutes:readObject("coolanas-study-daily-minutes-v1:" + activeAccountId),
-      dailyTimeZones:readObject("coolanas-study-daily-time-zones-v1:" + activeAccountId)
+      dailyTimeZones:readObject("coolanas-study-daily-time-zones-v1:" + activeAccountId),
+      currentDate:monthKey(Date.now())+"-"+String(new Date().getDate()).padStart(2,"0")
     };
   }
   function readPendingAnalytics() {
