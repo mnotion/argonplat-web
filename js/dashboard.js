@@ -850,7 +850,6 @@ function setupStudyStopwatch() {
         }
       }
       localStorage.setItem(monthlyKey, JSON.stringify(monthly));
-      loadContributionGraph();
     } catch (error) {
       markDashboardOffline();
       console.warn("Could not load/sync account study analytics; retaining local totals:", error);
@@ -957,10 +956,18 @@ function setupStudyStopwatch() {
       statusHint.textContent = "";
       statusHint.classList.remove("visible");
     }
+    const wasFocusMode = timeEl.dataset.focusMode === "true";
+    const isFocusMode = running || paused || Boolean(document.fullscreenElement);
     document.body.classList.toggle("timer-running", running);
     document.body.classList.toggle("timer-paused", paused);
     document.body.classList.toggle("timer-idle", !running && !paused);
-    document.body.classList.toggle("timer-focus", running || paused || Boolean(document.fullscreenElement));
+    document.body.classList.toggle("timer-focus", isFocusMode);
+    if (isFocusMode && !wasFocusMode) {
+      timeEl.classList.remove("timer-inflate");
+      void timeEl.offsetWidth;
+      timeEl.classList.add("timer-inflate");
+    }
+    timeEl.dataset.focusMode = String(isFocusMode);
     const label = running ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
     timeEl.setAttribute("aria-label", label + " timer. Activate to " + label.toLowerCase() + ".");
     resetButton.hidden = !paused;
@@ -1924,7 +1931,6 @@ async function initialiseProfile(session) {
       meta.username || meta.full_name || meta.name || meta.user_name || session.user.email || "Account";
   document.getElementById("profile-name").textContent = displayName;
   document.getElementById("profile-email").textContent = session.user.email?.endsWith("@auth.coolanas.com") ? "Coolanas account" : (session.user.email || "");
-  loadContributionGraph();
   await loadTasks();
   avatarFallback.textContent = String(displayName).trim().charAt(0).toUpperCase() || "?";
   drawerAvatarFallback.textContent = avatarFallback.textContent;
@@ -2146,8 +2152,6 @@ supabase.auth.onAuthStateChange((event, nextSession) => {
 function setupExpandableDashboardPanels() {
   const taskCard = document.getElementById("task-list-card");
   const taskToggle = document.getElementById("task-list-toggle");
-  const heatmap = document.getElementById("contribution-card");
-  const heatmapToggle = document.getElementById("contribution-toggle");
   const bind = (panel, toggle, label) => {
     if (!panel || !toggle) return;
     panel.classList.add("is-collapsed");
@@ -2161,7 +2165,6 @@ function setupExpandableDashboardPanels() {
     });
   };
   bind(taskCard, taskToggle, "task list");
-  bind(heatmap, heatmapToggle, "yearly heatmap");
 }
 setupExpandableDashboardPanels();
 
