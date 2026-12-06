@@ -26,6 +26,7 @@ main {
 
 .study-stopwatch {
   position:fixed;
+  z-index:50;
   top:50%;
   left:50%;
   right:auto;
