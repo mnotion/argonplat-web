@@ -646,11 +646,7 @@ function setupStudyStopwatch() {
     }).finally(() => { analyticsFlushPromise = null; });
     return analyticsFlushPromise;
   }
-  let initialCloudAnalyticsLoadPending = true;
   async function bootstrapCloudAnalytics() {
-    const initialLoad = initialCloudAnalyticsLoadPending;
-    const loadingToken = initialLoad ? window.CoolanasLoading?.begin("study data") : null;
-    if (initialLoad) initialCloudAnalyticsLoadPending = false;
     try {
       await flushPendingAnalytics({
         includeSnapshot:localStorage.getItem(migrationKey) !== "1"
@@ -677,8 +673,6 @@ function setupStudyStopwatch() {
       localStorage.setItem(monthlyKey, JSON.stringify(monthly));
     } catch (error) {
       console.warn("Could not load/sync account study analytics:", error);
-    } finally {
-      if (initialLoad) window.CoolanasLoading?.end(loadingToken);
     }
   }
   function addIntervalToMonthly(start, end, {flush = true,eventPrefix="session"} = {}) {
@@ -786,10 +780,7 @@ function setupStudyStopwatch() {
     save();
     render();
   }
-  let initialStopwatchLoadPending = true;
   async function loadStopwatch() {
-    const initialLoad = initialStopwatchLoadPending;
-    const loadingToken = initialLoad ? window.CoolanasLoading?.begin("stopwatch") : null;
     try {
       const revisionAtStart = stopwatchActionRevision;
       const {data, error} = await supabase.rpc(
@@ -800,12 +791,6 @@ function setupStudyStopwatch() {
       if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
       stopwatchReady = true;
       render();
-    } finally {
-      if (initialLoad) {
-        initialStopwatchLoadPending = false;
-        window.CoolanasLoading?.end(loadingToken);
-      }
-    }
   }
   let stopwatchActionPending = false;
   async function accountStopwatchAction(action) {
@@ -894,7 +879,7 @@ function setupStudyStopwatch() {
     void accountStopwatchAction("start");
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
-  void loadStopwatch().catch(error => {
+  const initialStopwatchLoad = loadStopwatch().catch(error => {
     console.error("Could not load the account stopwatch:", error);
     const hint = document.getElementById("subject-selection-hint");
     if (hint) {
@@ -920,7 +905,7 @@ function setupStudyStopwatch() {
           console.warn("Account stopwatch Realtime status:", status);
       });
   render();
-  void bootstrapCloudAnalytics();
+  const initialAnalyticsLoad = bootstrapCloudAnalytics();
   function checkpointAndSync({keepalive = false} = {}) {
     return checkpointRunningSession({keepalive});
   }
@@ -940,6 +925,7 @@ function setupStudyStopwatch() {
   window.addEventListener("pagehide", () => checkpointAndSync({keepalive:true}));
   window.addEventListener("online", () => void flushPendingAnalytics());
   setInterval(render, 250);
+  return Promise.allSettled([initialStopwatchLoad, initialAnalyticsLoad]);
 };
 // Subjects are account-synced in stats/subjects.json.
 function setupSubjects() {
@@ -958,6 +944,7 @@ function setupSubjects() {
   ].map(name => ({name, color: 0}));
 
   const localKey = "coolanas-study-subjects-v1:" + activeAccountId;
+  const subjectsCacheKey = "coolanas-dashboard-subjects-cache-v1:" + activeAccountId;
   const activeSubjectKey = "coolanas-study-active-subject-v1:" + activeAccountId;
   let subjects = defaults;
   let selected = null, activeIndex = -1, editingIndex = -1, saveQueue = Promise.resolve();
@@ -1154,13 +1141,36 @@ function setupSubjects() {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeMenu();
   });
-  const subjectsLoadingToken = window.CoolanasLoading?.begin("subjects");
-  (async () => {
+  const cachedSubjects = normalize(JSON.parse(localStorage.getItem(subjectsCacheKey) || "null"));
+  const restoreSelection = () => {
+    const savedActiveSubject = localStorage.getItem(activeSubjectKey);
+    selected = savedActiveSubject ? subjects.findIndex(subject => subject.name === savedActiveSubject) : -1;
+    if (selected < 0) { selected = null; localStorage.removeItem(activeSubjectKey); }
+    render();
+    window.coolanasSubjectState.ready = true;
+    timerButton.disabled = false;
+    timerButton.title = "Start";
+  };
+  let subjectsInitialLoadPromise;
+  if (cachedSubjects) {
+    subjects = cachedSubjects;
+    restoreSelection();
+    subjectsInitialLoadPromise = subjectAction("subjects_get").then(async result => {
+      const cloud = normalize(result.subjects);
+      if (cloud && JSON.stringify(cloud) !== JSON.stringify(subjects)) {
+        subjects = cloud;
+        localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
+        restoreSelection();
+      }
+    }).catch(error => console.warn("Background subject refresh failed:", error));
+  } else {
+  subjectsInitialLoadPromise = (async () => {
     try {
       const result = await subjectAction("subjects_get");
       const cloud = normalize(result.subjects);
       if (cloud) {
         subjects = cloud;
+        localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
       } else {
         try {
           const local = normalize(JSON.parse(localStorage.getItem(localKey) || "null"));
@@ -1170,14 +1180,8 @@ function setupSubjects() {
         await subjectAction("subjects_save", {subjects});
       }
       localStorage.removeItem(localKey);
-      const savedActiveSubject = localStorage.getItem(activeSubjectKey);
-      selected = savedActiveSubject ? subjects.findIndex(subject => subject.name === savedActiveSubject) : -1;
-      if (selected < 0) {
-        selected = null;
-        localStorage.removeItem(activeSubjectKey);
-      }
-      render();
-      window.coolanasSubjectState.ready = true;
+      localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
+      restoreSelection();
       // Restore the active subject across navigation. If none exists, pause
       // the shared timer instead of attributing further time to "Unassigned".
       if (selected === null) {
@@ -1209,11 +1213,11 @@ function setupSubjects() {
       container.appendChild(failed);
       timerButton.disabled = true;
       timerButton.title = "Subjects unavailable";
-    } finally {
-      window.CoolanasLoading?.end(subjectsLoadingToken);
     }
   })();
+  }
   container.classList.add("loading");
+  return subjectsInitialLoadPromise;
 };
 // Personal task list and drag-to-reorder behavior.
 const taskItemsEl = document.getElementById("task-items");
@@ -1283,6 +1287,7 @@ function ensureDropIndicator() {
   return dropIndicator;
 }
 function renderTasks() {
+  saveTaskCache();
   taskItemsEl.replaceChildren();
   const todayKey = taskDateKey();
   updateTaskDayLockButton();
@@ -1537,10 +1542,42 @@ taskDayLockButton?.addEventListener("click", async () => {
     taskDayLockButton.disabled = false;
   }
 });
+const taskCacheKey = "coolanas-dashboard-tasks-cache-v1:" + activeAccountId;
+function applyTaskResult(result) {
+    taskDays = Array.isArray(result.taskDays) ? result.taskDays : [];
+    const todayKey = taskDateKey();
+    const todaySnapshot = taskDays.find(day => day?.date === todayKey);
+    taskDayLocked = todaySnapshot?.locked === true;
+    const lockedStatuses = new Map((todaySnapshot?.tasks || []).map(task => [task.id, task.completed === true]));
+    tasks = Array.isArray(result.tasks) ? result.tasks.map(task => {
+      const completed = todaySnapshot?.locked === true
+        ? lockedStatuses.get(task.id) === true
+        : (typeof task.completedAt === "string" ? task.completedAt === todayKey : task.completed === true);
+      return {...task, completed, ...(completed ? {completedAt:todayKey} : {})};
+    }) : [];
+    tasksReady = true;
+    taskError.textContent = "";
+    renderTasks();
+}
+function saveTaskCache() {
+  try { localStorage.setItem(taskCacheKey, JSON.stringify({tasks,taskDays,savedAt:Date.now()})); }
+  catch (error) { console.warn("Could not cache dashboard tasks:",error); }
+}
 async function loadTasks() {
-  const loadingToken = window.CoolanasLoading?.begin("tasks");
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(taskCacheKey) || "null"); } catch {}
+  if (cached && Array.isArray(cached.tasks) && Array.isArray(cached.taskDays)) {
+    applyTaskResult(cached);
+    void taskAction("tasks_get").then(result => {
+      const before = JSON.stringify({tasks,taskDays});
+      applyTaskResult(result);
+      if (before !== JSON.stringify({tasks,taskDays})) saveTaskCache();
+    }).catch(error => console.warn("Background task refresh failed:",error));
+    return;
+  }
   try {
     const result = await taskAction("tasks_get");
+    applyTaskResult(result);
     taskDays = Array.isArray(result.taskDays) ? result.taskDays : [];
     const todayKey = taskDateKey();
     const todaySnapshot = taskDays.find(day => day?.date === todayKey);
@@ -1558,13 +1595,10 @@ async function loadTasks() {
   } catch (error) {
     taskItemsEl.textContent = "Tasks could not be loaded.";
     taskError.textContent = error.message || "Try refreshing the page.";
-  } finally {
-    window.CoolanasLoading?.end(loadingToken);
   }
 }
 // Profile loading, picture updates, and sign-out.
 async function initialiseProfile(session) {
-  const loadingToken = window.CoolanasLoading?.begin("dashboard");
   try {
   const meta = session.user.user_metadata || {};
   googleAvatarUrl = typeof meta.avatar_url === "string" ?
@@ -1588,8 +1622,6 @@ async function initialiseProfile(session) {
     customProfilePicture = false;
     setAvatar(googleAvatarUrl);
   }
-  } finally {
-    window.CoolanasLoading?.end(loadingToken);
   }
 }
 function closeProfileDrawer() {
@@ -1723,9 +1755,12 @@ try {
     await requireUsername(session);
     activeSession = session;
     activeAccountId = session.user.id;
-    setupSubjects();
-    setupStudyStopwatch();
-    void initialiseProfile(session);
+    const dashboardLoadingToken = window.CoolanasLoading?.begin("dashboard");
+    try {
+      await Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
+    } finally {
+      window.CoolanasLoading?.end(dashboardLoadingToken);
+    }
   } else {
     const {data: {session: storedSession}, error} = await supabase.auth.getSession();
     if (error) throw error;
@@ -1739,9 +1774,12 @@ try {
       await requireUsername(session);
       activeSession = session;
       activeAccountId = session.user.id;
-      setupSubjects();
-      setupStudyStopwatch();
-      void initialiseProfile(session);
+      const dashboardLoadingToken = window.CoolanasLoading?.begin("dashboard");
+      try {
+        await Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
+      } finally {
+        window.CoolanasLoading?.end(dashboardLoadingToken);
+      }
     }
   }
 } catch (authError) {
