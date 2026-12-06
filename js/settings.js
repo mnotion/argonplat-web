@@ -5,6 +5,51 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF
 const {supabase} = await import("./supabase-client.js");
 
 const $ = id => document.getElementById(id);
+const tierOptions = ["Key Stage 2", "Key Stage 3", "Key Stage 4", "Key Stage 5"];
+const tierPicker = $("tier-picker");
+const tierValue = $("account-tier-value");
+const tierStatus = $("tier-picker-status");
+let selectedTier = null;
+function closeTierPicker() {
+  tierPicker.hidden = true;
+  $("open-tier-picker").focus();
+}
+$("open-tier-picker").addEventListener("click", () => {
+  tierStatus.textContent = "";
+  tierPicker.hidden = false;
+  tierPicker.querySelector("[data-tier=\\\"" + CSS.escape(selectedTier || "") + "\\\"]")?.focus();
+});
+$("close-tier-picker").addEventListener("click", closeTierPicker);
+tierPicker.addEventListener("click", event => {
+  if (event.target === tierPicker) closeTierPicker();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !tierPicker.hidden) closeTierPicker();
+});
+for (const option of tierPicker.querySelectorAll("[data-tier]")) {
+  option.addEventListener("click", async () => {
+    const tier = option.dataset.tier;
+    if (!tierOptions.includes(tier) || !user) return;
+    for (const button of tierPicker.querySelectorAll("[data-tier]")) button.disabled = true;
+    tierStatus.textContent = "Saving tier…";
+    try {
+      const {error} = await supabase.from("profiles").update({tier}).eq("id", user.id);
+      if (error) throw error;
+      selectedTier = tier;
+      tierValue.textContent = tier;
+      for (const button of tierPicker.querySelectorAll("[data-tier]")) {
+        button.classList.toggle("selected", button.dataset.tier === tier);
+        button.setAttribute("aria-pressed", String(button.dataset.tier === tier));
+      }
+      tierStatus.textContent = "Tier saved to your account.";
+      setTimeout(closeTierPicker, 450);
+    } catch (error) {
+      tierStatus.textContent = error.message || "Could not save your tier. Please try again.";
+    } finally {
+      for (const button of tierPicker.querySelectorAll("[data-tier]")) button.disabled = false;
+    }
+  });
+}
 $("settings-signout").addEventListener("click", async () => {
   const button = $("settings-signout");
   button.disabled = true;
@@ -166,11 +211,18 @@ await window.CoolanasTheme?.loadForSession(session);
 user = session.user;
 googleAvatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 const {data: profile, error: profileError} =
-    await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
+    await supabase.from("profiles").select("username, tier").eq("id", user.id).maybeSingle();
 if (profileError) {
   setStatus("username-status", "Could not load your profile.", "error");
-} else
+} else {
   $("username").value = profile?.username || "";
+  selectedTier = tierOptions.includes(profile?.tier) ? profile.tier : null;
+  tierValue.textContent = selectedTier || "Not set";
+  for (const button of tierPicker.querySelectorAll("[data-tier]")) {
+    button.classList.toggle("selected", button.dataset.tier === selectedTier);
+    button.setAttribute("aria-pressed", String(button.dataset.tier === selectedTier));
+  }
+}
 try {
   await refreshPicture();
 } catch (error) {
