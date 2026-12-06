@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
+const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0?bundle");
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     persistSession: true,
