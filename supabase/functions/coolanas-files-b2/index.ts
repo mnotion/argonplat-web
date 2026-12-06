@@ -98,9 +98,15 @@ Deno.serve(async (req) => {
 
   const { data: profile, error: profileError } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
   if (profileError) return json(500, { error: "Could not load your account profile." });
-  const username = profile?.username;
-  if (!validUsername(username)) return json(409, { error: "Choose a valid username before using files." });
-  const prefix = "userdata/" + encodeURIComponent(username) + "_" + user.id;
+  // New OAuth accounts do not have a public username until onboarding is
+  // completed. Give them a private, immutable user-id prefix so dashboard
+  // bootstrap actions (settings, analytics, tasks, mail) can run without
+  // failing with 409. username_update migrates this provisional prefix once
+  // the user chooses their public username.
+  const username = validUsername(profile?.username) ? profile.username : null;
+  const prefix = username
+    ? "userdata/" + encodeURIComponent(username) + "_" + user.id
+    : "userdata/" + user.id;
   const legacyMeta = user.user_metadata ?? {};
   const legacyCandidate = [legacyMeta.username, legacyMeta.user_name, legacyMeta.full_name, legacyMeta.name, typeof user.email === "string" ? user.email.split("@")[0] : ""]
     .find((value) => typeof value === "string" && value.trim()) as string | undefined;
