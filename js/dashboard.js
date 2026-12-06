@@ -15,9 +15,6 @@ function markDashboardOffline() {
   dashboardOfflineFallback = true;
   supabase.realtime.disconnect();
 }
-window.addEventListener("online", () => { dashboardOfflineFallback = false; });
-
-
 function startCoolanasPresence(session){
   if(!session?.user)return;
   const send=async()=>{
