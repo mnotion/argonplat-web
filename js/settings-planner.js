@@ -78,6 +78,28 @@ async function savePlanVersion(type,plan,effectiveDate,baseline=false){
   return false;
  }
 }
+async function seedLegacyConsistencySnapshots(legacyPlan,totals){
+ const today=localMidnight(new Date()),todayKey=dateKey(today);
+ const dates=Object.keys(totals||{}).filter(key=>/^\\d{4}-\\d{2}-\\d{2}$/.test(key)&&key<todayKey).sort();
+ if(!dates.length)return;
+ const first=dateFromKey(dates[0]),sessionMs=Math.max(1,Number(legacyPlan.sessionMinutes)||60)*60000;
+ let changed=false,guard=0;
+ for(let date=new Date(first);date<today&&guard++<3660;date.setDate(date.getDate()+1)){
+  const key=dateKey(date);if(dailyConsistencySnapshots[key])continue;
+  const planned=Math.max(0,Number(legacyPlan.sessions[(date.getDay()+6)%7])||0);
+  const actual=Math.floor(Math.max(0,Number(totals[key])||0)/sessionMs);
+  dailyConsistencySnapshots[key]={score:planned>0?actual/planned*100:0,recordedAt:"legacy-cutover"};
+  changed=true;
+ }
+ if(changed){
+  localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+  const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_sync",records:[],snapshot:{
+   dailyConsistencySnapshots,currentDate:todayKey
+  }}});
+  if(error||data?.error)throw new Error(data?.error||error?.message||"Could not preserve existing consistency history.");
+  if(data.dailyConsistencySnapshots)dailyConsistencySnapshots=data.dailyConsistencySnapshots;
+ }
+}
 async function migrateLegacyPlans(data){
  const today=localMidnight(new Date()),todayKey=dateKey(today);
  if(!dailyPlanVersions.length){
@@ -91,9 +113,11 @@ async function migrateLegacyPlans(data){
  }
  if(!weeklyPlanVersions.length){
   const legacy=normaliseWeekly(data.weeklyPlan)||normaliseWeekly(readJSON(weeklyPlanKey,null));
-  if(legacy&&legacy.sessions.some(v=>v>0))await savePlanVersion("weekly",legacy,today,true);
+  if(legacy&&legacy.sessions.some(v=>v>0)){
+   await seedLegacyConsistencySnapshots(legacy,data.daily||{});
+   await savePlanVersion("weekly",legacy,today,true);
+  }
  }
-}
 function svgNode(tag,attrs,parent){
  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
  for(const [key,value] of Object.entries(attrs||{}))node.setAttribute(key,String(value));
