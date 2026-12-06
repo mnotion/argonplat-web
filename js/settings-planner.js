@@ -425,6 +425,11 @@ function bind(){
  $("settings-planner-save").addEventListener("click",()=>{void savePlannerDraftsToCloud();});
  window.addEventListener("pagehide",()=>{
   if(plannerSaveController){plannerSaveController.abort();plannerSaveController=null;}
+  plannerSaving=false;$("section-planner").classList.remove("is-saving");
+ });
+ window.addEventListener("pageshow",()=>{
+  plannerSaving=false;plannerSaveController=null;$("section-planner").classList.remove("is-saving");
+  renderPlannerSaveState();
  });
  renderPlannerSaveState();
 }
