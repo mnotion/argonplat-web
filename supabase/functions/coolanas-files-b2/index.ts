@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
   if (!token) return json(401, { error: "Sign-in required." });
 
   const supabase = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: "Bearer " + token }, fetch: (input,init={}) => fetch(input,{...init,signal:req.signal}) },
+    global: { headers: { Authorization: "Bearer " + token } },
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
@@ -105,14 +105,17 @@ Deno.serve(async (req) => {
     const profilePictureKey = prefix + "/assets/settings/profile-picture.png";
 
     const withAnalyticsWriteLock = async (
-      work: () => Promise<Response>
+      work: () => Promise<Response>, signal?: AbortSignal
     ): Promise<Response> => {
       const lockToken = crypto.randomUUID();
       let acquired = false;
       for (let attempt = 0; attempt < 25; attempt++) {
-        const {data, error} = await supabase.rpc("coolanas_try_analytics_sync_lock", {
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
+        let lockRequest=supabase.rpc("coolanas_try_analytics_sync_lock", {
           p_token: lockToken, p_ttl_seconds: 30
         });
+        if(signal)lockRequest=lockRequest.abortSignal(signal);
+        const {data, error} = await lockRequest;
         if (error) throw error;
         if (data === true) {
           acquired = true;
@@ -327,13 +330,15 @@ Deno.serve(async (req) => {
     };
     const saveAnalyticsState = async (
       analytics: Record<string, unknown>, migrated: boolean, checkedAt: string,
-      mirrorPending = false
+      mirrorPending = false, signal?: AbortSignal
     ) => {
-      const {error} = await supabase.from("coolanas_dashboard_data").upsert({
+      let request = supabase.from("coolanas_dashboard_data").upsert({
         user_id:userId,analytics_json:analytics,analytics_b2_migrated:migrated,
         analytics_b2_checked_at:checkedAt,analytics_b2_mirror_pending:mirrorPending,
         updated_at:new Date().toISOString()
       },{onConflict:"user_id"});
+      if(signal)request=request.abortSignal(signal);
+      const {error} = await request;
       if (error) throw error;
     };
     const mergeLegacySnapshot = (
@@ -731,7 +736,7 @@ Deno.serve(async (req) => {
         if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const updatedAt = new Date().toISOString();
         saved.updatedAt = updatedAt;
-        await saveAnalyticsState(saved,migrated,checkedAt || updatedAt,mirrorPending);
+        await saveAnalyticsState(saved,migrated,checkedAt || updatedAt,mirrorPending,signal);
         if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         if (migrated && (!row?.analytics_b2_mirror_pending || shouldRetryB2Import(checkedAt))) {
           const mirrorAttemptAt = new Date().toISOString();
@@ -742,7 +747,7 @@ Deno.serve(async (req) => {
             mirrorPending = true;
             console.warn("Analytics sync saved to the account database; B2 JSON mirror will retry:",error);
           }
-          await saveAnalyticsState(saved,true,mirrorAttemptAt,mirrorPending);
+          await saveAnalyticsState(saved,true,mirrorAttemptAt,mirrorPending,signal);
         }
         const totalMs = Object.values(saved.daily).reduce((sum:number,value:any)=>
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
@@ -752,7 +757,7 @@ Deno.serve(async (req) => {
           dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),
           totalMs,updatedAt,legacyImportPending:!migrated,mirrorPending
         });
-      });
+      },signal);
     };
 
     if (action === "analytics_record") {
