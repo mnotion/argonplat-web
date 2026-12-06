@@ -480,7 +480,7 @@ removePfpButton.addEventListener("click", async () => {
 async function leaveAccount() {
   const {error} = await supabase.auth.signOut({scope: "local"});
   if (error) throw error;
-  location.assign("//");
+  location.replace("/");
 }
 document.getElementById("profile-settings")
     .addEventListener("click", () => location.assign("/settings/"));
