@@ -91,7 +91,7 @@ async function savePlanVersion(type,plan,effectiveDate,baseline=false){
 }
 async function seedLegacyConsistencySnapshots(legacyPlan,totals){
  const today=localMidnight(new Date()),todayKey=dateKey(today);
- const dates=Object.keys(totals||{}).filter(key=>/^\\d{4}-\\d{2}-\\d{2}$/.test(key)&&key<todayKey).sort();
+ const dates=Object.keys(totals||{}).filter(key=>/^\d{4}-\d{2}-\d{2}$/.test(key)&&key<todayKey).sort();
  if(!dates.length)return;
  const first=dateFromKey(dates[0]),sessionMs=Math.max(1,Number(legacyPlan.sessionMinutes)||60)*60000;
  let changed=false,guard=0;
@@ -129,6 +129,7 @@ async function migrateLegacyPlans(data){
    await savePlanVersion("weekly",legacy,today,true);
   }
  }
+}
 function svgNode(tag,attrs,parent){
  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
  for(const [key,value] of Object.entries(attrs||{}))node.setAttribute(key,String(value));
