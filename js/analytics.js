@@ -82,7 +82,7 @@ function startCoolanasPresence(session){
 }
 
 startCoolanasPresence(session);
-await window.CoolanasTheme?.loadForSession(session);
+void window.CoolanasTheme?.loadForSession(session).catch(error => console.warn("Remote appearance settings deferred:", error));
 const accountKey = key => key + ":" + session.user.id;
 const analyticsBucketCacheKey = accountKey("coolanas-analytics-bucket-cache-v1");
 const hasAnalyticsStartupCache =
@@ -2584,14 +2584,16 @@ renderTimer();
 renderMonthlyChart();
 renderPeriodSections();
 renderCalendar();
-const initialAnalyticsLoads=Promise.allSettled([
+// The chart, plan, calendar, task, and bucket renderers read their
+// account-scoped local caches before their first await. Release navigation as
+// soon as that cached UI is painted; reconcile with Supabase in the background.
+void Promise.allSettled([
   loadCloudAnalytics(),
   loadCalendarSubjectColours().then(() => { renderCalendarDetails(); renderPeriodSections(); }),
   loadCalendarTasks().then(renderCalendarDetails),
   loadBuckets(),
   initialAnalyticsMailLoad
 ]);
-await initialAnalyticsLoads;
 window.CoolanasLoading?.end(analyticsLoadingToken);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void loadCalendarTasks().then(renderCalendarDetails); });
 window.addEventListener("focus", () => { void loadCalendarTasks().then(renderCalendarDetails); });
