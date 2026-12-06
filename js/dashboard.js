@@ -1057,6 +1057,11 @@ function setupStudyStopwatch() {
     }
   });
   window.addEventListener("pagehide", () => checkpointAndSync({keepalive:true}));
+  window.addEventListener("offline", () => {
+    if (!state.startedAt) return;
+    localOnlyStopwatch = true;
+    try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
+  });
   window.addEventListener("online", () => {
     void flushPendingAnalytics();
     void bootstrapCloudAnalytics();
