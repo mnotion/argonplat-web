@@ -10,7 +10,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Settings · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/settings.css?v=tier-dropdown-1">
+  <link rel="stylesheet" href="/css/settings.css?v=tier-expand-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/loading.css?v=argon-cloud-1">
   <script src="/js/loading.js?v=argon-cloud-1"></script>
@@ -100,17 +100,22 @@
                 <input id="picture-input" type="file" accept="image/*" hidden>
               </div>
             </details>
-            <div class="account-preference-row tier-setting-row">
-              <label for="account-tier-select">Tier</label>
-              <select class="tier-select" id="account-tier-select" aria-label="Choose your education tier">
-                <option value="">Select tier</option>
-                <option value="Key Stage 2">Key Stage 2</option>
-                <option value="Key Stage 3">Key Stage 3</option>
-                <option value="Key Stage 4">Key Stage 4</option>
-                <option value="Key Stage 5">Key Stage 5</option>
-              </select>
+            <details class="tier-dropdown">
+              <summary class="account-preference-row tier-setting-row">
+                <span>Tier</span>
+                <span class="account-preference-trailing">
+                  <span class="account-preference-value" id="account-tier-value">Not set</span>
+                  <span class="account-preference-chevron" aria-hidden="true">›</span>
+                </span>
+              </summary>
+              <div class="tier-dropdown-options" role="group" aria-label="Choose your education tier">
+                <button class="tier-dropdown-option" type="button" data-tier="Key Stage 2">Key Stage 2</button>
+                <button class="tier-dropdown-option" type="button" data-tier="Key Stage 3">Key Stage 3</button>
+                <button class="tier-dropdown-option" type="button" data-tier="Key Stage 4">Key Stage 4</button>
+                <button class="tier-dropdown-option" type="button" data-tier="Key Stage 5">Key Stage 5</button>
+              </div>
               <span class="tier-select-status" id="tier-select-status" role="status" aria-live="polite"></span>
-            </div>
+            </details>
           </div>
           <div class="account-preferences-group">
             <div class="account-preference-row"><span>Theme settings</span><span class="account-preference-chevron" aria-hidden="true">›</span></div>
@@ -171,7 +176,7 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/settings.js?v=tier-dropdown-2"></script>
+  <script type="module" src="/js/settings.js?v=tier-expand-1"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
   <script type="module" src="/js/settings-planner.js?v=argon-cloud-loader-1"></script>
 </body>
