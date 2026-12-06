@@ -196,14 +196,15 @@ function weeklyPlanAt(timestamp) {
 }
 function weeklyPlanForDate(date) {
   const start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
-  // The planner saves changes with a forward effectiveAt timestamp. For the
-  // current day's planned-session bar, show the latest saved plan immediately
-  // rather than looking up the version at midnight (which is still the old one).
   if(periodDateKey(date)===periodDateKey(new Date())) {
     const latest=weeklyPlanVersions[weeklyPlanVersions.length-1];
     return normaliseWeeklyPlan(latest?.plan)||normaliseWeeklyPlan(weeklyPlan)||defaultWeeklyPlan();
   }
   return weeklyPlanAt(start);
+}
+function latestWeeklyPlanForChart() {
+  const latest=weeklyPlanVersions[weeklyPlanVersions.length-1];
+  return normaliseWeeklyPlan(latest?.plan)||normaliseWeeklyPlan(weeklyPlan)||defaultWeeklyPlan();
 }
 function getDailyPlanHourlyValues(dateKey) {
   const date=localDateFromKey(dateKey);
@@ -619,7 +620,7 @@ function renderMonthlyConsistency(year,month,totals) {
     const entry=dailyConsistencySnapshots[key];
     if(entry&&Number.isFinite(Number(entry.score)))scores.push(Number(entry.score));
   }
-  return scores.length?Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length)+"%":"Plan something";
+  return scores.length?Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length)+"%":"0%";
 }
 function renderMonthlyChart() {
   const dailyKey = accountKey("coolanas-study-daily-time-v1");
@@ -991,7 +992,7 @@ function renderWeeklyStudyTimeGraph(days) {
   // The line shows completed sessions derived from recorded time. The bars
   // reuse the exact weekday targets configured in Settings > Planner.
   const points=days.map((day,index)=>{
-    const plan=weeklyPlanForDate(day.date),sessionMinutes=Math.max(1,Number(plan.sessionMinutes)||60);
+    const plan=latestWeeklyPlanForChart(),sessionMinutes=Math.max(1,Number(plan.sessionMinutes)||60);
     return {
       x:left+(index/6)*plotWidth,
       sessions:Math.floor(Math.max(0,Number(day.total)||0)/(sessionMinutes*60000)),
@@ -1110,7 +1111,7 @@ function calculateDailyCongruencyForDate(key){
       if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;
     }
   }
-  if(plannedMs<=0)return null;
+  if(plannedMs<=0)return {score:0,plannedMs:0,shortfallMs:0,surplusMs:0};
   return {
     score:Math.max(0,Math.round(100-shortfallMs/plannedMs*100+surplusMs/60000)),
     plannedMs,shortfallMs,surplusMs
@@ -1118,7 +1119,6 @@ function calculateDailyCongruencyForDate(key){
 }
 function dailyConsistencyScoreForDate(key){
   const date=localDateFromKey(key),start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
-  if(weeklyPlanVersions.length&&!planVersionAt(weeklyPlanVersions,start))return null;
   const plan=weeklyPlanForDate(date),planned=Math.max(0,Number(plan.sessions[(date.getDay()+6)%7])||0);
   if(!planned)return 0;
   const totals=readDailyTotals(),actualMs=Math.max(0,Number(totals[key])||0);
@@ -1159,17 +1159,17 @@ function getMonthlyCongruency(year,month,totals) {
     const entry=dailyCongruencySnapshots[key];
     if(entry&&Number.isFinite(Number(entry.score)))scores.push(Number(entry.score));
   }
-  return scores.length?{value:Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length)+"%",count:scores.length}:null;
+  return {value:(scores.length?Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length):0)+"%",count:scores.length};
 }
 function renderDailyCongruency(){
   const valueNode=$("daily-congruency-value"),captionNode=$("daily-congruency-caption");
   if(!valueNode||!captionNode)return;
   const todayKey=periodDateKey(new Date()),result=calculateDailyCongruencyForDate(todayKey);
   if(!result){
-    valueNode.textContent="—";captionNode.textContent="Add hourly targets in Settings → Planner to calculate congruency.";
-    valueNode.setAttribute("aria-label","Congruency not available");return;
+    valueNode.textContent="0%";captionNode.textContent="No planned study time recorded for the elapsed part of today.";
+    valueNode.setAttribute("aria-label","0 percent congruent");return;
   }
-  valueNode.textContent=String(result.score);valueNode.setAttribute("aria-label",result.score+" percent congruent");
+  valueNode.textContent=String(result.score)+"%";valueNode.setAttribute("aria-label",result.score+" percent congruent");
   const details=[];
   if(result.shortfallMs>0)details.push(Math.round(result.shortfallMs/60000)+"m below plan");
   if(result.surplusMs>0)details.push(Math.round(result.surplusMs/60000)+"m extra");
@@ -1210,8 +1210,8 @@ function renderWeeklyConsistency(days) {
   if(!valueNode||!captionNode)return;
   const score=getWeeklyConsistencyForDays(days);
   if(score===null) {
-    valueNode.textContent="Plan something";
-    captionNode.textContent="";
+    valueNode.textContent="0%";
+    captionNode.textContent="No daily consistency results yet.";
     return;
   }
   valueNode.textContent=Math.round(score)+"%";
