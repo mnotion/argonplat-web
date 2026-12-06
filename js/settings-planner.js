@@ -1,8 +1,7 @@
 // Settings > Planner. Plan versions are account-synchronised and only become effective forward in time.
 const SUPABASE_URL="https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.119.0");
-const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,experimental:{passkey:true}}});
+const {supabase}=await import("./supabase-client.js");
 const {data:{session},error:sessionError}=await supabase.auth.getSession();
 if(sessionError||!session?.user)throw new Error("Sign in required.");
 const accountKey=key=>key+":"+session.user.id;
@@ -303,7 +302,7 @@ function renderDaily(){
  renderHeatmap(hours,peak);
 }
 function renderHeatmap(hours,peak){
- const host=$("settings-daily-heatmap");host.replaceChildren();
+ const host=$("settings-daily-heatmap");if(!host)return;host.replaceChildren();
  for(let hour=0;hour<24;hour++){
   const value=Math.max(0,Number(hours[hour])||0),cell=document.createElement("span");
   if(value>0)cell.classList.add("active");
