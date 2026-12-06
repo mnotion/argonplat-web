@@ -7,7 +7,7 @@ const supabase = createClient(
 
 const {data: {session}, error: sessionError} = await supabase.auth.getSession();
 if (sessionError || !session) {
-  location.replace("index.html");
+  location.replace("/");
   throw new Error("Sign-in required");
 }
 await window.CoolanasTheme?.loadForSession(session);
@@ -480,10 +480,10 @@ removePfpButton.addEventListener("click", async () => {
 async function leaveAccount() {
   const {error} = await supabase.auth.signOut({scope: "local"});
   if (error) throw error;
-  location.assign("/index.html");
+  location.assign("//");
 }
 document.getElementById("profile-settings")
-    .addEventListener("click", () => location.assign("/settings.html"));
+    .addEventListener("click", () => location.assign("/settings/"));
 document.getElementById("profile-signout")
     .addEventListener("click", () => leaveAccount().catch(error => alert(error.message)));
 document.getElementById("change-account")
@@ -757,7 +757,7 @@ if (menuToggle) menuToggle.addEventListener("click", () => toggleNavPanel(menuPa
 document.querySelectorAll(".panel [data-close]")
     .forEach(button => button.addEventListener("click", closeNavPanels));
 document.getElementById("menu-home")
-    .addEventListener("click", () => location.assign("/dashboard.html"));
+    .addEventListener("click", () => location.assign("/dashboard/"));
 document.getElementById("signout").addEventListener("click", async () => {
   const button = document.getElementById("signout");
   button.disabled = true;
@@ -777,7 +777,7 @@ document.getElementById("signout").addEventListener("click", async () => {
           "Some changes have not been saved yet. Stay signed in and retry before signing out.");
     const {error} = await supabase.auth.signOut({scope: "local"});
     if (error) throw error;
-    location.replace("index.html");
+    location.replace("/");
   } catch (error) {
     button.disabled = false;
     button.textContent = "Sign out";
