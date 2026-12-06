@@ -2619,3 +2619,25 @@ html.dark-mode .weekly-consistency-summary strong {color:#b8d1f5}
   border-top:1px solid currentColor;
   opacity:.22;
 }
+
+
+/* Keep the empty task message inside the task composer card. */
+#study-view-daily .daily-selected-tasks .calendar-tasks-main {
+  display:flex !important;
+  flex-direction:column !important;
+  height:auto !important;
+  min-height:0 !important;
+  overflow:visible !important;
+}
+#study-view-daily .daily-selected-tasks .calendar-tasks-empty-slot {
+  display:flex !important;
+  flex-direction:column;
+  width:100%;
+  box-sizing:border-box;
+  margin:12px 0 0 !important;
+  padding:0 !important;
+}
+#study-view-daily .daily-selected-tasks .calendar-tasks-empty-slot .calendar-details-empty {
+  margin:0 !important;
+  padding:0 !important;
+}
