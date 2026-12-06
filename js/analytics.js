@@ -3,7 +3,7 @@
 // Sign-in check and analytics page setup.
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-const analyticsLoadingToken = window.CoolanasLoading?.begin("analytics");
+let analyticsLoadingToken = null;
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -84,6 +84,11 @@ function startCoolanasPresence(session){
 startCoolanasPresence(session);
 await window.CoolanasTheme?.loadForSession(session);
 const accountKey = key => key + ":" + session.user.id;
+const analyticsBucketCacheKey = accountKey("coolanas-analytics-bucket-cache-v1");
+const hasAnalyticsStartupCache =
+  localStorage.getItem(accountKey("coolanas-study-monthly-time-v1")) !== null &&
+  localStorage.getItem(analyticsBucketCacheKey) !== null;
+if (!hasAnalyticsStartupCache) analyticsLoadingToken = window.CoolanasLoading?.begin("analytics");
 supabase.auth.onAuthStateChange((event, nextSession) => {
   if (event === "SIGNED_OUT") { location.replace("/"); return; }
   if ((nextSession?.user?.id || null) !== session.user.id) location.reload();
@@ -1943,6 +1948,29 @@ $("calendar-grid").addEventListener("wheel", event => {
 // Bucket summary and expandable folder tree.
 let analyticsBucketItems = [];
 let analyticsBucketRootId = null;
+function saveAnalyticsBucketCache() {
+  try {
+    localStorage.setItem(analyticsBucketCacheKey, JSON.stringify({
+      rootId:analyticsBucketRootId,items:analyticsBucketItems,savedAt:Date.now()
+    }));
+  } catch (error) { console.warn("Could not cache analytics buckets:",error); }
+}
+function applyAnalyticsBucketCache(cached) {
+  if (!cached || !Array.isArray(cached.items) || !cached.rootId) return false;
+  analyticsBucketRootId = cached.rootId;
+  analyticsBucketItems = cached.items;
+  renderAnalyticsBucketCounts();
+  renderBucketStructure();
+  return true;
+}
+function renderAnalyticsBucketCounts() {
+  const buckets=analyticsBucketItems.filter(item=>item.item_type==="folder"&&item.parent_id===analyticsBucketRootId);
+  const allBucketDescendants=new Set();
+  for(const bucket of buckets) for(const id of bucketDescendantIds(bucket.id)) allBucketDescendants.add(id);
+  const files=analyticsBucketItems.filter(item=>item.item_type==="file"&&allBucketDescendants.has(item.id));
+  $("bucket-count").textContent=String(buckets.length);
+  $("file-count").textContent=String(files.length);
+}
 let selectedAnalyticsBucketId = null;
 function createBucketTreeIcon(kind) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -2496,8 +2524,7 @@ async function uploadBucketEntries(entries,parentId){
     renderBucketStructure();updateBucketCounts();
   }finally{bucketUploadBusy=false;}
 }
-async function loadBuckets(){
-  const list=$("bucket-list");
+async function refreshAnalyticsBuckets(){
   try{
     if(!analyticsBucketRootId){
       const {data:structure,error:structureError}=await supabase.functions.invoke(
@@ -2519,23 +2546,31 @@ async function loadBuckets(){
         if(item)Object.assign(item,pending.changes||{});
       }
     }
-    const buckets=analyticsBucketItems.filter(item=>item.item_type==="folder"&&item.parent_id===analyticsBucketRootId);
-    const allBucketDescendants=new Set();
-    for(const bucket of buckets)
-      for(const id of bucketDescendantIds(bucket.id)) allBucketDescendants.add(id);
-    const files=analyticsBucketItems.filter(item=>item.item_type==="file"&&allBucketDescendants.has(item.id));
-    $("bucket-count").textContent=String(buckets.length);
-    $("file-count").textContent=String(files.length);
-    list.replaceChildren();
+    saveAnalyticsBucketCache();
+    renderAnalyticsBucketCounts();
+    $("bucket-list").replaceChildren();
     renderBucketStructure();
     await loadSharedBucketStructures();
   }catch(error){
-    $("bucket-count").textContent="—";
-    $("file-count").textContent="—";
-    list.replaceChildren();
-    $("bucket-tree").textContent=error.message||"Could not load your buckets.";
+    if(!analyticsBucketItems.length){
+      $("bucket-count").textContent="—";
+      $("file-count").textContent="—";
+      $("bucket-list").replaceChildren();
+      $("bucket-tree").textContent=error.message||"Could not load your buckets.";
+    }else console.warn("Background analytics bucket refresh failed:",error);
   }
 }
+async function loadBuckets(){
+  let cached=null;
+  try{cached=JSON.parse(localStorage.getItem(analyticsBucketCacheKey)||"null");}catch{}
+  const cacheApplied=applyAnalyticsBucketCache(cached);
+  if(cacheApplied){
+    void refreshAnalyticsBuckets();
+    return;
+  }
+  await refreshAnalyticsBuckets();
+}
+
 bindPlanGraphControls();
 renderTimer();
 renderMonthlyChart();
@@ -2568,5 +2603,27 @@ setInterval(() => {
 }, 1000);
 setInterval(() => {
   void loadCloudAnalytics();
-}, 1000);
+}, 30000);
 setInterval(loadBuckets, 60000);
+supabase.channel("coolanas-analytics-data-" + session.user.id)
+  .on("postgres_changes", {
+    event:"UPDATE",schema:"public",table:"coolanas_dashboard_data",
+    filter:"user_id=eq." + session.user.id
+  }, () => {
+    void loadCloudAnalytics();
+    void loadCalendarSubjectColours().then(() => { renderCalendarDetails(); renderPeriodSections(); });
+    void loadCalendarTasks().then(renderCalendarDetails);
+  })
+  .subscribe(status => {
+    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
+      console.warn("Analytics Realtime status:",status);
+  });
+supabase.channel("coolanas-analytics-buckets-" + session.user.id)
+  .on("postgres_changes", {
+    event:"*",schema:"public",table:"coolanas_files",
+    filter:"owner_id=eq." + session.user.id
+  }, () => { void refreshAnalyticsBuckets(); })
+  .subscribe(status => {
+    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
+      console.warn("Analytics bucket Realtime status:",status);
+  });
