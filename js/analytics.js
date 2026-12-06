@@ -26,6 +26,47 @@ if (sessionError || !session?.user) {
   throw new Error("Sign in required.");
 }
 
+
+// Account menu and mail controls shared visually with the other site sections.
+const analyticsUser=session.user;
+const analyticsName=analyticsUser.user_metadata?.username||analyticsUser.user_metadata?.full_name||analyticsUser.user_metadata?.name||analyticsUser.email||"Account";
+const analyticsGoogleAvatar=analyticsUser.user_metadata?.avatar_url||analyticsUser.user_metadata?.picture||"";
+$("analytics-profile-name").textContent=analyticsName;
+$("analytics-profile-email").textContent=analyticsUser.email?.endsWith("@auth.coolanas.com")?"Coolanas account":(analyticsUser.email||"");
+function setAnalyticsAvatar(url){
+  for(const [imgId,fallbackId] of [["analytics-profile-avatar","analytics-profile-fallback"],["analytics-drawer-avatar","analytics-drawer-fallback"]]){
+    const img=$(imgId),fallback=$(fallbackId);
+    if(url){img.src=url;img.hidden=false;fallback.hidden=true;img.onerror=()=>{img.hidden=true;fallback.hidden=false;};}
+    else{img.removeAttribute("src");img.hidden=true;fallback.hidden=false;fallback.textContent=analyticsName.trim().charAt(0).toUpperCase()||"?";}
+  }
+}
+setAnalyticsAvatar(analyticsGoogleAvatar);
+try{const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"profile_picture_get"}});if(!error&&data?.exists&&data.url)setAnalyticsAvatar(data.url);}catch(error){console.warn("Could not load analytics profile picture:",error.message);}
+const analyticsDrawer=$("analytics-profile-drawer"),analyticsBackdrop=$("analytics-profile-backdrop"),analyticsProfileButton=$("analytics-profile-button");
+function closeAnalyticsDrawer(){analyticsDrawer.classList.remove("open");analyticsDrawer.setAttribute("aria-hidden","true");analyticsProfileButton.setAttribute("aria-expanded","false");analyticsBackdrop.hidden=true;}
+function openAnalyticsDrawer(){analyticsDrawer.classList.add("open");analyticsDrawer.setAttribute("aria-hidden","false");analyticsProfileButton.setAttribute("aria-expanded","true");analyticsBackdrop.hidden=false;}
+analyticsProfileButton.addEventListener("click",openAnalyticsDrawer);
+$("analytics-profile-close").addEventListener("click",closeAnalyticsDrawer);
+analyticsBackdrop.addEventListener("click",closeAnalyticsDrawer);
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closeAnalyticsDrawer();});
+$("analytics-profile-settings").addEventListener("click",()=>location.assign("/settings/"));
+$("analytics-profile-signout").addEventListener("click",async()=>{const {error}=await supabase.auth.signOut({scope:"local"});if(error){alert(error.message);return;}location.replace("/");});
+const analyticsMailButton=$("analytics-mail-button"),analyticsMailPopover=$("analytics-mail-popover"),analyticsMailList=$("analytics-mail-list"),analyticsUnread=$("analytics-mail-unread");
+async function refreshAnalyticsMail(markRead=false){
+  try{
+    const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"mail_list"}});if(error)throw error;if(data?.error)throw new Error(data.error);
+    const notifications=data?.notifications||[];analyticsUnread.hidden=!notifications.some(item=>!item.read_at);analyticsMailList.replaceChildren();
+    if(!notifications.length){const p=document.createElement("p");p.textContent="No new mails.";analyticsMailList.append(p);return;}
+    const pending=[];
+    for(const item of notifications){const card=document.createElement("article");card.className="analytics-mail-card"+(item.read_at?"":" unread");const title=document.createElement("strong");title.textContent=item.title||"Coolanas notification";const message=document.createElement("p");message.textContent=item.message||"";card.append(title,message);analyticsMailList.append(card);if(markRead&&!item.read_at)pending.push(supabase.functions.invoke("coolanas-files-b2",{body:{action:"mail_mark_read",notificationId:item.id}}));}
+    if(pending.length){await Promise.allSettled(pending);await refreshAnalyticsMail(false);}
+  }catch(error){analyticsMailList.replaceChildren();const p=document.createElement("p");p.textContent=error.message||"Could not load mail.";analyticsMailList.append(p);}
+}
+analyticsMailButton.addEventListener("click",()=>{const opening=analyticsMailPopover.hidden;analyticsMailPopover.hidden=!opening;analyticsMailButton.setAttribute("aria-expanded",String(opening));if(opening)refreshAnalyticsMail(true);});
+$("analytics-mail-clear").addEventListener("click",async()=>{if(!confirm("Clear all mail notifications? This cannot be undone."))return;const {error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"mail_clear"}});if(error){alert(error.message);return;}refreshAnalyticsMail(false);});
+document.addEventListener("click",event=>{if(!analyticsMailPopover.hidden&&!analyticsMailPopover.contains(event.target)&&!analyticsMailButton.contains(event.target)){analyticsMailPopover.hidden=true;analyticsMailButton.setAttribute("aria-expanded","false");}});
+refreshAnalyticsMail(false);setInterval(()=>refreshAnalyticsMail(false),30000);
+
 function startCoolanasPresence(session){
   if(!session?.user)return;
   const send=async()=>{
@@ -41,7 +82,8 @@ function startCoolanasPresence(session){
 startCoolanasPresence(session);
 await window.CoolanasTheme?.loadForSession(session);
 const accountKey = key => key + ":" + session.user.id;
-supabase.auth.onAuthStateChange((_event, nextSession) => {
+supabase.auth.onAuthStateChange((event, nextSession) => {
+  if (event === "SIGNED_OUT") { location.replace("/"); return; }
   if ((nextSession?.user?.id || null) !== session.user.id) location.reload();
 });
 // Legacy unscoped pending records have no verifiable owner; never sync them.
