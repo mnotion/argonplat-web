@@ -2358,3 +2358,186 @@ body.timer-focus .study-stopwatch-reset-option {
     top:calc(100% + 54px)!important;
   }
 }
+
+
+/* Stopwatch digit wheels: each changed digit rolls upward independently. */
+.study-stopwatch-time {
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.stopwatch-digit {
+  display:inline-block;
+  position:relative;
+  overflow:hidden;
+  height:1em;
+  line-height:1;
+  vertical-align:top;
+}
+.stopwatch-digit-face {
+  display:block;
+  min-width:.57em;
+  line-height:1;
+}
+.stopwatch-digit.is-rolling .stopwatch-digit-face {
+  animation:stopwatch-digit-roll-up .34s cubic-bezier(.2,.72,.24,1) both;
+}
+.stopwatch-separator {
+  display:inline-block;
+  line-height:1;
+  padding:0 .015em;
+}
+@keyframes stopwatch-digit-roll-up {
+  from {transform:translateY(105%);opacity:.25}
+  to {transform:translateY(0);opacity:1}
+}
+.study-stopwatch-time.timer-action-move {
+  animation:stopwatch-action-settle .42s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes stopwatch-action-settle {
+  0% {transform:translateY(14px) scale(.97);opacity:.7}
+  65% {transform:translateY(-3px) scale(1.01);opacity:1}
+  100% {transform:translateY(0) scale(1)}
+}
+.study-stopwatch-reset-option:not([hidden]) {
+  animation:stopwatch-control-arrive .36s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes stopwatch-control-arrive {
+  from {opacity:0;transform:translate(-50%,14px) scale(.94)}
+  to {opacity:1;transform:translate(-50%,0) scale(1)}
+}
+
+/* Put the add-subject control on its own centered row below all subject chips. */
+.study-subjects {
+  row-gap:8px;
+}
+.study-subject-add {
+  order:99;
+  flex:0 0 30px;
+  margin:2px auto 0;
+}
+
+/* Expandable edge panels stay anchored to their original left/right positions. */
+.dashboard-panel-toggle {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 36px;
+  width:36px;
+  height:36px;
+  padding:0;
+  border:1px solid rgba(0,0,0,.1);
+  border-radius:10px;
+  background:rgba(255,255,255,.82);
+  color:#222;
+  font:600 19px/1 inherit;
+  cursor:pointer;
+  transition:transform .16s ease,background .16s ease,box-shadow .16s ease;
+}
+.dashboard-panel-toggle:hover {
+  transform:translateY(-2px);
+  background:#fff;
+  box-shadow:0 4px 12px rgba(0,0,0,.1);
+}
+.dashboard-panel-toggle:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:3px;
+}
+.task-list-card {
+  transition:width .24s ease,height .24s ease,padding .24s ease,box-shadow .2s ease;
+}
+.task-list-card .task-list-head {
+  gap:8px;
+}
+.task-list-card .task-list-head h2 {
+  flex:1;
+}
+.task-list-card.is-collapsed {
+  width:48px!important;
+  min-width:48px!important;
+  height:48px!important;
+  padding:6px!important;
+  overflow:hidden;
+  border-radius:14px;
+}
+.task-list-card.is-collapsed .task-list-head {
+  justify-content:center;
+  margin:0;
+}
+.task-list-card.is-collapsed .task-list-head h2,
+.task-list-card.is-collapsed .task-day-lock,
+.task-list-card.is-collapsed .task-add-row,
+.task-list-card.is-collapsed .task-items,
+.task-list-card.is-collapsed .task-error {
+  display:none!important;
+}
+.task-list-card.is-collapsed .dashboard-panel-toggle {
+  width:36px;
+  height:36px;
+}
+.task-list-card.is-expanded {
+  width:min(340px,calc(100vw - 170px));
+  min-width:220px;
+  height:auto;
+  max-height:min(78vh,720px);
+  overflow:auto;
+}
+.contribution-card {
+  transition:width .24s ease,height .24s ease,padding .24s ease,box-shadow .2s ease;
+}
+.contribution-panel-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:8px;
+}
+.contribution-panel-title {
+  font-size:12px;
+  font-weight:650;
+  white-space:nowrap;
+}
+.contribution-card.is-collapsed {
+  width:48px!important;
+  height:48px!important;
+  padding:6px!important;
+  overflow:hidden;
+  border-radius:14px;
+}
+.contribution-card.is-collapsed .contribution-panel-head {
+  justify-content:center;
+  margin:0;
+}
+.contribution-card.is-collapsed .contribution-panel-title,
+.contribution-card.is-collapsed .contribution-scroll {
+  display:none!important;
+}
+.contribution-card.is-expanded {
+  width:140px;
+  height:min(72vh,650px);
+  padding:10px 12px;
+}
+.contribution-card.is-expanded .contribution-scroll {
+  height:calc(100% - 46px);
+}
+@media(max-width:620px) {
+  .task-list-card.is-expanded {
+    width:min(320px,calc(100vw - 32px));
+    min-width:0;
+  }
+  .contribution-card.is-expanded {
+    width:112px;
+    height:min(58vh,520px);
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .stopwatch-digit.is-rolling .stopwatch-digit-face,
+  .study-stopwatch-time.timer-action-move,
+  .study-stopwatch-reset-option:not([hidden]) {
+    animation:none!important;
+  }
+  .task-list-card,.contribution-card,.dashboard-panel-toggle {transition:none!important}
+}
