@@ -646,7 +646,11 @@ function setupStudyStopwatch() {
     }).finally(() => { analyticsFlushPromise = null; });
     return analyticsFlushPromise;
   }
+  let initialCloudAnalyticsLoadPending = true;
   async function bootstrapCloudAnalytics() {
+    const initialLoad = initialCloudAnalyticsLoadPending;
+    const loadingToken = initialLoad ? window.CoolanasLoading?.begin("study data") : null;
+    if (initialLoad) initialCloudAnalyticsLoadPending = false;
     try {
       await flushPendingAnalytics({
         includeSnapshot:localStorage.getItem(migrationKey) !== "1"
@@ -673,6 +677,8 @@ function setupStudyStopwatch() {
       localStorage.setItem(monthlyKey, JSON.stringify(monthly));
     } catch (error) {
       console.warn("Could not load/sync account study analytics:", error);
+    } finally {
+      if (initialLoad) window.CoolanasLoading?.end(loadingToken);
     }
   }
   function addIntervalToMonthly(start, end, {flush = true,eventPrefix="session"} = {}) {
@@ -780,16 +786,26 @@ function setupStudyStopwatch() {
     save();
     render();
   }
+  let initialStopwatchLoadPending = true;
   async function loadStopwatch() {
-    const revisionAtStart = stopwatchActionRevision;
-    const {data, error} = await supabase.rpc(
-        "coolanas_account_stopwatch_action", {p_action:"get"});
-    if (error) throw error;
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!row) throw new Error("The stopwatch terminal returned no state.");
-    if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
-    stopwatchReady = true;
-    render();
+    const initialLoad = initialStopwatchLoadPending;
+    const loadingToken = initialLoad ? window.CoolanasLoading?.begin("stopwatch") : null;
+    try {
+      const revisionAtStart = stopwatchActionRevision;
+      const {data, error} = await supabase.rpc(
+          "coolanas_account_stopwatch_action", {p_action:"get"});
+      if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row) throw new Error("The stopwatch terminal returned no state.");
+      if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
+      stopwatchReady = true;
+      render();
+    } finally {
+      if (initialLoad) {
+        initialStopwatchLoadPending = false;
+        window.CoolanasLoading?.end(loadingToken);
+      }
+    }
   }
   let stopwatchActionPending = false;
   async function accountStopwatchAction(action) {
@@ -1138,6 +1154,7 @@ function setupSubjects() {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeMenu();
   });
+  const subjectsLoadingToken = window.CoolanasLoading?.begin("subjects");
   (async () => {
     try {
       const result = await subjectAction("subjects_get");
@@ -1192,6 +1209,8 @@ function setupSubjects() {
       container.appendChild(failed);
       timerButton.disabled = true;
       timerButton.title = "Subjects unavailable";
+    } finally {
+      window.CoolanasLoading?.end(subjectsLoadingToken);
     }
   })();
   container.classList.add("loading");
@@ -1519,6 +1538,7 @@ taskDayLockButton?.addEventListener("click", async () => {
   }
 });
 async function loadTasks() {
+  const loadingToken = window.CoolanasLoading?.begin("tasks");
   try {
     const result = await taskAction("tasks_get");
     taskDays = Array.isArray(result.taskDays) ? result.taskDays : [];
@@ -1538,6 +1558,8 @@ async function loadTasks() {
   } catch (error) {
     taskItemsEl.textContent = "Tasks could not be loaded.";
     taskError.textContent = error.message || "Try refreshing the page.";
+  } finally {
+    window.CoolanasLoading?.end(loadingToken);
   }
 }
 // Profile loading, picture updates, and sign-out.
