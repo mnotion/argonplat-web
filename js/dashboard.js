@@ -349,6 +349,9 @@ function loadContributionGraph() {
     const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     if (day < todayStart) cell.classList.add("passed");
     if (day.getTime() === todayStart.getTime()) cell.classList.add("today");
+    const dateKey = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getDate()).padStart(2, "0");
+    cell.dataset.date = dateKey;
     const dateLabel =
         date.toLocaleDateString(undefined, {year: "numeric", month: "long", day: "numeric"});
     cell.setAttribute("aria-label", dateLabel + (day < todayStart ? ", passed" : ""));
@@ -368,6 +371,22 @@ function loadContributionGraph() {
     });
     cell.addEventListener("blur", hideTooltip);
     grid.appendChild(cell);
+  }
+  // Apply locally cached daily totals so the yearly view is populated offline.
+  const dailyKey = "coolanas-study-daily-time-v1:" + activeAccountId;
+  let daily = {};
+  try {
+    const cached = JSON.parse(localStorage.getItem(dailyKey) || "{}");
+    if (cached && typeof cached === "object" && !Array.isArray(cached)) daily = cached;
+  } catch {}
+  for (const cell of grid.querySelectorAll(".contribution-day[data-date]")) {
+    const minutes = Math.round(Math.max(0, Number(daily[cell.dataset.date]) || 0) / 60000);
+    const level = minutes >= 180 ? 4 : minutes >= 120 ? 3 : minutes >= 60 ? 2 : minutes > 0 ? 1 : 0;
+    cell.dataset.level = String(level);
+    cell.classList.toggle("studied", level > 0);
+    cell.style.setProperty("--contribution-level", String(level));
+    const label = cell.getAttribute("aria-label") || cell.dataset.date;
+    cell.setAttribute("aria-label", label + (minutes ? ", " + minutes + " minutes studied" : ", no study time recorded"));
   }
 }
 // Lightweight YPT-style stopwatch. Elapsed time is persisted locally and
@@ -748,8 +767,10 @@ function setupStudyStopwatch() {
     }).finally(() => { analyticsFlushPromise = null; });
     return analyticsFlushPromise;
   }
+  let lastCloudAnalyticsBootstrapAt = 0;
   async function bootstrapCloudAnalytics() {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine || Date.now() - lastCloudAnalyticsBootstrapAt < 30000) return;
+    lastCloudAnalyticsBootstrapAt = Date.now();
     try {
       await flushPendingAnalytics({
         includeSnapshot:localStorage.getItem(migrationKey) !== "1"
@@ -774,6 +795,7 @@ function setupStudyStopwatch() {
         }
       }
       localStorage.setItem(monthlyKey, JSON.stringify(monthly));
+      loadContributionGraph();
     } catch (error) {
       console.warn("Could not load/sync account study analytics:", error);
     }
@@ -1014,12 +1036,11 @@ function setupStudyStopwatch() {
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
   const initialStopwatchLoad = loadStopwatch().catch(error => {
-    console.error("Could not load the account stopwatch:", error);
-    const hint = document.getElementById("subject-selection-hint");
-    if (hint) {
-      hint.textContent = "Your personal stopwatch could not be loaded. Check your connection and reload.";
-      hint.classList.add("visible");
-    }
+    console.warn("Could not reach the shared stopwatch; using the local timer:", error);
+    localOnlyStopwatch = true;
+    try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
+    stopwatchReady = true;
+    render();
   });
   sharedStopwatchChannel = supabase.channel("coolanas-account-stopwatch-" + activeAccountId)
       .on("postgres_changes", {
@@ -1047,8 +1068,12 @@ function setupStudyStopwatch() {
     checkpointAndFlush:() => checkpointAndSync(),
     flush:() => flushPendingAnalytics()
   };
-  // Flush queued analytics regularly and when the app is backgrounded.
-  setInterval(() => checkpointAndSync(), 1000);
+  // Checkpoint locally once per second. Cloud sync is deliberately separate
+  // and much less frequent; it must never be coupled to the display tick.
+  setInterval(() => checkpointRunningSession({flush:false}), 1000);
+  setInterval(() => {
+    if (navigator.onLine) void flushPendingAnalytics();
+  }, 30000);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) checkpointAndSync({keepalive:true});
     else {
