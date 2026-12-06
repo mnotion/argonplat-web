@@ -933,7 +933,7 @@ function setupStudyStopwatch() {
     if (localOnlyStopwatch || !canSyncDashboard()) {
       stopwatchReady = true;
       render();
-      return;
+      return false;
     }
     const revisionAtStart = stopwatchActionRevision;
     const response = await Promise.race([
@@ -948,6 +948,7 @@ function setupStudyStopwatch() {
     if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
     stopwatchReady = true;
     render();
+    return true;
   }
   let stopwatchActionPending = false;
   async function accountStopwatchAction(action) {
@@ -1075,8 +1076,11 @@ function setupStudyStopwatch() {
     void accountStopwatchAction("start");
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
-  const initialStopwatchLoad = loadStopwatch().then(() => {
-    subscribeStopwatchRealtime();
+  const initialStopwatchLoad = loadStopwatch().then(cloudReachable => {
+    if (cloudReachable) {
+      subscribeStopwatchRealtime();
+      subscribeDashboardDataRealtime();
+    }
   }).catch(error => {
     console.warn("Could not reach the shared stopwatch; using the local timer:", error);
     markDashboardOffline();
@@ -1086,7 +1090,7 @@ function setupStudyStopwatch() {
     render();
   });
   function subscribeStopwatchRealtime() {
-    if (!canSyncDashboard() || sharedStopwatchChannel) return;
+    if (!canSyncDashboard() || localOnlyStopwatch || sharedStopwatchChannel) return;
     sharedStopwatchChannel = supabase.channel("coolanas-account-stopwatch-" + activeAccountId)
       .on("postgres_changes", {
         event:"*",
@@ -1139,9 +1143,11 @@ function setupStudyStopwatch() {
   window.addEventListener("online", () => {
     dashboardOfflineFallback = false;
     supabase.realtime.connect();
-    void loadStopwatch().then(() => {
-      subscribeStopwatchRealtime();
-      subscribeDashboardDataRealtime();
+    void loadStopwatch().then(cloudReachable => {
+      if (cloudReachable) {
+        subscribeStopwatchRealtime();
+        subscribeDashboardDataRealtime();
+      }
     }).catch(error => {
       markDashboardOffline();
       console.warn("Cloud stopwatch reconnect deferred:", error);
@@ -2021,7 +2027,7 @@ function subscribeDashboardDataRealtime() {
       }
     });
 }
-if (activeAccountId && canSyncDashboard()) subscribeDashboardDataRealtime();
+// Dashboard Realtime is connected only after the stopwatch confirms the cloud is reachable.
 supabase.auth.onAuthStateChange((event, nextSession) => {
   activeSession = nextSession;
   // Supabase emits SIGNED_OUT before leaveAccount's promise resolves. Redirect
