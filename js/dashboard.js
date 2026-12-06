@@ -838,6 +838,8 @@ function setupStudyStopwatch() {
     try {
       const wasRunning = Boolean(state.startedAt);
       const previousStartedAt = state.startedAt;
+      const previousCheckpointAt = analyticsCheckpointAt;
+      const storedCheckpointAt = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
       const useLocalTimer = localOnlyStopwatch || !navigator.onLine;
       // Stop the local clock before any analytics or network work. A logging
       // failure must never prevent the user from pausing/resetting the timer.
@@ -857,8 +859,7 @@ function setupStudyStopwatch() {
         catch (error) { console.warn("Could not persist local stopwatch mode:", error); }
         if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
           const end = Date.now() + serverClockOffsetMs;
-          const stored = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
-          const start = Math.max(previousStartedAt, analyticsCheckpointAt, stored);
+          const start = Math.max(previousStartedAt, previousCheckpointAt, storedCheckpointAt);
           if (end > start) {
             addIntervalToMonthly(start, end, {
               flush: false, eventPrefix: "live-" + Math.floor(previousStartedAt)
