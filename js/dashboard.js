@@ -1124,7 +1124,11 @@ function setupStudyStopwatch() {
     void window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Task sync retry failed:",error));
   });
   setInterval(render, 250);
-  return Promise.allSettled([initialStopwatchLoad, initialAnalyticsLoad]);
+  // The timer is already interactive from local state. Do not hold the
+  // dashboard's first paint open for cloud stopwatch or analytics requests.
+  void initialStopwatchLoad;
+  void initialAnalyticsLoad;
+  return Promise.resolve();
 };
 // Subjects are account-synced in stats/subjects.json.
 function setupSubjects() {
