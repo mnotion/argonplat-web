@@ -104,11 +104,13 @@ async function seedLegacyConsistencySnapshots(legacyPlan,totals){
  }
  if(changed){
   localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
-  const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_sync",records:[],snapshot:{
-   dailyConsistencySnapshots,currentDate:todayKey
-  }}});
-  if(error||data?.error)throw new Error(data?.error||error?.message||"Could not preserve existing consistency history.");
-  if(data.dailyConsistencySnapshots)dailyConsistencySnapshots=data.dailyConsistencySnapshots;
+  try{
+   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_sync",records:[],snapshot:{
+    dailyConsistencySnapshots,currentDate:todayKey
+   }}});
+   if(error||data?.error)throw new Error(data?.error||error?.message||"Could not preserve existing consistency history.");
+   if(data.dailyConsistencySnapshots)dailyConsistencySnapshots=data.dailyConsistencySnapshots;
+  }catch(error){console.warn("Legacy consistency snapshots will retry:",error);queueSnapshotSync();}
  }
 }
 async function migrateLegacyPlans(data){
@@ -196,7 +198,7 @@ function queueSnapshotSync(){
  snapshotTimer=setTimeout(async()=>{
   try{
    const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_sync",records:[],snapshot:{
-    dailyCongruencySnapshots,dailyConsistencySnapshots
+    dailyCongruencySnapshots,dailyConsistencySnapshots,currentDate:dateKey(new Date())
    }}});
    if(error||data?.error)throw new Error(data?.error||error?.message||"Snapshot sync failed.");
    if(data.dailyCongruencySnapshots)dailyCongruencySnapshots=data.dailyCongruencySnapshots;
