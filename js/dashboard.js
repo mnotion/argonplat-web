@@ -9,6 +9,10 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     experimental: {passkey: true}
   }
 });
+let dashboardOfflineFallback = false;
+const canSyncDashboard = () => navigator.onLine && !dashboardOfflineFallback;
+window.addEventListener("online", () => { dashboardOfflineFallback = false; });
+
 
 function startCoolanasPresence(session){
   if(!session?.user)return;
@@ -68,7 +72,7 @@ async function requireUsername(session) {
       session.user.user_metadata?.username || "";
   // A previously authenticated, locally cached session is sufficient to open
   // the dashboard offline; username verification can resume on reconnect.
-  if (!navigator.onLine) return;
+  if (!canSyncDashboard()) return;
   let profile = null;
   try {
     const result = await supabase.from("profiles").select("username")
@@ -769,7 +773,7 @@ function setupStudyStopwatch() {
   }
   let lastCloudAnalyticsBootstrapAt = 0;
   async function bootstrapCloudAnalytics() {
-    if (!navigator.onLine || Date.now() - lastCloudAnalyticsBootstrapAt < 30000) return;
+    if (!canSyncDashboard() || Date.now() - lastCloudAnalyticsBootstrapAt < 30000) return;
     lastCloudAnalyticsBootstrapAt = Date.now();
     try {
       await flushPendingAnalytics({
@@ -797,7 +801,8 @@ function setupStudyStopwatch() {
       localStorage.setItem(monthlyKey, JSON.stringify(monthly));
       loadContributionGraph();
     } catch (error) {
-      console.warn("Could not load/sync account study analytics:", error);
+      dashboardOfflineFallback = true;
+      console.warn("Could not load/sync account study analytics; retaining local totals:", error);
     }
   }
   function addIntervalToMonthly(start, end, {flush = true,eventPrefix="session"} = {}) {
@@ -939,12 +944,12 @@ function setupStudyStopwatch() {
     }
     stopwatchActionPending = true;
     const revision = ++stopwatchActionRevision;
+    const wasRunning = Boolean(state.startedAt);
+    const previousStartedAt = state.startedAt;
+    const previousCheckpointAt = analyticsCheckpointAt;
+    const storedCheckpointAt = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
+    const useLocalTimer = localOnlyStopwatch || !canSyncDashboard();
     try {
-      const wasRunning = Boolean(state.startedAt);
-      const previousStartedAt = state.startedAt;
-      const previousCheckpointAt = analyticsCheckpointAt;
-      const storedCheckpointAt = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
-      const useLocalTimer = localOnlyStopwatch || !navigator.onLine;
       // Stop the local clock before any analytics or network work. A logging
       // failure must never prevent the user from pausing/resetting the timer.
       if(action==="pause" && wasRunning){
@@ -1003,12 +1008,24 @@ function setupStudyStopwatch() {
       const hint = document.getElementById("subject-selection-hint");
       if (hint) hint.classList.remove("visible");
     } catch (error) {
-      console.error("Could not sync the account stopwatch terminal:", error);
-      const hint = document.getElementById("subject-selection-hint");
-      if (hint) {
-        hint.textContent = "Your personal stopwatch could not sync. Try again.";
-        hint.classList.add("visible");
+      console.warn("Shared stopwatch unavailable; preserving this action locally:", error);
+      dashboardOfflineFallback = true;
+      localOnlyStopwatch = true;
+      try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
+      if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
+        const end = Date.now() + serverClockOffsetMs;
+        const start = Math.max(previousStartedAt, previousCheckpointAt, storedCheckpointAt);
+        if (end > start) addIntervalToMonthly(start, end, {
+          flush:false, eventPrefix:"live-" + Math.floor(previousStartedAt)
+        });
+        persistAnalyticsCheckpoint(end);
+      } else if (action === "start" && !wasRunning) {
+        persistAnalyticsCheckpoint(state.startedAt);
       }
+      save();
+      render();
+      const hint = document.getElementById("subject-selection-hint");
+      if (hint) hint.classList.remove("visible");
     } finally {
       stopwatchActionPending = false;
       render();
@@ -1037,6 +1054,7 @@ function setupStudyStopwatch() {
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
   const initialStopwatchLoad = loadStopwatch().catch(error => {
     console.warn("Could not reach the shared stopwatch; using the local timer:", error);
+    dashboardOfflineFallback = true;
     localOnlyStopwatch = true;
     try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
     stopwatchReady = true;
@@ -1072,7 +1090,7 @@ function setupStudyStopwatch() {
   // and much less frequent; it must never be coupled to the display tick.
   setInterval(() => checkpointRunningSession({flush:false}), 1000);
   setInterval(() => {
-    if (navigator.onLine) void flushPendingAnalytics();
+    if (canSyncDashboard()) void flushPendingAnalytics();
   }, 30000);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) checkpointAndSync({keepalive:true});
@@ -1088,8 +1106,11 @@ function setupStudyStopwatch() {
     try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
   });
   window.addEventListener("online", () => {
+    dashboardOfflineFallback = false;
     void flushPendingAnalytics();
     void bootstrapCloudAnalytics();
+    void window.CoolanasRefreshDashboardSubjects?.().catch(error => console.warn("Subject sync retry failed:",error));
+    void window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Task sync retry failed:",error));
   });
   setInterval(render, 250);
   return Promise.allSettled([initialStopwatchLoad, initialAnalyticsLoad]);
@@ -1329,7 +1350,7 @@ function setupSubjects() {
   // on a first offline visit; a cached custom list always takes precedence.
   restoreSelection();
   window.CoolanasRefreshDashboardSubjects = async () => {
-    if (!navigator.onLine) return;
+    if (!canSyncDashboard()) return;
     const result = await subjectAction("subjects_get");
     const cloud = normalize(result.subjects);
     if (cloud && JSON.stringify(cloud) !== JSON.stringify(subjects)) {
@@ -1341,6 +1362,7 @@ function setupSubjects() {
   const subjectsInitialLoadPromise = navigator.onLine
     ? window.CoolanasRefreshDashboardSubjects().catch(error => {
         console.warn("Background subject refresh failed; keeping local subjects:", error);
+        dashboardOfflineFallback = true;
       })
     : Promise.resolve();
   return subjectsInitialLoadPromise;
@@ -1398,7 +1420,7 @@ async function persistTasks() {
     return;
   }
   saveTaskCache();
-  if (!navigator.onLine) {
+  if (!canSyncDashboard()) {
     try { localStorage.setItem("coolanas-dashboard-tasks-pending-v1:" + activeAccountId, "1"); } catch {}
     return;
   }
@@ -1698,7 +1720,7 @@ function saveTaskCache() {
 }
 async function loadTasks() {
   window.CoolanasRefreshDashboardTasks = async () => {
-    if (!navigator.onLine) return;
+    if (!canSyncDashboard()) return;
     const pendingKey = "coolanas-dashboard-tasks-pending-v1:" + activeAccountId;
     if (localStorage.getItem(pendingKey) === "1") {
       await taskAction("tasks_save", {tasks});
@@ -1720,9 +1742,11 @@ async function loadTasks() {
     tasksReady = true;
     renderTasks();
   }
-  if (navigator.onLine) {
-    void window.CoolanasRefreshDashboardTasks().catch(error =>
-      console.warn("Background task refresh failed; keeping local tasks:",error));
+  if (canSyncDashboard()) {
+    void window.CoolanasRefreshDashboardTasks().catch(error => {
+      dashboardOfflineFallback = true;
+      console.warn("Background task refresh failed; keeping local tasks:",error);
+    });
   }
 }
 // Profile loading, picture updates, and sign-out.
