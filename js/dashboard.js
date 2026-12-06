@@ -398,7 +398,7 @@ function setupStudyStopwatch() {
   } catch (error) {
     console.warn("Could not restore stopwatch display cache:", error);
   }
-  if (!navigator.onLine) {
+  if (!navigator.onLine && state.startedAt) {
     localOnlyStopwatch = true;
     try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
   }
