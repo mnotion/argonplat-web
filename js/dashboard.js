@@ -1177,7 +1177,6 @@ function setupStudyStopwatch() {
   });
   window.addEventListener("online", () => {
     dashboardOfflineFallback = false;
-    supabase.realtime.connect();
     void loadStopwatch().then(cloudReachable => {
       if (cloudReachable) {
         subscribeStopwatchRealtime();
