@@ -33,7 +33,7 @@ async function getClient() {
   if (!supabase) {
     const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
     supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: {persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+      auth: {persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}
     });
   }
   return supabase;
@@ -49,7 +49,7 @@ function validUsername(username) {
     !/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20E3]/u.test(username);
 }
 async function usernameEmail(username) {
-  const bytes = new TextEncoder().encode(username);
+  const bytes = new TextEncoder().encode(username.toLowerCase());
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
   return "u-" + hex + "@auth.coolanas.com";
