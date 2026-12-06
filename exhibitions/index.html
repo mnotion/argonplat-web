@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="canonical" href="https://argonplat.com/exhibitions/">
+  <meta charset="utf-8">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Bucket · mnotion</title>
+  <script src="/js/theme.js?v=light-default-1"></script>
+  <link rel="stylesheet" href="/css/exhibitions.css?v=top-navigation-1">
+  <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
+  <link rel="stylesheet" href="/css/site-navigation.css?v=3">
+</head>
+<body>
+
+  <header class="site-topbar">
+  <span class="site-topbar-spacer" aria-hidden="true"></span>
+  <nav class="site-navigation" aria-label="Main navigation">
+    <a href="/dashboard/" data-nav="home">Home</a>
+    <a href="/exhibitions/" data-nav="bucket" aria-current="page">Bucket</a>
+    <a href="/analytics/" data-nav="analytics">Analytics</a>
+
+  </nav>
+  <div class="site-topbar-actions global-top-controls">
+    <button id="mail-button" class="mail-button" type="button" aria-label="Open mail" aria-expanded="false" aria-controls="mail-popover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><path d="m4 7 8 6 8-6"></path></svg><span id="mail-unread-indicator" class="mail-unread-indicator" aria-hidden="true"></span></button>
+    <button id="profile-button" class="profile-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="profile-drawer"><img id="profile-avatar" alt="" hidden><span id="profile-avatar-fallback">?</span></button>
+  </div>
+</header>
+
+  <section class="mail-popover" id="mail-popover" aria-label="Mail" hidden><div class="mail-popover-head"><h2>Mail</h2><button id="mail-clear-button" class="mail-clear-button" type="button">Clear mail</button></div><div class="mail-notifications" id="mail-notifications"><p class="mail-empty">Loading mail…</p></div></section>
+  <div class="profile-backdrop" id="profile-backdrop" hidden></div>
+  <aside class="profile-drawer" id="profile-drawer" aria-label="Account menu" aria-hidden="true">
+    <div class="profile-drawer-head"><div class="profile-identity"><img id="drawer-avatar" alt="" hidden><span id="drawer-avatar-fallback">?</span><div><strong id="profile-name">Account</strong><small id="profile-email"></small></div></div><button class="close-button" id="profile-close" type="button" aria-label="Close">×</button></div>
+    <nav class="profile-actions">
+      <button id="change-pfp" type="button">Change profile picture</button><button id="remove-pfp" type="button" hidden>Remove profile picture</button>
+      <button class="menu-item" id="change-account" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m-3-3h6"/></svg><span>Change account</span></button><button class="menu-item" id="profile-settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.8Z"/></svg><span>Settings</span></button><button id="theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="profile-signout" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Sign out</span></button>
+    </nav><input id="profile-picture-input" type="file" accept="image/*" hidden>
+  </aside>
+
+  <main aria-label="Bucket">
+    <input id="file-picker" type="file" multiple style="position:fixed;left:-10000px;width:1px;height:1px;opacity:0">
+    <input id="folder-picker" type="file" webkitdirectory multiple style="position:fixed;left:-10000px;width:1px;height:1px;opacity:0">
+    <section class="exhibitions-header" id="exhibitions-header"><div><h1 id="bucket-title">Bucket • Calculating storage…</h1></div><form id="exhibition-create-form"><input id="exhibition-name" type="text" maxlength="180" placeholder="e.g. Maths" aria-label="Exhibition name" required><button type="submit" id="exhibition-create-button">Add bucket</button></form><p class="exhibition-error" id="exhibition-error" role="status"></p></section>
+    <div class="files-toolbar" id="files-toolbar" hidden><button class="crumb-button" id="back-folder" type="button">← Back</button><span class="crumb-current" id="current-folder"></span></div>
+    <div class="files-list" id="files-list" role="list" aria-label="Files and folders"></div>
+    <section class="shared-buckets" id="shared-buckets" hidden aria-labelledby="shared-buckets-title"><div class="shared-buckets-divider"></div><h2 id="shared-buckets-title">Shared buckets</h2><h3 class="shared-buckets-subtitle">Shared with you</h3><div class="shared-buckets-grid" id="shared-buckets-list"><p class="shared-bucket-empty">Loading shared buckets…</p></div><h3 class="shared-buckets-subtitle" id="shared-by-you-title" hidden>Shared by you</h3><div class="shared-buckets-grid" id="shared-by-you-list"></div><p class="shared-buckets-feedback" id="shared-buckets-feedback" role="status" aria-live="polite"></p></section>
+  </main>
+  <div class="drop-hint" id="drop-hint" hidden>Drop files or folders to add them</div>
+  <div class="selection-marquee" id="selection-marquee" hidden></div>
+  <div class="selection-actions" id="selection-actions" hidden>
+    <button class="selection-action danger" id="selection-delete" type="button">Delete</button>
+    <button class="selection-action" id="selection-recolour" type="button">Recolour</button>
+    <div class="selection-colors" id="selection-colors" hidden>
+      <button class="selection-color" type="button" data-color="#e6b325" aria-label="Yellow" title="Yellow" style="--swatch:#e6b325"></button>
+      <button class="selection-color" type="button" data-color="#3b82f6" aria-label="Blue" title="Blue" style="--swatch:#3b82f6"></button>
+      <button class="selection-color" type="button" data-color="#22a06b" aria-label="Green" title="Green" style="--swatch:#22a06b"></button>
+      <button class="selection-color" type="button" data-color="#a855f7" aria-label="Purple" title="Purple" style="--swatch:#a855f7"></button>
+      <button class="selection-color" type="button" data-color="#ef4444" aria-label="Red" title="Red" style="--swatch:#ef4444"></button>
+      <button class="selection-color" type="button" data-color="#6b7280" aria-label="Gray" title="Gray" style="--swatch:#6b7280"></button>
+    </div>
+  </div>
+  <div class="upload-overlay" id="upload-overlay" hidden aria-live="polite" aria-busy="true"><div class="upload-card"><div class="upload-spinner" aria-hidden="true"></div><p class="upload-title" id="upload-title">Uploading files</p><p class="upload-detail" id="upload-detail">Preparing…</p><div class="upload-progress"><div class="upload-progress-bar" id="upload-progress-bar"></div></div><div class="upload-actions"><button id="upload-minimise" type="button">Minimise</button><button id="upload-cancel" type="button">Cancel upload</button></div></div></div><button class="upload-mini" id="upload-mini" type="button" hidden aria-label="Show upload progress"><span>Uploading</span><span class="upload-mini-track"><span class="upload-mini-bar" id="upload-mini-bar"></span></span><strong id="upload-mini-percent">0%</strong></button>
+  <div class="file-viewer" id="file-viewer" hidden><section class="viewer-panel"><header class="viewer-head"><strong id="viewer-title"></strong><a class="viewer-download" id="viewer-download" hidden>Download</a><button class="viewer-close" id="viewer-close" type="button" aria-label="Close">×</button></header><div class="viewer-content" id="viewer-content"></div></section></div>
+  <div class="confirm-overlay" id="card-settings-overlay" hidden>
+    <section class="confirm-panel card-settings-panel" role="dialog" aria-modal="true" aria-labelledby="card-settings-title">
+      <div class="settings-header"><div><h2 id="card-settings-title">Card settings</h2></div><button class="close-button" id="card-settings-close" type="button" aria-label="Close">×</button></div>
+      <div class="settings-accordion">
+        <details class="settings-section" id="folder-color-section">
+          <summary><span class="settings-section-title">Folder colour</span></summary>
+          <div class="settings-section-content">
+            <div class="color-options" id="folder-color-options">
+              <button type="button" class="color-choice" data-color="#e6b325" aria-label="Yellow" title="Yellow" style="--swatch:#e6b325"></button>
+              <button type="button" class="color-choice" data-color="#3b82f6" aria-label="Blue" title="Blue" style="--swatch:#3b82f6"></button>
+              <button type="button" class="color-choice" data-color="#22a06b" aria-label="Green" title="Green" style="--swatch:#22a06b"></button>
+              <button type="button" class="color-choice" data-color="#a855f7" aria-label="Purple" title="Purple" style="--swatch:#a855f7"></button>
+              <button type="button" class="color-choice" data-color="#ef4444" aria-label="Red" title="Red" style="--swatch:#ef4444"></button>
+              <button type="button" class="color-choice" data-color="#6b7280" aria-label="Gray" title="Gray" style="--swatch:#6b7280"></button>
+            </div>
+          </div>
+        </details>
+        <details class="settings-section" id="tag-section">
+          <summary><span class="settings-section-title">Tag</span></summary>
+          <div class="settings-section-content"><input class="search-input" id="card-tag-input" type="text" maxlength="32" placeholder="Add a tag"></div>
+        </details>
+        <details class="settings-section settings-danger-section" id="delete-section">
+          <summary><span class="settings-section-title">Delete item</span></summary>
+          <div class="settings-section-content"><p class="settings-delete-copy">This will delete this item and its contents, if it is a folder.</p><button class="confirm-button danger" id="card-settings-delete" type="button">Delete item</button></div>
+        </details>
+      </div>
+      <div class="settings-footer"><button class="confirm-button" id="card-settings-cancel" type="button">Done</button></div>
+    </section>
+  </div>
+  <div class="confirm-overlay" id="confirm-overlay" hidden><section class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"><h2 class="confirm-title" id="confirm-title">Delete item?</h2><p class="confirm-message" id="confirm-message"></p><div class="confirm-actions"><button class="confirm-button" id="confirm-cancel" type="button">Cancel</button><button class="confirm-button danger" id="confirm-delete" type="button">Delete</button></div></section></div>
+  <aside class="bucket-share-panel" id="bucket-share-panel" aria-label="Share bucket" hidden>
+    <div class="share-panel-head"><h2 id="bucket-share-title">Share bucket</h2><button class="close-button" id="bucket-share-close" type="button" aria-label="Close">×</button></div>
+    <p class="share-panel-bucket" id="bucket-share-name"></p>
+    <input class="search-input" id="bucket-share-search" type="search" placeholder="Search Coolanas users…" autocomplete="off">
+    <ul class="share-user-list" id="bucket-share-users"><li class="shared-bucket-empty">Loading users…</li></ul>
+    <h3 class="share-panel-section-title">Shared access</h3>
+    <ul class="share-access-list" id="bucket-share-access-list"></ul>
+    <p class="share-panel-feedback" id="bucket-share-feedback" role="status" aria-live="polite"></p>
+  </aside>
+  <div class="confirm-overlay" id="share-confirm-overlay" hidden>
+    <section class="confirm-panel share-confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="share-confirm-title">
+      <h2 class="confirm-title" id="share-confirm-title">Share bucket?</h2>
+      <p class="confirm-message" id="share-confirm-message"></p>
+      <div class="confirm-actions"><button class="confirm-button" id="share-confirm-cancel" type="button">Cancel</button><button class="confirm-button primary" id="share-confirm-submit" type="button">Share bucket</button></div>
+    </section>
+  </div>
+  <section class="panel" id="search-panel" aria-label="Search" hidden>
+    <div class="panel-heading"><h2>Search</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
+    <input class="search-input" id="files-search-input" type="search" placeholder="Search files in this folder…" autocomplete="off">
+  </section>
+  <section class="panel" id="menu-panel" aria-label="Menu" hidden>
+    <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
+    <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
+  </section>
+  <script type="module" src="/js/exhibitions.js?v=username-profile-identity-5"></script>
+</body>
+</html>
