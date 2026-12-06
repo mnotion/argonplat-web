@@ -72,31 +72,20 @@ function readCachedAuthSession() {
 }
 async function getDashboardSession() {
   const cached = readCachedAuthSession();
-  if (!navigator.onLine) {
-    if (cached) markDashboardOffline();
+  if (cached) {
+    // The local Supabase session is enough to paint this account's cached
+    // dashboard. Refresh tokens in the background instead of holding the
+    // navigation loader behind an auth/network round trip.
+    if (!navigator.onLine) markDashboardOffline();
+    else supabase.auth.getSession().then(({error}) => {
+      if (error) console.warn("Session refresh deferred:", error.message);
+    }).catch(error => console.warn("Session refresh deferred:", error));
     return cached;
   }
-  let timeoutId;
-  try {
-    const result = await Promise.race([
-      supabase.auth.getSession(),
-      new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(
-          new Error("Session refresh timed out; using the locally saved account.")), 2500);
-      })
-    ]);
-    if (result.error) throw result.error;
-    return result.data.session || cached;
-  } catch (error) {
-    if (cached) {
-      markDashboardOffline();
-      console.warn("Using the locally saved account session:", error.message);
-      return cached;
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  if (!navigator.onLine) return null;
+  const {data, error} = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session || null;
 }
 function validateUsername(value) {
   const length = [...value].length;
