@@ -131,7 +131,14 @@
     </nav>
     <input id="profile-picture-input" type="file" accept="image/*" hidden>
   </aside>
-  <form id="username-form" hidden style="display:none;margin:18px auto;max-width:420px;padding:16px;border:1px solid #e5e5e5;border-radius:12px"><label for="username-input" style="display:block;margin-bottom:8px;font-weight:600">Choose your username</label><input id="username-input" type="text" minlength="4" maxlength="100" autocomplete="username" required style="width:100%;height:44px;padding:0 12px;border:1px solid #ccc;border-radius:8px;font:inherit"><p style="margin:8px 0;color:#666;font-size:12px">4–100 characters. No spaces or emojis. Other characters are allowed.</p><p id="username-error" role="status" style="font-size:12px;color:#a00000"></p><button id="username-submit" type="submit" style="padding:10px 16px;border:1px solid #111;border-radius:9px;background:#111;color:#fff;cursor:pointer">Save username</button></form>
+  
+
+  <div class="username-modal" id="username-modal" hidden>
+    <section class="username-dialog" role="dialog" aria-modal="true" aria-labelledby="username-title" aria-describedby="username-help">
+      <h2 id="username-title">Choose your username</h2>
+      <form id="username-form"><input id="username-input" type="text" minlength="4" maxlength="100" autocomplete="username" required><p id="username-help" class="username-help">4–100 characters. No spaces or emojis. Other characters are allowed.</p><p id="username-error" class="username-error" role="status"></p><button id="username-submit" type="submit" class="username-submit">>Save username</button></form>
+    </section>
+  </div>
 
   <section class="panel" id="search-panel" aria-label="Search" hidden>
     <div class="panel-heading"><h2>Search</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
