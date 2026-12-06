@@ -2599,3 +2599,18 @@ html.dark-mode #study-view-daily .daily-selected-tasks .calendar-tasks-empty-slo
 }
 html.dark-mode .weekly-consistency-summary span {color:#aab2bf}
 html.dark-mode .weekly-consistency-summary strong {color:#b8d1f5}
+
+
+/* Weekly subject labels are visually linked to their corresponding totals. */
+.period-pie-layout-connected .period-pie-details {
+  display:grid;
+  grid-template-columns:minmax(0,auto) minmax(18px,1fr) auto;
+  align-items:center;
+  column-gap:10px;
+}
+.period-pie-connector {
+  display:block;
+  width:100%;
+  border-top:1px solid currentColor;
+  opacity:.22;
+}
