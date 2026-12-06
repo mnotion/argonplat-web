@@ -2121,3 +2121,15 @@ body.timer-running .study-stopwatch-actions button {
   pointer-events:auto!important;
   touch-action:manipulation!important;
 }
+
+
+/* Keep the fixed stopwatch above the dashboard stacking context so its
+   buttons remain real pointer targets in every timer state. */
+.study-stopwatch {
+  z-index: 50;
+  pointer-events: auto;
+}
+.study-stopwatch-actions,
+.study-stopwatch-actions button {
+  pointer-events: auto;
+}
