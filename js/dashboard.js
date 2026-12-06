@@ -1794,7 +1794,7 @@ if (activeAccountId) localStorage.removeItem("coolanas-study-pending-analytics-v
 if (activeAccountId) {
   supabase.channel("coolanas-dashboard-data-" + activeAccountId)
     .on("postgres_changes", {
-      event:"UPDATE", schema:"public", table:"coolanas_dashboard_data",
+      event:"*", schema:"public", table:"coolanas_dashboard_data",
       filter:"user_id=eq." + activeAccountId
     }, () => {
       window.CoolanasRefreshDashboardSubjects?.().catch(error => console.warn("Realtime subject refresh failed:",error));
