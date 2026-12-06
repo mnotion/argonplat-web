@@ -783,9 +783,10 @@ function setupStudyStopwatch() {
     if (!canSyncDashboard() || Date.now() - lastCloudAnalyticsBootstrapAt < 30000) return;
     lastCloudAnalyticsBootstrapAt = Date.now();
     try {
-      await flushPendingAnalytics({
+      const queuedSync = await flushPendingAnalytics({
         includeSnapshot:localStorage.getItem(migrationKey) !== "1"
       });
+      if (queuedSync?.success === false) return;
       const {data,error} = await supabase.functions.invoke("coolanas-files-b2", {
         body:{action:"analytics_get"}
       });
@@ -795,8 +796,18 @@ function setupStudyStopwatch() {
         !Array.isArray(data.dailySubjects) ? data.dailySubjects : {};
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
+      const localDaily = readDaily();
+      for (const [date,value] of Object.entries(localDaily))
+        daily[date] = Math.max(0, Number(daily[date]) || 0, Number(value) || 0);
       localStorage.setItem(dailyKey, JSON.stringify(daily));
-      localStorage.setItem("coolanas-study-daily-subjects-v1:" + activeAccountId, JSON.stringify(dailySubjects));
+      const dailySubjectsKey = "coolanas-study-daily-subjects-v1:" + activeAccountId;
+      const localSubjects = (() => { try { return JSON.parse(localStorage.getItem(dailySubjectsKey) || "{}"); } catch { return {}; } })();
+      for (const [date,subjects] of Object.entries(localSubjects)) {
+        if (!dailySubjects[date] || typeof dailySubjects[date] !== "object") dailySubjects[date] = {};
+        for (const [subject,value] of Object.entries(subjects || {}))
+          dailySubjects[date][subject] = Math.max(0, Number(dailySubjects[date][subject]) || 0, Number(value) || 0);
+      }
+      localStorage.setItem(dailySubjectsKey, JSON.stringify(dailySubjects));
       localStorage.setItem("coolanas-study-daily-hours-v1:" + activeAccountId, JSON.stringify(dailyHours));
       const monthly = {};
       for (const [date,duration] of Object.entries(daily)) {
