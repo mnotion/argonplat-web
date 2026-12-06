@@ -540,7 +540,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
             });
           });
         }
