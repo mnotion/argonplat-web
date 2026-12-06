@@ -1709,7 +1709,7 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   if(subjectBox)appendPeriodSubjectPie(subjectBox,subjects);
   const taskHost=$("daily-selected-tasks");
   if(taskHost){
-    let taskHeading=taskHost.querySelector(":scope > h4");
+    let taskHeading=taskHost.querySelector("h4");
     if(!taskHeading){
       taskHeading=document.createElement("h4");
       taskHeading.textContent="Task planner";
@@ -1717,10 +1717,17 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
     const taskSection=$("calendar-details-content")?.querySelector(".calendar-tasks-section");
     // Reparent only when a freshly rendered task section exists. Timer ticks
     // update the surrounding analytics without clearing the live task controls.
-    if(taskSection && taskSection.parentElement!==taskHost)
-      taskHost.replaceChildren(taskHeading,taskSection);
-    else if(taskHeading.parentElement!==taskHost)
+    if(taskSection && taskSection.parentElement!==taskHost){
+      const pastHeading=taskSection.querySelector(".calendar-past-tasks-heading");
+      if(pastHeading){
+        pastHeading.prepend(taskHeading);
+        taskHost.replaceChildren(taskSection);
+      }else{
+        taskHost.replaceChildren(taskHeading,taskSection);
+      }
+    }else if(taskHeading.parentElement!==taskHost&&!taskHost.contains(taskHeading)){
       taskHost.prepend(taskHeading);
+    }
   }
   const score=$("daily-selected-congruency"),caption=$("daily-selected-congruency-caption"),todayKey=calendarDateKey(new Date());
   if(dateKey>todayKey){score.textContent="—";caption.textContent="Congruency will be available after the planned time has passed.";}
