@@ -910,7 +910,11 @@ function setupStudyStopwatch() {
     }
   }
   function render() {
-    timeEl.textContent = format(elapsedNow());
+    const displayTime = format(elapsedNow());
+    // Keep the text node stable so the 250ms render loop never replaces the
+    // pointer target while the user is pressing the timer digits.
+    if (timeEl.firstChild) timeEl.firstChild.nodeValue = displayTime;
+    else timeEl.textContent = displayTime;
     const running = Boolean(state.startedAt);
     const paused = !running && state.elapsed > 0;
     const statusHint = document.getElementById("subject-selection-hint");
