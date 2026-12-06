@@ -415,7 +415,6 @@ Deno.serve(async (req) => {
         return json(200,{success:true,settings:initial.settings_json,created:false,legacyImportPending:true});
       }
       return await withAnalyticsWriteLock(async () => {
-        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const row = await readAccountSyncRow();
         if (row?.settings_b2_migrated === true && isRecord(row.settings_json)) {
           let mirrorPending = row.settings_b2_mirror_pending === true;
@@ -615,6 +614,7 @@ Deno.serve(async (req) => {
         return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0,10) === value;
       };
       return await withAnalyticsWriteLock(async () => {
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const row = await readAccountSyncRow();
         let saved = normaliseAnalyticsDoc(row?.analytics_json);
         let migrated = row?.analytics_b2_migrated === true;
