@@ -2644,7 +2644,7 @@ supabase.channel("coolanas-analytics-stopwatch-" + session.user.id)
 setInterval(()=>{if(document.visibilityState==="visible")void refreshAnalyticsStopwatch();},30000);
 supabase.channel("coolanas-analytics-data-" + session.user.id)
   .on("postgres_changes", {
-    event:"UPDATE",schema:"public",table:"coolanas_dashboard_data",
+    event:"*",schema:"public",table:"coolanas_dashboard_data",
     filter:"user_id=eq." + session.user.id
   }, () => {
     void loadCloudAnalytics();
