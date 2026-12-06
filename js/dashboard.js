@@ -1091,6 +1091,20 @@ function setupStudyStopwatch() {
     }
   }
   // The timer digits are the sole start/pause/resume control.
+  function enterStopwatchFullscreen() {
+    if (document.fullscreenElement) return;
+    const root = document.documentElement;
+    if (root.requestFullscreen) {
+      const request = root.requestFullscreen();
+      if (request?.catch) request.catch(error => console.warn("Fullscreen unavailable:", error));
+    }
+  }
+  function exitStopwatchFullscreen() {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      const request = document.exitFullscreen();
+      if (request?.catch) request.catch(error => console.warn("Could not exit fullscreen:", error));
+    }
+  }
   async function activateStopwatch() {
     if (stopwatchActionPending) return;
     if (state.startedAt) {
@@ -1108,6 +1122,9 @@ function setupStudyStopwatch() {
       }
       return;
     }
+    // Request fullscreen directly inside the timer click gesture, before any
+    // asynchronous Supabase work can consume the browser's user activation.
+    enterStopwatchFullscreen();
     await accountStopwatchAction("start");
   }
   timeEl.setAttribute("tabindex", "0");
@@ -1126,7 +1143,10 @@ function setupStudyStopwatch() {
       void activateStopwatch();
     }
   });
-  resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
+  resetButton.addEventListener("click", () => {
+    exitStopwatchFullscreen();
+    void accountStopwatchAction("reset");
+  });
   const initialStopwatchLoad = loadStopwatch().then(cloudReachable => {
     if (cloudReachable) {
       subscribeStopwatchRealtime();
