@@ -376,6 +376,26 @@ function setupStudyStopwatch() {
   }
   let serverClockOffsetMs = 0;
   let sharedStopwatchChannel = null, sharedStopwatchSyncing = false, stopwatchReady = false;
+  const analyticsCheckpointKey="coolanas-study-analytics-checkpoint-v1:"+activeAccountId;
+  let analyticsCheckpointAt=Number(localStorage.getItem(analyticsCheckpointKey))||0;
+  function persistAnalyticsCheckpoint(value){
+    analyticsCheckpointAt=Number(value)||0;
+    try{
+      if(analyticsCheckpointAt>0)localStorage.setItem(analyticsCheckpointKey,String(analyticsCheckpointAt));
+      else localStorage.removeItem(analyticsCheckpointKey);
+    }catch(error){console.warn("Could not persist the live study checkpoint:",error);}
+  }
+  function checkpointRunningSession({flush=true,keepalive=false}={}){
+    if(!state.startedAt)return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
+    const now=Date.now()+serverClockOffsetMs;
+    const stored=Number(localStorage.getItem(analyticsCheckpointKey))||0;
+    const start=Math.max(state.startedAt,analyticsCheckpointAt,stored);
+    if(now-start>=750){
+      addIntervalToMonthly(start,now,{flush:false});
+      persistAnalyticsCheckpoint(now);
+    }
+    return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
+  }
   const monthlyKey = "coolanas-study-monthly-time-v1:" + activeAccountId;
   function readMonthly() {
     try {
@@ -697,7 +717,16 @@ function setupStudyStopwatch() {
     const serverNow = row.server_now ? Date.parse(row.server_now) : NaN;
     if (Number.isFinite(serverNow)) serverClockOffsetMs = serverNow - Date.now();
     state.elapsed = Math.max(0, Number(row.elapsed_ms) || 0);
-    state.startedAt = row.started_at ? Date.parse(row.started_at) : null;
+    const nextStartedAt=row.started_at?Date.parse(row.started_at):null;
+    if(nextStartedAt){
+      if(!state.startedAt||state.startedAt!==nextStartedAt){
+        const savedCheckpoint=Number(localStorage.getItem(analyticsCheckpointKey))||0;
+        persistAnalyticsCheckpoint(savedCheckpoint>=nextStartedAt&&savedCheckpoint<=Date.now()+serverClockOffsetMs+5000?savedCheckpoint:nextStartedAt);
+      }
+    }else{
+      persistAnalyticsCheckpoint(0);
+    }
+    state.startedAt=nextStartedAt;
     state.version = Math.max(0, Number(row.version) || 0);
     save();
     render();
@@ -719,6 +748,8 @@ function setupStudyStopwatch() {
     toggleButton.disabled = true;
     resetButton.disabled = true;
     try {
+      if((action==="pause"||action==="reset")&&state.startedAt)
+        await checkpointRunningSession({flush:false});
       const {data, error} = await supabase.rpc(
           "coolanas_account_stopwatch_action", {p_action:action});
       if (error) throw error;
@@ -727,12 +758,12 @@ function setupStudyStopwatch() {
       if (row.action_changed && row.previous_started_at && row.server_now) {
         const intervalStart = Date.parse(row.previous_started_at);
         const intervalEnd = Date.parse(row.server_now);
-        if (Number.isFinite(intervalStart) && Number.isFinite(intervalEnd) &&
-            intervalEnd > intervalStart) {
-          addIntervalToMonthly(intervalStart, intervalEnd);
-        }
+        const tailStart=Math.max(intervalStart,analyticsCheckpointAt||intervalStart);
+        if (Number.isFinite(tailStart) && Number.isFinite(intervalEnd) && intervalEnd > tailStart)
+          addIntervalToMonthly(tailStart,intervalEnd,{flush:false});
       }
       await applyStopwatchRow(row);
+      void flushPendingAnalytics();
       const hint = document.getElementById("subject-selection-hint");
       if (hint) hint.classList.remove("visible");
     } catch (error) {
@@ -792,16 +823,14 @@ function setupStudyStopwatch() {
   render();
   void bootstrapCloudAnalytics();
   function checkpointAndSync({keepalive = false} = {}) {
-    // Timer time is recorded once by the terminal when a running session is
-    // paused or reset. This only flushes already-queued analytics records.
-    return flushPendingAnalytics({keepalive});
+    return checkpointRunningSession({keepalive});
   }
   window.CoolanasAnalyticsSync = {
     checkpointAndFlush:() => checkpointAndSync(),
     flush:() => flushPendingAnalytics()
   };
   // Flush queued analytics regularly and when the app is backgrounded.
-  setInterval(() => checkpointAndSync(), 15000);
+  setInterval(() => checkpointAndSync(), 1000);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) checkpointAndSync({keepalive:true});
     else {
