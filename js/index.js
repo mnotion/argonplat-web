@@ -9,6 +9,25 @@ const loginButton = document.getElementById("login-submit");
 const signupButton = document.getElementById("signup-submit");
 const googleButton = document.getElementById("google-login");
 const discordButton = document.getElementById("discord-login");
+
+// Roll the "o" digit up by one with a small bounce once per second.
+const counterReel = document.querySelector(".argon-counter-reel");
+if (counterReel && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  let counterValue = 0;
+  counterReel.addEventListener("transitionend", event => {
+    if (event.propertyName !== "transform" || counterValue !== 10) return;
+    counterReel.classList.add("is-resetting");
+    counterReel.style.transform = "translateY(0)";
+    counterValue = 0;
+    void counterReel.offsetHeight;
+    counterReel.classList.remove("is-resetting");
+  });
+  window.setInterval(() => {
+    if (counterValue >= 10) return;
+    counterValue += 1;
+    counterReel.style.transform = `translateY(-${counterValue}em)`;
+  }, 1000);
+}
 let supabase;
 async function getClient() {
   if (!supabase) {
