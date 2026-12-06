@@ -311,14 +311,6 @@ function renderHeatmap(hours,peak){
   cell.title=String(hour).padStart(2,"0")+":00 · "+Math.round(value/60000)+"m";host.append(cell);
  }
 }
-function renderDailyScore(hours){
- const value=$("settings-daily-congruency-value"),caption=$("settings-daily-congruency-caption"),key=dateKey(selectedDate),todayKey=dateKey(new Date());
- if(key>todayKey){value.textContent="—";caption.textContent="Congruency will be available after the planned time has passed.";return;}
- const saved=getSavedDailyScore(key),score=saved!==null?saved:scoreDaily(key);
- if(score===null){value.textContent="—";caption.textContent="Add hourly targets to calculate congruency.";return;}
- value.textContent=score+"%";caption.textContent=saved!==null?"Final daily result · preserved":"Live congruency for this date.";
- if(key<todayKey)saveDailySnapshotIfMissing(key,score);
-}
 function weeklySelection(event){
  const p=graphPoint(event,$("settings-weekly-sessions-chart"),weeklyGraph);if(!p)return null;
  const g=weeklyGraph,plotW=g.width-g.left-g.right,step=plotW/7;
