@@ -230,7 +230,7 @@ function renderDaily(){
  $("settings-daily-plan-toggle").disabled=readOnly;
  $("settings-daily-plan-chart").style.pointerEvents=readOnly?"none":"auto";
  const status=$("settings-daily-plan-status");
- if(status)status.textContent=readOnly?"Past plans are preserved and cannot be changed.":key>todayKey?"This plan takes effect on the selected date and continues into the future.":"Changes take effect from the next minute; earlier minutes remain unchanged.";
+ if(status)status.textContent="";
  renderHeatmap(hours,peak);renderDailyScore(hours);
 }
 function renderHeatmap(hours,peak){
