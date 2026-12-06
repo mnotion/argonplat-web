@@ -3,7 +3,7 @@
 // Sign-in check and analytics page setup.
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-let analyticsLoadingToken = null;
+let analyticsLoadingToken = window.CoolanasLoading?.begin("analytics") ?? null;
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -88,7 +88,6 @@ const analyticsBucketCacheKey = accountKey("coolanas-analytics-bucket-cache-v1")
 const hasAnalyticsStartupCache =
   localStorage.getItem(accountKey("coolanas-study-monthly-time-v1")) !== null &&
   localStorage.getItem(analyticsBucketCacheKey) !== null;
-if (!hasAnalyticsStartupCache) analyticsLoadingToken = window.CoolanasLoading?.begin("analytics");
 supabase.auth.onAuthStateChange((event, nextSession) => {
   if (event === "SIGNED_OUT") { location.replace("/"); return; }
   if ((nextSession?.user?.id || null) !== session.user.id) location.reload();
@@ -1431,7 +1430,8 @@ async function loadCalendarSubjectColours() {
       localStorage.setItem(calendarSubjectColoursCacheKey,JSON.stringify(next));
     } catch(error){console.warn("Could not refresh subject colours:",error);}
   };
-  if(hasCache){void refresh();return;}
+  // Keep the navigation loader active until the cloud reconciliation has
+  // completed, even when cached values were available for the first render.
   await refresh();
 }
 async function loadCalendarTasks() {
@@ -1451,7 +1451,8 @@ async function loadCalendarTasks() {
       renderCalendarDetails();
     } catch(error){console.warn("Could not refresh calendar tasks:",error);}
   };
-  if(calendarTasksLoaded){void refresh();return;}
+  // Cached tasks are retained underneath the transition screen until the
+  // authoritative task list has been checked.
   await refresh();
 }
 async function saveCalendarDaySnapshot(date, tasks, locked = false) {
@@ -2574,10 +2575,7 @@ async function loadBuckets(){
   let cached=null;
   try{cached=JSON.parse(localStorage.getItem(analyticsBucketCacheKey)||"null");}catch{}
   const cacheApplied=applyAnalyticsBucketCache(cached);
-  if(cacheApplied){
-    void refreshAnalyticsBuckets();
-    return;
-  }
+  // A cache hit is not a completed navigation: wait for the bucket sync too.
   await refreshAnalyticsBuckets();
 }
 
@@ -2593,8 +2591,8 @@ const initialAnalyticsLoads=Promise.allSettled([
   loadBuckets(),
   initialAnalyticsMailLoad
 ]);
-if(hasAnalyticsStartupCache) initialAnalyticsLoads.finally(() => window.CoolanasLoading?.end(analyticsLoadingToken));
-else { await initialAnalyticsLoads; window.CoolanasLoading?.end(analyticsLoadingToken); }
+await initialAnalyticsLoads;
+window.CoolanasLoading?.end(analyticsLoadingToken);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void loadCalendarTasks().then(renderCalendarDetails); });
 window.addEventListener("focus", () => { void loadCalendarTasks().then(renderCalendarDetails); });
 setInterval(() => {
