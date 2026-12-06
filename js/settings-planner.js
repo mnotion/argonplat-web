@@ -355,6 +355,7 @@ function renderConsistency(){
   return score;
  }).filter(value=>value!==null);
  const value=$("settings-weekly-consistency-value"),caption=$("settings-weekly-consistency-caption");
+ if(!value)return;
  if(!scores.length){value.textContent="y%";caption.textContent="";return;}
  const mean=Math.round(scores.reduce((sum,v)=>sum+v,0)/scores.length);value.textContent=mean===0?"y%":mean+"%";
  caption.textContent="";
