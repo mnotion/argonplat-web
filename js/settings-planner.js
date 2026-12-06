@@ -89,11 +89,36 @@ async function savePlanVersion(type,plan,effectiveDate,baseline=false){
   return false;
  }
 }
+async function seedLegacyCongruencySnapshots(legacyDates,legacyPlan,totals){
+ const today=localMidnight(new Date()),todayKey=dateKey(today);
+ const dates=Object.keys(totals||{}).filter(key=>/^\\d{4}-\\d{2}-\\d{2}$/.test(key)&&key<todayKey).sort();
+ if(!dates.length||!legacyPlan)return;
+ const first=dateFromKey(dates[0]);first.setDate(1);
+ let changed=false,guard=0;
+ for(let date=new Date(first);date<today&&guard++<3660;date.setDate(date.getDate()+1)){
+  const key=dateKey(date);if(dailyCongruencySnapshots[key])continue;
+  const plan=normaliseDaily(legacyDates?.[key])||legacyPlan;
+  if(!plan.values.some(value=>value>0))continue;
+  const score=scoreDaily(key,plan);
+  if(score!==null){dailyCongruencySnapshots[key]={score,recordedAt:"legacy-cutover"};changed=true;}
+ }
+ if(changed){
+  localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+  try{
+   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_sync",records:[],snapshot:{
+    dailyCongruencySnapshots,currentDate:todayKey
+   }}});
+   if(error||data?.error)throw new Error(data?.error||error?.message||"Could not preserve existing congruency history.");
+   if(data.dailyCongruencySnapshots)dailyCongruencySnapshots=data.dailyCongruencySnapshots;
+  }catch(error){console.warn("Legacy congruency snapshots will retry:",error);queueSnapshotSync();}
+ }
+}
 async function seedLegacyConsistencySnapshots(legacyPlan,totals){
  const today=localMidnight(new Date()),todayKey=dateKey(today);
  const dates=Object.keys(totals||{}).filter(key=>/^\d{4}-\d{2}-\d{2}$/.test(key)&&key<todayKey).sort();
  if(!dates.length)return;
- const first=dateFromKey(dates[0]),sessionMs=Math.max(1,Number(legacyPlan.sessionMinutes)||60)*60000;
+ const first=dateFromKey(dates[0]);first.setDate(1);
+ const sessionMs=Math.max(1,Number(legacyPlan.sessionMinutes)||60)*60000;
  let changed=false,guard=0;
  for(let date=new Date(first);date<today&&guard++<3660;date.setDate(date.getDate()+1)){
   const key=dateKey(date);if(dailyConsistencySnapshots[key])continue;
@@ -117,7 +142,9 @@ async function migrateLegacyPlans(data){
  const today=localMidnight(new Date()),todayKey=dateKey(today);
  if(!dailyPlanVersions.length){
   const legacyDates=readJSON(dailyDatePlansKey,{});
-  const baseline=normaliseDaily(legacyDates[todayKey])||normaliseDaily(data.dailyPlan)||normaliseDaily(readJSON(dailyPlanKey,null));
+  const legacyDaily=normaliseDaily(data.dailyPlan)||normaliseDaily(readJSON(dailyPlanKey,null));
+  await seedLegacyCongruencySnapshots(legacyDates,legacyDaily,data.daily||{});
+  const baseline=normaliseDaily(legacyDates[todayKey])||legacyDaily;
   if(baseline&&(baseline.locked||baseline.values.some(v=>v>0))){
    if(!await savePlanVersion("daily",baseline,today,true))return;
   }
