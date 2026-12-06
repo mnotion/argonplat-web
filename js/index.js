@@ -9,7 +9,6 @@ const loginButton = document.getElementById("login-submit");
 const signupButton = document.getElementById("signup-submit");
 const googleButton = document.getElementById("google-login");
 const discordButton = document.getElementById("discord-login");
-document.getElementById("greeting").textContent = "argonapp";
 let supabase;
 async function getClient() {
   if (!supabase) {
