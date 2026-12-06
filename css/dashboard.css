@@ -2600,3 +2600,13 @@ body.timer-focus .study-stopwatch-reset-option {
 /* Nudge subject chips upward slightly without changing their spacing. */
 .study-subjects {top:calc(50% + 127px)!important}
 body.timer-paused #study-subjects {top:calc(50% + 162px)!important}
+
+
+/* The stopwatch panel itself is the moving object during focus transitions. */
+.study-stopwatch {
+  transform-origin:50% 50%;
+  will-change:transform;
+}
+@media(prefers-reduced-motion:reduce) {
+  .study-stopwatch {will-change:auto}
+}
