@@ -57,7 +57,7 @@ function renderPlannerSaveState(message=""){
  if(!button||!label||!status)return;
  button.dataset.state=plannerSaving?"saving":hasPlannerDrafts()?"dirty":"saved";
  button.disabled=plannerSaving||!hasPlannerDrafts();
- label.textContent=plannerSaving?"Saving…":"Save";
+ label.textContent=plannerSaving?"Saving…":hasPlannerDrafts()?"Save":"Saved";
  status.className="settings-planner-save-status"+(message==="error"?" error":message==="success"?" success":"");
  if(message==="error")status.textContent="Save failed. Your changes are still cached on this device.";
  else status.textContent="";
@@ -355,9 +355,9 @@ function renderConsistency(){
   return score;
  }).filter(value=>value!==null);
  const value=$("settings-weekly-consistency-value"),caption=$("settings-weekly-consistency-caption");
- if(!scores.length){value.textContent="0%";caption.textContent="No daily consistency results yet.";return;}
+ if(!scores.length){value.textContent="y%";caption.textContent="";return;}
  value.textContent=Math.round(scores.reduce((sum,v)=>sum+v,0)/scores.length)+"%";
- caption.textContent="Mean of "+scores.length+" preserved daily consistency result"+(scores.length===1?"":"s")+".";
+ caption.textContent="";
 }
 function renderDuration(){
  const value=$("settings-weekly-session-duration-value"),unit=$("settings-weekly-session-duration-unit"),mins=weeklyPlan.sessionMinutes,useHours=mins>=60&&mins%60===0;
