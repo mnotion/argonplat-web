@@ -220,18 +220,18 @@ function processQueue() {
   });
   return processingPromise;
 }
-const APP_CACHE = "coolanas-app-shell-v2";
+const APP_CACHE = "coolanas-app-shell-v3";
 const APP_SHELL = [
   "/dashboard/",
   "/css/dashboard.css?v=profile-drawer-stack-fix-1",
   "/css/theme.css?v=sitewide-theme-2",
   "/css/site-navigation.css?v=3",
   "/css/loading.css?v=argon-cloud-1",
-  "/js/theme.js?v=theme-offline-1",
+  "/js/theme.js?v=theme-offline-2",
   "/js/loading.js?v=argon-cloud-1",
   "/js/offline-navigation.js?v=2",
-  "/js/dashboard.js?v=offline-first-3",
-  "/js/upload-manager.js?v=6",
+  "/js/dashboard.js?v=offline-first-4",
+  "/js/upload-manager.js?v=7",
   "https://esm.sh/@supabase/supabase-js@2.119.0?bundle"
 ];
 self.addEventListener("install", event => event.waitUntil((async () => {
