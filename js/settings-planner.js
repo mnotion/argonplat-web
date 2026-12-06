@@ -114,7 +114,7 @@ function saveCache(){
 }
 async function savePlanVersion(type,plan,effectiveDate,baseline=false){
  const payload={action:"analytics_sync",records:[],snapshot:{planChange:{
-  type,plan:JSON.parse(JSON.stringify(plan)),effectiveAt:effectiveDate.toISOString(),timeZone,baseline
+  id:crypto.randomUUID(),type,plan:JSON.parse(JSON.stringify(plan)),effectiveAt:effectiveDate.toISOString(),timeZone,baseline
  }}};
  planSaveQueue=planSaveQueue.catch(()=>{}).then(async()=>{
   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:payload});
