@@ -1547,9 +1547,9 @@ async function initialiseProfile(session) {
       meta.avatar_url :
       (typeof meta.picture === "string" ? meta.picture : "");
   const displayName =
-      meta.full_name || meta.name || meta.user_name || session.user.email || "Account";
+      meta.username || meta.full_name || meta.name || meta.user_name || session.user.email || "Account";
   document.getElementById("profile-name").textContent = displayName;
-  document.getElementById("profile-email").textContent = session.user.email || "";
+  document.getElementById("profile-email").textContent = session.user.email?.endsWith("@auth.coolanas.com") ? "Coolanas account" : (session.user.email || "");
   loadContributionGraph();
   await loadTasks();
   avatarFallback.textContent = String(displayName).trim().charAt(0).toUpperCase() || "?";
