@@ -580,6 +580,15 @@ html.dark-mode .settings-planner-save-button[data-state="saved"] {background:#20
 .account-preferences-group + .account-preferences-group {
   border-top:1px solid #e9e9e9;
 }
+.account-preferences-group > .account-preference-row:nth-child(even),
+.account-preferences-group > .profile-settings-accordion:nth-child(even) > summary {
+  background:#fafafa;
+}
+.account-preferences-group > .account-preference-row,
+.account-preferences-group > .profile-settings-accordion > summary {
+  padding-left:12px;
+  padding-right:12px;
+}
 .account-preference-row {
   min-height:66px;
   display:flex;
@@ -612,6 +621,10 @@ html.dark-mode .settings-planner-save-button[data-state="saved"] {background:#20
 }
 html.dark-mode .account-preferences-group + .account-preferences-group {
   border-color:#3b3b3b;
+}
+html.dark-mode .account-preferences-group > .account-preference-row:nth-child(even),
+html.dark-mode .account-preferences-group > .profile-settings-accordion:nth-child(even) > summary {
+  background:#292929;
 }
 html.dark-mode .account-preference-row {
   color:#eee;
