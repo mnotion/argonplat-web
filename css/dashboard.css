@@ -232,7 +232,7 @@ body.timer-paused .active-subject-label {
 }
 
 body.timer-paused #study-subjects {
-  top:calc(50% + 145px)
+  top:calc(50% + 170px)
 }
 
 .study-subjects.loading::before {
@@ -244,7 +244,7 @@ body.timer-paused #study-subjects {
 
 .study-subjects {
   position:fixed;
-  top:calc(50% + 53px);
+  top:calc(50% + 135px);
   left:50%;
   transform:translateX(-50%);
   display:flex;
