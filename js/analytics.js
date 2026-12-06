@@ -908,7 +908,7 @@ function renderDailyPlanGraph() {
   for(const tick of [0,15,30,45,60]) {
     const y=baseY-tick/maxMinutes*plotHeight;
     createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
-    const label=createAnalyticsSvgNode("text",{x:left-28,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
     label.textContent=tick===0?"0":tick+"m";
   }
   const slot=plotWidth/24,barWidth=Math.min(22,slot*.58);
@@ -1005,12 +1005,12 @@ function renderWeeklyStudyTimeGraph(days) {
   for(let tick=0;tick<=maxSessions;tick+=tickStep) {
     const y=baseY-tick/maxSessions*plotHeight;
     createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
-    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-28,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
     label.textContent=String(tick);
   }
   if(maxSessions%tickStep!==0) {
     const y=top;
-    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-28,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
     label.textContent=String(maxSessions);
   }
 
