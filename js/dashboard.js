@@ -960,7 +960,7 @@ function setupStudyStopwatch() {
     document.body.classList.toggle("timer-running", running);
     document.body.classList.toggle("timer-paused", paused);
     document.body.classList.toggle("timer-idle", !running && !paused);
-    document.body.classList.toggle("timer-focus", running || paused);
+    document.body.classList.toggle("timer-focus", running || paused || Boolean(document.fullscreenElement));
     const label = running ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
     timeEl.setAttribute("aria-label", label + " timer. Activate to " + label.toLowerCase() + ".");
     resetButton.hidden = !paused;
@@ -1176,7 +1176,7 @@ function setupStudyStopwatch() {
     }
   });
   resetButton.addEventListener("click", () => {
-    exitStopwatchFullscreen();
+    // Reset the elapsed time but keep the current fullscreen focus session open.
     void accountStopwatchAction("reset");
   });
   const initialStopwatchLoad = loadStopwatch().then(cloudReachable => {
