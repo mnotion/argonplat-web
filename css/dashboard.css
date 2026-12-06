@@ -2075,3 +2075,26 @@ body.timer-paused .study-stopwatch {z-index:40;pointer-events:auto!important}
 .study-stopwatch-actions,
 .study-stopwatch-actions button {pointer-events:auto!important}
 .study-stopwatch-actions {z-index:2}
+
+
+/* Ensure timer controls sit above every dashboard overlay while running. */
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch {
+  position:fixed!important;
+  z-index:2147483000!important;
+  isolation:isolate;
+  pointer-events:auto!important;
+}
+body.timer-running .study-stopwatch-actions,
+body.timer-paused .study-stopwatch-actions {
+  position:relative;
+  z-index:2147483001!important;
+  pointer-events:auto!important;
+}
+body.timer-running .study-stopwatch-actions button,
+body.timer-paused .study-stopwatch-actions button {
+  position:relative;
+  z-index:2147483002!important;
+  pointer-events:auto!important;
+  touch-action:manipulation;
+}
