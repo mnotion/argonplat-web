@@ -139,20 +139,21 @@ async function requireUsername(session) {
       usernameSubmit.disabled = true;
       usernameError.textContent = "Checking username…";
       try {
-        const {data: usernameResult, error: usernameUpdateError} =
-            await supabase.functions.invoke("coolanas-files-b2", {
-              body: {action: "username_update", username}
-            });
-        if (usernameUpdateError || usernameResult?.error) {
-          const message = usernameResult?.error || usernameUpdateError?.message ||
-              "Could not save username.";
-          if (/already has storage associated|already taken|duplicate key|profiles_username/i.test(message))
+        // Username onboarding must not depend on coolanas-files-b2:
+        // that function requires a username to resolve the permanent storage
+        // prefix, so invoking it before the first username exists is circular.
+        // Save the profile directly through the user's authenticated RLS policy.
+        const {error: updateError} =
+            await supabase.from("profiles").update({username}).eq("id", session.user.id);
+        if (updateError) {
+          if (/duplicate key|profiles_username_lower_key|profiles_username_key/i.test(
+                  updateError.message))
             throw new Error("That username is already taken.");
-          throw new Error(message);
+          throw updateError;
         }
         const {error: metadataError} = await supabase.auth.updateUser({data: {username}});
         if (metadataError)
-          console.warn("Username saved; auth metadata sync failed:", metadataError.message);
+          console.warn("Username profile saved; auth metadata sync failed:", metadataError.message);
         localStorage.setItem(usernameCacheKey, username);
         usernameError.textContent = "";
         usernameModal.hidden = true;
