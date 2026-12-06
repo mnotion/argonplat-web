@@ -3,6 +3,7 @@
 // Sign-in check and analytics page setup.
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
+const analyticsLoadingToken = window.CoolanasLoading?.begin("analytics");
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -66,7 +67,7 @@ async function refreshAnalyticsMail(markRead=false){
 analyticsMailButton.addEventListener("click",()=>{const opening=analyticsMailPopover.hidden;analyticsMailPopover.hidden=!opening;analyticsMailButton.setAttribute("aria-expanded",String(opening));if(opening)refreshAnalyticsMail(true);});
 $("analytics-mail-clear").addEventListener("click",async()=>{if(!confirm("Clear all mail notifications? This cannot be undone."))return;const {error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"mail_clear"}});if(error){alert(error.message);return;}refreshAnalyticsMail(false);});
 document.addEventListener("click",event=>{if(!analyticsMailPopover.hidden&&!analyticsMailPopover.contains(event.target)&&!analyticsMailButton.contains(event.target)){analyticsMailPopover.hidden=true;analyticsMailButton.setAttribute("aria-expanded","false");}});
-refreshAnalyticsMail(false);setInterval(()=>refreshAnalyticsMail(false),30000);
+const initialAnalyticsMailLoad = refreshAnalyticsMail(false);setInterval(()=>refreshAnalyticsMail(false),30000);
 
 function startCoolanasPresence(session){
   if(!session?.user)return;
@@ -2527,7 +2528,7 @@ async function loadBuckets(){
     $("file-count").textContent=String(files.length);
     list.replaceChildren();
     renderBucketStructure();
-    void loadSharedBucketStructures();
+    await loadSharedBucketStructures();
   }catch(error){
     $("bucket-count").textContent="—";
     $("file-count").textContent="—";
@@ -2539,13 +2540,17 @@ bindPlanGraphControls();
 renderTimer();
 renderMonthlyChart();
 renderPeriodSections();
-void loadCloudAnalytics();
 renderCalendar();
-void loadCalendarSubjectColours().then(() => { renderCalendarDetails(); renderPeriodSections(); });
-void loadCalendarTasks().then(renderCalendarDetails);
+await Promise.allSettled([
+  loadCloudAnalytics(),
+  loadCalendarSubjectColours().then(() => { renderCalendarDetails(); renderPeriodSections(); }),
+  loadCalendarTasks().then(renderCalendarDetails),
+  loadBuckets(),
+  initialAnalyticsMailLoad
+]);
+window.CoolanasLoading?.end(analyticsLoadingToken);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void loadCalendarTasks().then(renderCalendarDetails); });
 window.addEventListener("focus", () => { void loadCalendarTasks().then(renderCalendarDetails); });
-loadBuckets();
 setInterval(() => {
   renderTimer();
   renderMonthlyChart();
