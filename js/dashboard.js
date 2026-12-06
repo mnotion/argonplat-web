@@ -1644,12 +1644,22 @@ removePfpButton.addEventListener("click", async () => {
     alert(error.message || "Could not remove profile picture.");
   }
 });
+let isSigningOut = false;
 async function leaveAccount() {
-  // Complete the final five-second analytics checkpoint before invalidating auth.
-  await window.CoolanasAnalyticsSync?.checkpointAndFlush();
+  if (isSigningOut) return;
+  isSigningOut = true;
+  // Analytics flushing is best-effort; it must never block signing out.
+  try {
+    await window.CoolanasAnalyticsSync?.checkpointAndFlush();
+  } catch (error) {
+    console.warn("Final analytics checkpoint failed during sign-out:", error);
+  }
   const {error} = await supabase.auth.signOut({scope: "local"});
-  if (error) throw error;
-  location.assign("/");
+  if (error) {
+    isSigningOut = false;
+    throw error;
+  }
+  location.replace("/");
 }
 document.getElementById("profile-settings")
     .addEventListener("click", () => location.assign("/settings/"));
@@ -1714,8 +1724,15 @@ try {
   console.error("Coolanas OAuth callback failed:", authError);
 }
 if (activeAccountId) localStorage.removeItem("coolanas-study-pending-analytics-v1");
-supabase.auth.onAuthStateChange((_event, nextSession) => {
+supabase.auth.onAuthStateChange((event, nextSession) => {
   activeSession = nextSession;
+  // Supabase emits SIGNED_OUT before leaveAccount's promise resolves. Redirect
+  // directly to the sign-in route instead of reloading the now signed-out dashboard.
+  if (event === "SIGNED_OUT") {
+    location.replace("/");
+    return;
+  }
+  if (isSigningOut) return;
   if ((nextSession?.user?.id || null) !== activeAccountId) location.reload();
 });
 
