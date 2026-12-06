@@ -396,6 +396,10 @@ function setupStudyStopwatch() {
   } catch (error) {
     console.warn("Could not restore stopwatch display cache:", error);
   }
+  if (!navigator.onLine) {
+    localOnlyStopwatch = true;
+    try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
+  }
   let serverClockOffsetMs = 0;
   let sharedStopwatchChannel = null, stopwatchReady = true, stopwatchActionRevision = 0;
   const analyticsCheckpointKey="coolanas-study-analytics-checkpoint-v1:"+activeAccountId;
@@ -834,7 +838,6 @@ function setupStudyStopwatch() {
     try {
       const wasRunning = Boolean(state.startedAt);
       const previousStartedAt = state.startedAt;
-      const previousElapsed = elapsedNow();
       const useLocalTimer = localOnlyStopwatch || !navigator.onLine;
       // Stop the local clock before any analytics or network work. A logging
       // failure must never prevent the user from pausing/resetting the timer.
