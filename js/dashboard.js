@@ -387,11 +387,11 @@ function setupStudyStopwatch() {
   }
   function checkpointRunningSession({flush=true,keepalive=false}={}){
     if(!state.startedAt)return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
-    const now=Date.now()+serverClockOffsetMs;
+    const now=Math.floor((Date.now()+serverClockOffsetMs)/1000)*1000;
     const stored=Number(localStorage.getItem(analyticsCheckpointKey))||0;
     const start=Math.max(state.startedAt,analyticsCheckpointAt,stored);
     if(now-start>=750){
-      addIntervalToMonthly(start,now,{flush:false});
+      addIntervalToMonthly(start,now,{flush:false,eventPrefix:"live-"+Math.floor(state.startedAt)});
       persistAnalyticsCheckpoint(now);
     }
     return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
@@ -496,8 +496,26 @@ function setupStudyStopwatch() {
       }
       allTimeZones[dateKey]=timeZone;
       const subject = window.coolanasSubjectState?.selected || "Unassigned";
-      const durationMs = Math.round(segmentEnd - cursor);
-      pending.push({date: dateKey, durationMs, hourlyMs, minuteMs, timeZone, subject, eventId: eventPrefix + "-" + crypto.randomUUID()});
+      if(eventPrefix.startsWith("live-")){
+        // Stable one-second event IDs make simultaneous tabs/devices idempotent
+        // at the account document. Delayed clients can safely catch up missing seconds.
+        let recordCursor=cursor;
+        while(recordCursor<segmentEnd){
+          const bucketEnd=Math.min(segmentEnd,(Math.floor(recordCursor/1000)+1)*1000);
+          const durationMs=Math.max(1,Math.round(bucketEnd-recordCursor));
+          const recordDate=new Date(recordCursor);
+          const hour=String(recordDate.getHours());
+          const minute=String(recordDate.getHours()*60+recordDate.getMinutes());
+          pending.push({
+            date:dateKey,durationMs,hourlyMs:{[hour]:durationMs},minuteMs:{[minute]:durationMs},
+            timeZone,subject,eventId:eventPrefix+"-"+Math.floor(recordCursor/1000)
+          });
+          recordCursor=bucketEnd;
+        }
+      }else{
+        const durationMs=Math.round(segmentEnd-cursor);
+        pending.push({date:dateKey,durationMs,hourlyMs,minuteMs,timeZone,subject,eventId:eventPrefix+"-"+crypto.randomUUID()});
+      }
       const subjectsKey = "coolanas-study-daily-subjects-v1:" + activeAccountId;
       let dailySubjects = {};
       try {
@@ -641,7 +659,7 @@ function setupStudyStopwatch() {
       console.warn("Could not load/sync account study analytics:", error);
     }
   }
-  function addIntervalToMonthly(start, end, {flush = true} = {}) {
+  function addIntervalToMonthly(start, end, {flush = true,eventPrefix="session"} = {}) {
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
     const totals = readMonthly();
     let cursor = start;
@@ -674,7 +692,7 @@ function setupStudyStopwatch() {
     } catch (error) {
       console.warn("Could not save daily study time:", error);
     }
-    queueInterval(start, end);
+    queueInterval(start,end,eventPrefix);
     if (flush) void flushPendingAnalytics();
   }
   const elapsedNow = () =>
@@ -760,7 +778,7 @@ function setupStudyStopwatch() {
         const intervalEnd = Date.parse(row.server_now);
         const tailStart=Math.max(intervalStart,analyticsCheckpointAt||intervalStart);
         if (Number.isFinite(tailStart) && Number.isFinite(intervalEnd) && intervalEnd > tailStart)
-          addIntervalToMonthly(tailStart,intervalEnd,{flush:false});
+          addIntervalToMonthly(tailStart,intervalEnd,{flush:false,eventPrefix:"live-"+Math.floor(intervalStart)});
       }
       await applyStopwatchRow(row);
       void flushPendingAnalytics();
