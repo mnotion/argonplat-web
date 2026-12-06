@@ -261,8 +261,10 @@ function weeklySelection(event){
 }
 function dailyConsistencyScore(key){
  const date=dateFromKey(key),plan=weeklyPlanAt(new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime());
+ const start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+ if(weeklyPlanVersions.length&&!versionAt(weeklyPlanVersions,start))return null;
  const target=Math.max(0,Number(plan.sessions[(date.getDay()+6)%7])||0);
- if(!target)return null;
+ if(!target)return 0;
  const total=Math.max(0,Number(dailyTotals[key])||0),actual=Math.floor(total/(plan.sessionMinutes*60000));
  return actual/target*100;
 }
