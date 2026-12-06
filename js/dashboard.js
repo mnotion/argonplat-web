@@ -1112,7 +1112,14 @@ function setupStudyStopwatch() {
   }
   timeEl.setAttribute("tabindex", "0");
   timeEl.setAttribute("role", "button");
-  timeEl.addEventListener("click", () => void activateStopwatch());
+  // Handle clicks at the panel level as well: the panel is moved to <body>
+  // for focus mode, so this avoids any stale main-layout hit-testing.
+  stopwatchPanel.addEventListener("click", event => {
+    if (event.target === timeEl || timeEl.contains(event.target)) {
+      event.preventDefault();
+      void activateStopwatch();
+    }
+  });
   timeEl.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -1216,7 +1223,6 @@ function setupSubjects() {
   const menu = document.getElementById("subject-context-menu");
   const colourRow = document.getElementById("subject-menu-colours");
   const activeLabel = document.getElementById("active-subject-label");
-  const timerButton = document.getElementById("study-stopwatch-toggle");
   const hint = document.getElementById("subject-selection-hint");
   const palette = ["#e7e7e7", "#f6caca", "#f6dfaa", "#d9edbd", "#c9e7ef", "#d7d0f2", "#f0cce8"];
   // New accounts start with no subjects. Users add their own subjects explicitly.
@@ -1443,8 +1449,6 @@ function setupSubjects() {
     if (selected < 0) { selected = null; localStorage.removeItem(activeSubjectKey); }
     render();
     window.coolanasSubjectState.ready = true;
-    timerButton.disabled = false;
-    timerButton.title = "Start";
   };
   // Render local data before attempting any network request. Defaults are usable
   // on a first offline visit; a cached custom list always takes precedence.
