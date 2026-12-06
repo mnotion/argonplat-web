@@ -709,6 +709,7 @@ function setupStudyStopwatch() {
     return data;
   }
   async function flushPendingAnalytics({keepalive = false, includeSnapshot = false} = {}) {
+    if (!navigator.onLine) return {success:false,offline:true};
     const run = async () => {
       let remaining = await readPendingAnalytics();
       let snapshotPending = !keepalive && localStorage.getItem(migrationKey) !== "1";
@@ -748,6 +749,7 @@ function setupStudyStopwatch() {
     return analyticsFlushPromise;
   }
   async function bootstrapCloudAnalytics() {
+    if (!navigator.onLine) return;
     try {
       await flushPendingAnalytics({
         includeSnapshot:localStorage.getItem(migrationKey) !== "1"
@@ -1037,7 +1039,7 @@ function setupStudyStopwatch() {
           console.warn("Account stopwatch Realtime status:", status);
       });
   render();
-  const initialAnalyticsLoad = bootstrapCloudAnalytics();
+  const initialAnalyticsLoad = navigator.onLine ? bootstrapCloudAnalytics() : Promise.resolve();
   function checkpointAndSync({keepalive = false} = {}) {
     return checkpointRunningSession({keepalive});
   }
@@ -1055,7 +1057,10 @@ function setupStudyStopwatch() {
     }
   });
   window.addEventListener("pagehide", () => checkpointAndSync({keepalive:true}));
-  window.addEventListener("online", () => void flushPendingAnalytics());
+  window.addEventListener("online", () => {
+    void flushPendingAnalytics();
+    void bootstrapCloudAnalytics();
+  });
   setInterval(render, 250);
   return Promise.allSettled([initialStopwatchLoad, initialAnalyticsLoad]);
 };
