@@ -17,6 +17,7 @@ const dailyMinutesKey=accountKey("coolanas-study-daily-minutes-v1");
 const dailyTotalsKey=accountKey("coolanas-study-daily-time-v1");
 const dailySnapshotsKey=accountKey("coolanas-daily-congruency-history-v1");
 const consistencySnapshotsKey=accountKey("coolanas-daily-consistency-history-v1");
+const plannerDraftsKey=accountKey("coolanas-planner-drafts-v1");
 const defaultDaily=()=>({version:1,values:Array(24).fill(0),locked:false,updatedAt:null});
 const defaultWeekly=()=>({version:2,sessions:Array(7).fill(0),axisMax:5,sessionMinutes:60,updatedAt:null});
 function normaliseDaily(value){
@@ -36,6 +37,47 @@ const nextMinute=()=>new Date(Math.ceil((Date.now()+10000)/60000)*60000);
 let dailyPlanVersions=[],weeklyPlanVersions=[],dailyPlan=defaultDaily(),weeklyPlan=defaultWeekly();
 let dailyPreview=null,weeklyPreview=null,planSaveQueue=Promise.resolve();
 let dailyHours={},dailyMinutes={},dailyTotals={},dailyCongruencySnapshots={},dailyConsistencySnapshots={};
+let pendingDailyPlans={},pendingWeeklyPlan=null,plannerSaving=false,plannerSaveController=null;
+function loadPlannerDrafts(){
+ const draft=readJSON(plannerDraftsKey,{});
+ pendingDailyPlans={};
+ for(const [key,value] of Object.entries(draft.daily||{})){
+  const plan=normaliseDaily(value?.plan);
+  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(key)&&plan&&typeof value.id==="string")pendingDailyPlans[key]={id:value.id,plan};
+ }
+ const weekly=normaliseWeekly(draft.weekly?.plan);
+ pendingWeeklyPlan=weekly&&typeof draft.weekly?.id==="string"?{id:draft.weekly.id,plan:weekly}:null;
+}
+function persistPlannerDrafts(){
+ localStorage.setItem(plannerDraftsKey,JSON.stringify({daily:pendingDailyPlans,weekly:pendingWeeklyPlan}));
+}
+function hasPlannerDrafts(){return Object.keys(pendingDailyPlans).length>0||Boolean(pendingWeeklyPlan);}
+function renderPlannerSaveState(message=""){
+ const button=$("settings-planner-save"),label=$("settings-planner-save-label"),status=$("settings-planner-save-status");
+ if(!button||!label||!status)return;
+ button.dataset.state=plannerSaving?"saving":hasPlannerDrafts()?"dirty":"saved";
+ button.disabled=plannerSaving||!hasPlannerDrafts();
+ label.textContent=plannerSaving?"Saving…":hasPlannerDrafts()?"Save to cloud":"Saved";
+ status.className="settings-planner-save-status"+(message==="error"?" error":message==="success"?" success":"");
+ if(plannerSaving)status.textContent="Sending your planner changes securely…";
+ else if(message==="error")status.textContent="Save failed. Your changes are still cached on this device.";
+ else if(message==="success")status.textContent="Saved to your account. Congruency and session targets are synchronised.";
+ else if(hasPlannerDrafts())status.textContent="Unsaved changes · safely stored in this browser";
+ else status.textContent="All planner changes are saved.";
+}
+function stageDailyPlan(){
+ const key=dateKey(selectedDate),previous=pendingDailyPlans[key];
+ pendingDailyPlans[key]={id:previous?.id||crypto.randomUUID(),plan:JSON.parse(JSON.stringify(dailyPlan))};
+ dailyPlan=normaliseDaily(dailyPlan)||defaultDaily();
+ saveCache();persistPlannerDrafts();renderPlannerSaveState();
+}
+function stageWeeklyPlan(){
+ const previous=pendingWeeklyPlan;
+ pendingWeeklyPlan={id:previous?.id||crypto.randomUUID(),plan:JSON.parse(JSON.stringify(weeklyPlan))};
+ weeklyPlan=normaliseWeekly(weeklyPlan)||defaultWeekly();
+ saveCache();persistPlannerDrafts();renderPlannerSaveState();
+}
+loadPlannerDrafts();
 let selectedDate=localMidnight(new Date());
 const dailyGraph={width:900,height:340,left:54,right:22,top:18,bottom:48,maxMinutes:60};
 const weeklyGraph={width:900,height:340,left:54,right:22,top:18,bottom:48};
@@ -255,11 +297,9 @@ function renderDaily(){
  });
  for(const hour of [0,6,12,18,23]){const x=g.left+(hour+.5)*slot,label=svgNode("text",{x,y:g.height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);label.textContent=String(hour).padStart(2,"0")+":00";}
  const todayKey=dateKey(new Date()),readOnly=key<todayKey;
- $("settings-daily-plan-toggle").textContent=dailyPlan.locked?"Edit plan":"Lock plan";
- $("settings-daily-plan-toggle").disabled=readOnly;
- $("settings-daily-plan-chart").style.pointerEvents=readOnly?"none":"auto";
+ $("settings-daily-plan-chart").style.pointerEvents=readOnly||plannerSaving?"none":"auto";
  const status=$("settings-daily-plan-status");
- if(status)status.textContent="";
+ if(status)status.textContent=readOnly?"Past plans are preserved and cannot be edited.":"";
  renderHeatmap(hours,peak);renderDailyScore(hours);
 }
 function renderHeatmap(hours,peak){
@@ -334,49 +374,108 @@ function renderDuration(){
 }
 function bind(){
  const daily=$("settings-daily-plan-chart");
- daily.addEventListener("pointermove",event=>{if(dailyPlan.locked||dateKey(selectedDate)<dateKey(new Date()))return;dailyPreview=dailySelection(event);renderDaily();});
+ daily.addEventListener("pointermove",event=>{if(dateKey(selectedDate)<dateKey(new Date())||plannerSaving)return;dailyPreview=dailySelection(event);renderDaily();});
  daily.addEventListener("pointerleave",()=>{if(dailyPreview){dailyPreview=null;renderDaily();}});
  daily.addEventListener("click",event=>{
-  if(dailyPlan.locked||dateKey(selectedDate)<dateKey(new Date()))return;
+  if(dateKey(selectedDate)<dateKey(new Date())||plannerSaving)return;
   const selected=dailySelection(event);if(!selected)return;
   dailyPlan.values[selected.index]=selected.minutes;dailyPlan.updatedAt=new Date().toISOString();dailyPreview=null;
-  void savePlanVersion("daily",dailyPlan,effectiveDailyTimestamp()).then(ok=>{if(ok)renderDaily();});
- });
- $("settings-daily-plan-toggle").addEventListener("click",()=>{
-  if(dateKey(selectedDate)<dateKey(new Date()))return;
-  dailyPlan.locked=!dailyPlan.locked;dailyPlan.updatedAt=new Date().toISOString();
-  void savePlanVersion("daily",dailyPlan,effectiveDailyTimestamp()).then(ok=>{if(ok)renderDaily();});
+  stageDailyPlan();renderDaily();
  });
  $("settings-daily-plan-date").min=dateKey(new Date());
  $("settings-daily-plan-date").addEventListener("change",event=>{
   const next=dateFromKey(event.target.value);if(Number.isNaN(next.getTime()))return;
   if(dateKey(next)<dateKey(new Date())){event.target.value=dateKey(new Date());return;}
-  selectedDate=localMidnight(next);dailyPlan=dailyPlanAt(selectedDate.getTime());dailyPreview=null;renderDaily();
+  selectedDate=localMidnight(next);
+  dailyPlan=JSON.parse(JSON.stringify(pendingDailyPlans[dateKey(selectedDate)]?.plan||dailyPlanAt(selectedDate.getTime())));
+  dailyPreview=null;renderDaily();
  });
  const weekly=$("settings-weekly-sessions-chart");
- weekly.addEventListener("pointermove",event=>{weeklyPreview=weeklySelection(event);renderWeekly();});
+ weekly.addEventListener("pointermove",event=>{if(!plannerSaving){weeklyPreview=weeklySelection(event);renderWeekly();}});
  weekly.addEventListener("pointerleave",()=>{if(weeklyPreview){weeklyPreview=null;renderWeekly();}});
  weekly.addEventListener("click",event=>{
+  if(plannerSaving)return;
   if(event.target?.dataset?.axisMax==="true"||event.target?.closest?.("[data-axis-max]")){
    const answer=window.prompt("Set the y-axis maximum number of sessions (1–30).",String(weeklyPlan.axisMax));
    if(answer===null)return;const next=Number(answer);
    if(!Number.isInteger(next)||next<1||next>30){$("settings-weekly-plan-status").textContent="Enter a whole number from 1 to 30.";return;}
    weeklyPlan.axisMax=Math.max(next,...weeklyPlan.sessions,1);weeklyPlan.updatedAt=new Date().toISOString();
-   void savePlanVersion("weekly",weeklyPlan,effectiveWeeklyTimestamp()).then(ok=>{if(ok)renderWeekly();});return;
+   stageWeeklyPlan();renderWeekly();return;
   }
   const selected=weeklySelection(event);if(!selected)return;
   weeklyPlan.sessions[selected.index]=selected.sessions;weeklyPlan.axisMax=Math.max(weeklyPlan.axisMax,selected.sessions,1);weeklyPlan.updatedAt=new Date().toISOString();weeklyPreview=null;
-  void savePlanVersion("weekly",weeklyPlan,effectiveWeeklyTimestamp()).then(ok=>{if(ok)renderWeekly();});
+  stageWeeklyPlan();renderWeekly();
  });
  const duration=$("settings-weekly-session-duration-value"),unit=$("settings-weekly-session-duration-unit");
- const saveDuration=()=>{
+ const stageDuration=()=>{
+  if(plannerSaving)return;
   const raw=Number(duration.value),minutes=Math.round(raw*(unit.value==="hours"?60:1));
   if(!Number.isFinite(raw)||raw<=0||minutes<1||minutes>1440){$("settings-weekly-plan-status").textContent="Session duration must be between 1 minute and 24 hours.";renderDuration();return;}
   weeklyPlan.sessionMinutes=minutes;weeklyPlan.updatedAt=new Date().toISOString();
-  void savePlanVersion("weekly",weeklyPlan,effectiveWeeklyTimestamp()).then(ok=>{if(ok)renderWeekly();});
+  stageWeeklyPlan();renderWeekly();
  };
- duration.addEventListener("change",saveDuration);
- unit.addEventListener("change",()=>{const current=weeklyPlan.sessionMinutes;duration.value=String(unit.value==="hours"?Math.max(1,Math.round(current/60)):current);duration.max=unit.value==="hours"?"24":"1440";saveDuration();});
+ duration.addEventListener("change",stageDuration);
+ unit.addEventListener("change",()=>{
+  const current=weeklyPlan.sessionMinutes;
+  duration.value=String(unit.value==="hours"?Math.max(1,Math.round(current/60)):current);
+  duration.max=unit.value==="hours"?"24":"1440";stageDuration();
+ });
+ $("settings-planner-save").addEventListener("click",()=>{void savePlannerDraftsToCloud();});
+ window.addEventListener("pagehide",()=>{
+  if(plannerSaveController){plannerSaveController.abort();plannerSaveController=null;}
+ });
+ renderPlannerSaveState();
+}
+function dailyEffectiveAtForKey(key){
+ const date=dateFromKey(key);
+ return key===dateKey(new Date())?nextMinute().toISOString():localMidnight(date).toISOString();
+}
+async function savePlannerDraftsToCloud(){
+ if(plannerSaving||!hasPlannerDrafts())return;
+ const changes=[];
+ for(const [key,draft] of Object.entries(pendingDailyPlans).sort(([a],[b])=>a.localeCompare(b))){
+  changes.push({type:"daily",id:draft.id,plan:draft.plan,effectiveAt:dailyEffectiveAtForKey(key),timeZone});
+ }
+ if(pendingWeeklyPlan){
+  changes.push({type:"weekly",id:pendingWeeklyPlan.id,plan:pendingWeeklyPlan.plan,effectiveAt:effectiveWeeklyTimestamp().toISOString(),timeZone});
+ }
+ if(!changes.length)return;
+ plannerSaving=true;plannerSaveController=new AbortController();
+ $("section-planner").classList.add("is-saving");renderPlannerSaveState();
+ try{
+  const {data:{session:currentSession},error:authError}=await supabase.auth.getSession();
+  if(authError||!currentSession?.access_token)throw new Error(authError?.message||"Your session expired. Sign in again.");
+  const response=await fetch(SUPABASE_URL+"/functions/v1/coolanas-files-b2",{
+   method:"POST",
+   headers:{Authorization:"Bearer "+currentSession.access_token,apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json"},
+   body:JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}}),
+   signal:plannerSaveController.signal
+  });
+  let result={};try{result=await response.json();}catch{}
+  if(!response.ok||result?.error)throw new Error(result?.error||"The planner could not be saved ("+response.status+").");
+  if(Array.isArray(result.dailyPlanVersions))dailyPlanVersions=result.dailyPlanVersions;
+  if(Array.isArray(result.weeklyPlanVersions))weeklyPlanVersions=result.weeklyPlanVersions;
+  for(const change of changes){
+   if(change.type==="daily")delete pendingDailyPlans[dateKey(new Date(change.effectiveAt))];
+   else pendingWeeklyPlan=null;
+  }
+  dailyPlan=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
+  weeklyPlan=normaliseWeekly(weeklyPlanAt(Date.now()))||weeklyPlan;
+  saveCache();persistPlannerDrafts();
+  renderDaily();renderWeekly();renderDuration();
+  plannerSaving=false;plannerSaveController=null;
+  $("section-planner").classList.remove("is-saving");renderPlannerSaveState("success");
+ }catch(error){
+  plannerSaving=false;plannerSaveController=null;
+  $("section-planner").classList.remove("is-saving");
+  if(error?.name==="AbortError"){
+   renderPlannerSaveState();
+   return;
+  }
+  console.warn("Planner save failed:",error);
+  renderPlannerSaveState("error");
+  $("settings-planner-save-status").textContent=(error?.message||"Save failed.")+" Your changes remain in this browser cache.";
+ }
 }
 async function refreshRemotePlannerState(){
  if(document.hidden)return;
@@ -402,10 +501,10 @@ async function refreshRemotePlannerState(){
   dailyMinutes=mergeMax(dailyMinutes,data.dailyMinutes||{});
   dailyCongruencySnapshots={...dailyCongruencySnapshots,...(data.dailyCongruencySnapshots||{})};
   dailyConsistencySnapshots={...dailyConsistencySnapshots,...(data.dailyConsistencySnapshots||{})};
-  if(changed){
+  if(changed&&!hasPlannerDrafts()){
    dailyPlan=dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime());
    weeklyPlan=weeklyPlanAt(Date.now());dailyPreview=null;weeklyPreview=null;
-   saveCache();renderDaily();renderWeekly();
+   saveCache();renderDaily();renderWeekly();renderDuration();
   }
   localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
   localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
@@ -439,8 +538,9 @@ async function load(){
   dailyPlan=normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily();
   weeklyPlan=normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly();
  }
- dailyPlan=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
- bind();renderDuration();renderDaily();renderWeekly();
+ dailyPlan=normaliseDaily(pendingDailyPlans[dateKey(selectedDate)]?.plan||dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
+ if(pendingWeeklyPlan)weeklyPlan=normaliseWeekly(pendingWeeklyPlan.plan)||weeklyPlan;
+ bind();renderDuration();renderDaily();renderWeekly();renderPlannerSaveState();
 }
 await load();
 setInterval(()=>{void refreshRemotePlannerState();},15000);
