@@ -11,7 +11,6 @@ const loginButton = document.getElementById("login-submit");
 const signupButton = document.getElementById("signup-submit");
 const googleButton = document.getElementById("google-login");
 const discordButton = document.getElementById("discord-login");
-const linkedinButton = document.getElementById("linkedin-login");
 const initialTheme = window.CoolanasTheme?.get() || "light";
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -139,7 +138,7 @@ modeToggle.addEventListener("change", () => {
   const active = modeToggle.checked;
   document.getElementById(active ? "signup-username" : "login-username").focus();
 });
-const socialLoginButtons = [googleButton,discordButton,linkedinButton];
+const socialLoginButtons = [googleButton,discordButton];
 
 async function startSocialLogin(button, provider, providerName) {
   socialLoginButtons.forEach(item => { item.disabled = true; });
@@ -166,7 +165,6 @@ async function startSocialLogin(button, provider, providerName) {
 
 googleButton.addEventListener("click",() => startSocialLogin(googleButton,"google","Google"));
 discordButton.addEventListener("click",() => startSocialLogin(discordButton,"discord","Discord"));
-linkedinButton.addEventListener("click",() => startSocialLogin(linkedinButton,"linkedin_oidc","LinkedIn"));
 
 (async () => {
   let redirecting = false;
