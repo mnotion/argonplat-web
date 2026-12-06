@@ -2174,3 +2174,48 @@ html.dark-mode body.timer-paused .study-stopwatch {
   border-color:transparent!important;
   box-shadow:none!important;
 }
+
+
+/* Click-to-control stopwatch: the digits replace the old circular controls. */
+.study-stopwatch {
+  height:1.25em;
+  min-height:0;
+  overflow:visible;
+}
+.study-stopwatch-time {
+  pointer-events:auto!important;
+  cursor:pointer;
+  user-select:none;
+  -webkit-user-select:none;
+  outline:none;
+}
+.study-stopwatch-time:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:8px;
+  border-radius:8px;
+}
+.study-stopwatch-reset-option {
+  position:absolute;
+  z-index:60;
+  top:calc(100% + 28px);
+  left:50%;
+  transform:translateX(-50%);
+  min-width:92px;
+  min-height:38px;
+  padding:0 18px;
+  border:1px solid currentColor;
+  border-radius:999px;
+  background:transparent;
+  color:inherit;
+  font:600 14px/1 inherit;
+  cursor:pointer;
+}
+.study-stopwatch-reset-option[hidden] {display:none!important}
+.study-stopwatch-reset-option:disabled {opacity:.5;cursor:wait}
+@media(min-width:621px) {
+  .study-stopwatch {height:1.15em}
+}
+@media(max-width:620px) {
+  .study-stopwatch {height:1.2em}
+  .study-stopwatch-reset-option {top:calc(100% + 18px)}
+}
