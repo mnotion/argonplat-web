@@ -2433,7 +2433,10 @@ body.timer-focus .study-stopwatch-reset-option {
   border-radius:10px;
   background:rgba(255,255,255,.82);
   color:#222;
-  font:600 19px/1 inherit;
+  font-family:inherit;
+  font-size:19px;
+  font-weight:600;
+  line-height:1;
   cursor:pointer;
   transition:transform .16s ease,background .16s ease,box-shadow .16s ease;
 }
