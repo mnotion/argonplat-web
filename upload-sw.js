@@ -220,7 +220,7 @@ function processQueue() {
   });
   return processingPromise;
 }
-const APP_CACHE = "coolanas-app-shell-v21";
+const APP_CACHE = "coolanas-app-shell-v22";
 const APP_SHELL = [
   "/dashboard/",
   "/analytics/",
