@@ -496,7 +496,11 @@ function setupStudyStopwatch() {
     });
     // Keep a bounded fallback/migration copy; IndexedDB holds the full queue.
     try {
-      localStorage.setItem(pendingKey, JSON.stringify(unique.slice(-500)));
+      const current = JSON.parse(localStorage.getItem(pendingKey) || "[]");
+      const fallback = Array.isArray(current) ? current : [];
+      const fallbackById = new Map(fallback.map(record => [record.eventId, record]));
+      for (const record of unique) fallbackById.set(record.eventId, record);
+      localStorage.setItem(pendingKey, JSON.stringify([...fallbackById.values()].slice(-500)));
     } catch (error) {
       console.warn("Could not write the analytics queue fallback:", error);
     }
