@@ -39,38 +39,37 @@
     const path = location.pathname.endsWith("/") ? location.pathname.slice(0, -1) : location.pathname;
     const selectors = path === "/dashboard"
       ? [
-          'main[aria-label="Dashboard"] > .contribution-card',
-          'main[aria-label="Dashboard"] > .study-stopwatch',
-          'main[aria-label="Dashboard"] > .subject-selection-hint',
-          'main[aria-label="Dashboard"] > .study-subjects',
-          'main[aria-label="Dashboard"] > .task-list-card',
-          '#study-subjects > *',
-          '.task-list-card > *',
-          '.task-list-card .task-items > *'
+          ".contribution-card",
+          ".study-stopwatch",
+          ".subject-selection-hint",
+          ".study-subjects",
+          ".study-subjects > *",
+          ".task-list-card",
+          ".task-list-card > *",
+          ".task-list-card .task-items > *"
         ]
       : path === "/analytics"
       ? [
-          '.site-navigation > *',
-          '.layout > .sidebar > *',
-          '.layout > .content > .section.active > *',
-          '.section.active .time-card > *',
-          '.section.active .study-insights-row > *',
-          '.section.active .monthly-overview-panel > *',
-          '.section.active .period-summary > *',
-          '.section.active .period-panel',
-          '.section.active .bucket-summary > *',
-          '.section.active > .tree-container',
-          '.section.active .tree-container > *',
-          '.section.active .bucket-list > *'
+          ".layout > .sidebar > *",
+          ".layout > .content > .section.active > *",
+          ".section.active .time-card > *",
+          ".section.active .study-insights-row > *",
+          ".section.active .monthly-overview-panel > *",
+          ".section.active .period-summary > *",
+          ".section.active .period-panel",
+          ".section.active .bucket-summary > *",
+          ".section.active .tree-container > *",
+          ".section.active .bucket-list > *"
         ]
       : path === "/exhibitions"
       ? [
-          '.site-navigation > *',
-          'main[aria-label="Bucket"] > .exhibitions-header',
-          'main[aria-label="Bucket"] > .files-toolbar:not([hidden])',
-          'main[aria-label="Bucket"] > .files-list > *',
-          'main[aria-label="Bucket"] > .shared-buckets:not([hidden])',
-          '.shared-buckets-grid > *'
+          ".exhibitions-header",
+          ".exhibitions-header > *",
+          ".files-toolbar:not([hidden]) > *",
+          ".files-list",
+          ".files-list > .file-card",
+          ".shared-buckets:not([hidden]) > *",
+          ".shared-buckets-grid > *"
         ]
       : [];
     if (!selectors.length) return;
@@ -80,27 +79,30 @@
       .filter(element => !element.hidden &&
         element.getAttribute("aria-hidden") !== "true" &&
         element.getClientRects().length > 0);
-    if (!targets.length) return;
+    if (!targets.length || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
-
-    // Start after the overlay has been hidden. Web Animations avoids CSS
-    // specificity/transform rules on the individual dashboard components.
+    // Animate after the loading overlay has been removed. Keep each element's
+    // animation independent so cards and controls enter one after another.
     requestAnimationFrame(() => {
       targets.forEach((element, index) => {
-        element.animate(
+        if (element.dataset.coolanasRevealRunning === "1") return;
+        element.dataset.coolanasRevealRunning = "1";
+        const animation = element.animate(
           [
             { opacity: 0, transform: "translate3d(0, 16px, 0)" },
             { opacity: 1, transform: "translate3d(0, 0, 0)" }
           ],
           {
             duration: 520,
-            delay: Math.min(index * 75, 1100),
+            delay: Math.min(index * 85, 1400),
             easing: "cubic-bezier(.2,.72,.25,1)",
             fill: "both"
           }
         );
+        animation.onfinish = () => {
+          delete element.dataset.coolanasRevealRunning;
+          animation.cancel();
+        };
       });
     });
   }
@@ -108,8 +110,8 @@
   function end(token) {
     if (token == null) return;
     activeLoads.delete(token);
-    if (activeLoads.size === 0) revealPageElements();
     render();
+    if (activeLoads.size === 0) revealPageElements();
   }
 
   function update(token, label) {
