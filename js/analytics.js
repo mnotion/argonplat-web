@@ -253,6 +253,7 @@ function readLocalAnalyticsSnapshot() {
     dailyTimeZones:readObject("coolanas-study-daily-time-zones-v1"),
     dailyCongruencySnapshots:readDailyCongruencyHistory(),
     dailyConsistencySnapshots:readObject("coolanas-daily-consistency-history-v1"),
+    currentDate:periodDateKey(new Date()),
     dailyPlan,
     weeklyPlan
   };
@@ -1112,7 +1113,7 @@ function queueSnapshotSync(){
   snapshotSyncTimer=setTimeout(async()=>{
     try{
       const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{
-        action:"analytics_sync",records:[],snapshot:{dailyCongruencySnapshots,dailyConsistencySnapshots}
+        action:"analytics_sync",records:[],snapshot:{dailyCongruencySnapshots,dailyConsistencySnapshots,currentDate:periodDateKey(new Date())}
       }});
       if(error||data?.error)throw new Error(data?.error||error?.message||"Could not sync historical study scores.");
       if(data.dailyCongruencySnapshots)dailyCongruencySnapshots=data.dailyCongruencySnapshots;
