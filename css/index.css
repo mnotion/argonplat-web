@@ -13,8 +13,41 @@ main {
   border:0; border-radius:0; box-shadow:none;
 }
 h1 {
-  margin:0 0 28px; text-align:center; font-size:clamp(2.2rem,7vw,3.4rem);
-  line-height:1.02; font-weight:850; letter-spacing:-.075em;
+  position:relative;
+  top:-48px;
+  margin:0 -0px -20px;
+  text-align:center;
+  font-family:"Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif;
+  font-size:clamp(2.35rem,7vw,3.55rem);
+  line-height:1.02;
+  font-weight:900;
+  letter-spacing:-.075em;
+}
+.argon-counter {
+  display:inline-block;
+  position:relative;
+  width:.59em;
+  height:1em;
+  overflow:hidden;
+  vertical-align:-.035em;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+.argon-counter-reel {
+  display:flex;
+  flex-direction:column;
+  line-height:1em;
+  transform:translateY(0);
+  animation:argon-counter-roll 10s linear infinite;
+  will-change:transform;
+}
+.argon-counter-reel > span {display:block;height:1em;flex:0 0 1em}
+@keyframes argon-counter-roll {
+  from {transform:translateY(0)}
+  to {transform:translateY(-10em)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .argon-counter-reel {animation:none}
 }
 .coolanas-auth-wrapper { display:flex; justify-content:center; width:100%; }
 .coolanas-auth-switch {
