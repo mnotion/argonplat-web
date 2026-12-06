@@ -2636,26 +2636,34 @@ if (localStorage.getItem(migrationKey) !== "1") {
     console.warn("Existing file prefix migration could not finish:", error.message);
   }
 }
-if (!exhibitionRootId) {
-  try {
-    const accountStructure = await filesAction("ensure_structure");
-    exhibitionRootId = accountStructure?.exhibitionsId || null;
+// Resolve the canonical bucket root on every load. A cached root can be
+// stale after account migration or workspace repair.
+try {
+  const accountStructure = await filesAction("ensure_structure");
+  if (accountStructure?.exhibitionsId) {
+    exhibitionRootId = accountStructure.exhibitionsId;
     currentFolderId = exhibitionRootId;
-  } catch (error) {
-    console.warn("Your account folders could not be prepared:", error.message);
   }
+} catch (error) {
+  console.warn("Your account folders could not be prepared:", error.message);
 }
-if (!hasWorkspaceCache) await loadItems();
-// Revalidate storage on every page load; cached content is painted first, but
-// the title must not remain on its initial "Calculating storage…" placeholder.
+// Always fetch the current item list, even when a cache exists. The cache is
+// only for instant painting; it must never suppress the authoritative list call.
+try {
+  await loadItems({force: true});
+  document.getElementById("exhibition-error").textContent = "";
+} catch (error) {
+  console.error("Could not load the current bucket list:", error);
+  document.getElementById("exhibition-error").textContent =
+      "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
+}
+// Refresh storage metadata separately so a metadata failure cannot block files.
 if (exhibitionRootId) {
-  try {
-    await refreshExhibitions({force: true});
-  } catch (error) {
+  refreshExhibitions({force: true}).catch(error => {
     console.warn("Bucket storage total could not be refreshed:", error.message);
     document.getElementById("bucket-title").textContent =
         "Bucket • " + formatStorage(exhibitionTotalBytes);
-  }
+  });
 } else {
   document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
 }
