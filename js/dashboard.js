@@ -360,6 +360,12 @@ function setupStudyStopwatch() {
   const timeEl = document.getElementById("study-stopwatch-time");
   const toggleButton = document.getElementById("study-stopwatch-toggle");
   const resetButton = document.getElementById("study-stopwatch-reset");
+  const stopwatchPanel = document.querySelector(".study-stopwatch");
+  // Move the stopwatch out of <main>. Focus mode hides and layers the main
+  // content; keeping controls as a direct body child avoids trapped stacking
+  // contexts and invisible siblings intercepting pointer input.
+  if (stopwatchPanel && stopwatchPanel.parentElement !== document.body)
+    document.body.appendChild(stopwatchPanel);
   const storageKey = "coolanas-study-stopwatch-v1:" + activeAccountId;
   let state = {elapsed: 0, startedAt: null, version: 0};
   try {
@@ -825,6 +831,23 @@ function setupStudyStopwatch() {
       render();
     }
   }
+  // Hardware pointer capture + Escape provide a path to pause even if a
+  // page overlay intercepts ordinary button clicks.
+  document.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || !state.startedAt) return;
+    const rect = toggleButton.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    void accountStopwatchAction("pause");
+  }, true);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.startedAt) {
+      event.preventDefault();
+      void accountStopwatchAction("pause");
+    }
+  }, true);
   toggleButton.addEventListener("click", async () => {
     // Pausing an active timer must never depend on the subjects panel loading.
     if (state.startedAt) {
