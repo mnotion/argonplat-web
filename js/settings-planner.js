@@ -43,7 +43,7 @@ function loadPlannerDrafts(){
  pendingDailyPlans={};
  for(const [key,value] of Object.entries(draft.daily||{})){
   const plan=normaliseDaily(value?.plan);
-  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(key)&&plan&&typeof value.id==="string")pendingDailyPlans[key]={id:value.id,plan};
+  if(/^\d{4}-\d{2}-\d{2}$/.test(key)&&plan&&typeof value.id==="string")pendingDailyPlans[key]={id:value.id,plan};
  }
  const weekly=normaliseWeekly(draft.weekly?.plan);
  pendingWeeklyPlan=weekly&&typeof draft.weekly?.id==="string"?{id:draft.weekly.id,plan:weekly}:null;
