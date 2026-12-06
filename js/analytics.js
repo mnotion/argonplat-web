@@ -316,8 +316,14 @@ async function loadCloudAnalytics() {
       dailyTimeZones=data.dailyTimeZones&&typeof data.dailyTimeZones==="object"&&!Array.isArray(data.dailyTimeZones)?data.dailyTimeZones:{};
       dailyPlanVersions=Array.isArray(data.dailyPlanVersions)?data.dailyPlanVersions:dailyPlanVersions;
       weeklyPlanVersions=Array.isArray(data.weeklyPlanVersions)?data.weeklyPlanVersions:weeklyPlanVersions;
-      dailyCongruencySnapshots={...completedSnapshotMap(readObjectCache(dailySnapshotsKey)),...completedSnapshotMap(data.dailyCongruencySnapshots)};
-      dailyConsistencySnapshots={...completedSnapshotMap(readObjectCache(consistencySnapshotsKey)),...completedSnapshotMap(data.dailyConsistencySnapshots)};
+      const localCongruency=completedSnapshotMap(readObjectCache(dailySnapshotsKey));
+      const localConsistency=completedSnapshotMap(readObjectCache(consistencySnapshotsKey));
+      const remoteCongruency=completedSnapshotMap(data.dailyCongruencySnapshots);
+      const remoteConsistency=completedSnapshotMap(data.dailyConsistencySnapshots);
+      const hasLocalOnlySnapshots=Object.keys(localCongruency).some(key=>!remoteCongruency[key])||
+        Object.keys(localConsistency).some(key=>!remoteConsistency[key]);
+      dailyCongruencySnapshots={...localCongruency,...remoteCongruency};
+      dailyConsistencySnapshots={...localConsistency,...remoteConsistency};
       if(!dailyPlanVersions.length&&normaliseDailyPlan(data.dailyPlan))dailyPlan=normaliseDailyPlan(data.dailyPlan);
       else dailyPlan=dailyPlanAt(Date.now());
       if(!weeklyPlanVersions.length&&normaliseWeeklyPlan(data.weeklyPlan))weeklyPlan=normaliseWeeklyPlan(data.weeklyPlan);
@@ -337,6 +343,7 @@ async function loadCloudAnalytics() {
       }
       localStorage.setItem(accountKey("coolanas-study-monthly-time-v1"),JSON.stringify(monthly));
       cloudAnalyticsLoaded = true;
+      if(hasLocalOnlySnapshots)queueSnapshotSync();
       finalizeHistoricalSnapshots();
       if (data.legacyImportPending === true) {
         setAnalyticsSyncStatus(
