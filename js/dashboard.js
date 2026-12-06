@@ -967,6 +967,7 @@ function setupSubjects() {
   }
   function persist() {
     const snapshot = subjects.map(s => ({...s}));
+    try { localStorage.setItem(subjectsCacheKey, JSON.stringify(snapshot)); } catch {}
     saveQueue =
         saveQueue.then(() => subjectAction("subjects_save", {subjects: snapshot})).catch(error => {
           console.error("Could not sync subjects:", error);
@@ -975,6 +976,7 @@ function setupSubjects() {
         });
   }
   function render() {
+    try { localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects)); } catch {}
     container.classList.remove("loading");
     container.querySelectorAll(".study-subject").forEach(el => el.remove());
     subjects.forEach((subject, index) => {
@@ -1564,15 +1566,17 @@ function saveTaskCache() {
   catch (error) { console.warn("Could not cache dashboard tasks:",error); }
 }
 async function loadTasks() {
+  window.CoolanasRefreshDashboardTasks = async () => {
+    const result = await taskAction("tasks_get");
+    const before = JSON.stringify({tasks,taskDays});
+    applyTaskResult(result);
+    if (before !== JSON.stringify({tasks,taskDays})) saveTaskCache();
+  };
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem(taskCacheKey) || "null"); } catch {}
   if (cached && Array.isArray(cached.tasks) && Array.isArray(cached.taskDays)) {
     applyTaskResult(cached);
-    void taskAction("tasks_get").then(result => {
-      const before = JSON.stringify({tasks,taskDays});
-      applyTaskResult(result);
-      if (before !== JSON.stringify({tasks,taskDays})) saveTaskCache();
-    }).catch(error => console.warn("Background task refresh failed:",error));
+    void window.CoolanasRefreshDashboardTasks().catch(error => console.warn("Background task refresh failed:",error));
     return;
   }
   try {
@@ -1789,6 +1793,19 @@ try {
   console.error("Coolanas OAuth callback failed:", authError);
 }
 if (activeAccountId) localStorage.removeItem("coolanas-study-pending-analytics-v1");
+if (activeAccountId) {
+  supabase.channel("coolanas-dashboard-data-" + activeAccountId)
+    .on("postgres_changes", {
+      event:"UPDATE", schema:"public", table:"coolanas_dashboard_data",
+      filter:"user_id=eq." + activeAccountId
+    }, () => {
+      window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Realtime task refresh failed:",error));
+    })
+    .subscribe(status => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+        console.warn("Dashboard data Realtime status:",status);
+    });
+}
 supabase.auth.onAuthStateChange((event, nextSession) => {
   activeSession = nextSession;
   // Supabase emits SIGNED_OUT before leaveAccount's promise resolves. Redirect
