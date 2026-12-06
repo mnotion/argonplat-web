@@ -11,7 +11,7 @@ if (sessionError || !session) {
   location.replace("/");
   throw new Error("Sign-in required");
 }
-await window.CoolanasTheme?.loadForSession(session);
+void window.CoolanasTheme?.loadForSession(session).catch(error => console.warn("Remote appearance settings deferred:", error));
 const user = session.user;
 
 function startCoolanasPresence(session){
