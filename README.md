@@ -5,10 +5,10 @@ Coolanas is a static web application with Supabase authentication and a Backblaz
 ## Current repository layout
 
 - `index.html` is the sign-in page.
-- `dashboard.html` is the account home and study dashboard.
-- `exhibitions.html` is the file workspace. `files.html` redirects older links to it.
-- `analytics.html`, `settings.html`, and `sca.html` are the other workspace pages.
-- `auth-callback.html` completes email verification.
+- `/dashboard/` (source: `dashboard/index.html`) is the account home and study dashboard.
+- `/exhibitions/` (source: `exhibitions/index.html`) is the file workspace. `/files/` redirects older links to it.
+- `/analytics/`, `/settings/`, and `/sca-archive/` are the other workspace pages.
+- `/auth-callback/` completes email verification.
 - `css/<page>.css` contains the styles for that page.
 - `js/<page>.js` contains that page's browser behavior.
 - `js/upload-manager.js` is shared upload and background-sync behavior; `js/auth-callback.js` handles email verification.
@@ -16,9 +16,13 @@ Coolanas is a static web application with Supabase authentication and a Backblaz
 - `supabase/functions/coolanas-files-b2/` contains the authenticated file and account API.
 - `supabase/migrations/` contains the database changes in the order they were introduced.
 
+## Clean page URLs
+
+Pages are served from directory index files so public URLs do not expose `.html` extensions. Legacy `.html` URLs redirect to their clean equivalents.
+
 ## File workspace synchronisation
 
-The workspace page (`exhibitions.html`) keeps metadata changes in a user-scoped IndexedDB queue and attempts to synchronise them every five seconds. It also attempts a flush when the page is backgrounded or closed. Browser shutdown events are best-effort only; the persisted queue is retained and retried when the user returns.
+The workspace page (`/exhibitions/`) keeps metadata changes in a user-scoped IndexedDB queue and attempts to synchronise them every five seconds. It also attempts a flush when the page is backgrounded or closed. Browser shutdown events are best-effort only; the persisted queue is retained and retried when the user returns.
 
 File bytes continue to upload directly to Backblaze using short-lived signed URLs. They are not held in the metadata queue.
 
