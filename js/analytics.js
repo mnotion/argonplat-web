@@ -1244,8 +1244,6 @@ function renderWeeklySection() {
   const totalNode=$("weekly-total");if(totalNode)totalNode.textContent=formatCalendarTime(weekTotal);
   const average=$("weekly-average");if(average)average.textContent=formatCalendarTime(weekTotal/elapsedDays);
   renderWeeklyStudyTimeGraph(days);
-  renderWeeklySessionPlanGraph();
-  renderWeeklySessionDurationControl();
   renderWeeklyConsistency(days);
   const subjectsList=$("weekly-subjects");if(subjectsList)appendPeriodSubjectPie(subjectsList,subjectEntries);
 }
