@@ -949,13 +949,6 @@ function setupStudyStopwatch() {
     timeEl.setAttribute("aria-label", displayTime);
     const running = Boolean(state.startedAt);
     const paused = !running && state.elapsed > 0;
-    const actionState = running ? "running" : (paused ? "paused" : "idle");
-    if (timeEl.dataset.actionState && timeEl.dataset.actionState !== actionState) {
-      timeEl.classList.remove("timer-action-move");
-      void timeEl.offsetWidth;
-      timeEl.classList.add("timer-action-move");
-    }
-    timeEl.dataset.actionState = actionState;
     const statusHint = document.getElementById("subject-selection-hint");
     if (statusHint && paused) {
       statusHint.textContent = "On a break";
