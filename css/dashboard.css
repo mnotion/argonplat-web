@@ -2330,7 +2330,7 @@ body.timer-focus .study-stopwatch {
   right:auto!important;
   bottom:auto!important;
   width:min(1200px,94vw)!important;
-  height:1.15em!important;
+  height:clamp(90px,12vw,180px)!important;
   min-height:0!important;
   margin:0!important;
   padding:0!important;
@@ -2345,7 +2345,7 @@ body.timer-focus .study-stopwatch-time {
   color:#fff!important;
 }
 body.timer-focus .study-stopwatch-reset-option {
-  top:calc(100% + 118px)!important;
+  top:calc(100% + 28px)!important;
 }
 @media(max-width:620px) {
   body.timer-focus .study-stopwatch {
