@@ -20,6 +20,6 @@ async function finishEmailVerification() {
     return;
   }
   sessionStorage.setItem("coolanas-pin-unlocked", "1");
-  location.replace("dashboard.html");
+  location.replace("/dashboard/");
 }
 finishEmailVerification();
