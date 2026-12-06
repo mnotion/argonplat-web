@@ -98,8 +98,7 @@ function validateUsername(value) {
 }
 async function requireUsername(session) {
   const usernameCacheKey = "coolanas-profile-username-v1:" + session.user.id;
-  const cachedUsername = localStorage.getItem(usernameCacheKey) ||
-      session.user.user_metadata?.username || "";
+  const cachedUsername = localStorage.getItem(usernameCacheKey) || "";
   // A previously authenticated, locally cached session is sufficient to open
   // the dashboard offline; username verification can resume on reconnect.
   if (!canSyncDashboard()) return;
@@ -111,7 +110,7 @@ async function requireUsername(session) {
     ]);
     if (result.error) throw result.error;
     profile = result.data;
-    const username = profile?.username || session.user.user_metadata?.username || "";
+    const username = profile?.username || "";
     if (username) localStorage.setItem(usernameCacheKey, username);
   } catch (error) {
     if (cachedUsername) {
@@ -120,7 +119,9 @@ async function requireUsername(session) {
     }
     throw error;
   }
-  if (profile?.username || session.user.user_metadata?.username) {
+  // Only a username explicitly saved in the Coolanas profiles table counts.
+  // OAuth provider metadata (for example, a Discord handle) is not a Coolanas username.
+  if (profile?.username) {
     return;
   }
   accountStatus.textContent = "One more step: create your Coolanas username.";
