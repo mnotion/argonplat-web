@@ -377,10 +377,11 @@ Deno.serve(async (req) => {
         if (!validDate(date) || typeof zone !== "string") continue;
         try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); current.dailyTimeZones[date]=zone; } catch {}
       }
+      const snapshotCutoff=validDate(snapshot.currentDate)?snapshot.currentDate:new Date().toISOString().slice(0,10);
       for (const field of ["dailyCongruencySnapshots","dailyConsistencySnapshots"] as const) {
         const incoming = normaliseSnapshotMap(snapshot[field]);
         for (const [date,entry] of Object.entries(incoming)) {
-          if (!validDate(date) || current[field][date]) continue;
+          if (!validDate(date) || date>=snapshotCutoff || current[field][date]) continue;
           current[field][date] = entry;
         }
       }
