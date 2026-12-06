@@ -239,7 +239,6 @@ const drawerAvatarFallback = document.getElementById("drawer-avatar-fallback");
 const removePfpButton = document.getElementById("remove-pfp");
 const themeToggle = document.getElementById("theme-toggle");
 function applyTheme(mode) {
-  window.CoolanasTheme?.apply(mode);
   document.documentElement.classList.toggle("dark-mode", mode === "dark");
   document.documentElement.dataset.theme = mode;
   themeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
@@ -744,11 +743,11 @@ function setupStudyStopwatch() {
           "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5h4v14H6zM14 5h4v14h-4z\"/></svg>" :
           "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z\"/></svg>";
     }
+    toggleButton.disabled = stopwatchActionPending ||
+        (!state.startedAt && !window.coolanasSubjectState?.ready);
+    resetButton.disabled = stopwatchActionPending;
+    toggleButton.title = state.startedAt ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
   }
-  toggleButton.disabled = stopwatchActionPending ||
-      (!state.startedAt && !window.coolanasSubjectState?.ready);
-  resetButton.disabled = stopwatchActionPending;
-  toggleButton.title = state.startedAt ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
   async function applyStopwatchRow(row) {
     if (!row) return;
     const serverNow = row.server_now ? Date.parse(row.server_now) : NaN;
