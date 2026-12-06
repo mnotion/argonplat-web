@@ -2572,3 +2572,30 @@ html.dark-mode #study-view-daily .daily-selected-tasks .calendar-tasks-empty-slo
   font-size:14px;
 }
 #study-view-daily .daily-selected-tasks > h4 {margin-top:0 !important}
+
+
+/* Weekly consistency summary, positioned above the sessions chart. */
+.weekly-consistency-summary {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  padding:4px 0 20px;
+  text-align:center;
+}
+.weekly-consistency-summary span {
+  color:#858b96;
+  font-size:13px;
+  font-weight:600;
+}
+.weekly-consistency-summary strong {
+  color:#20242a;
+  font-size:34px;
+  line-height:1.1;
+  font-weight:750;
+  letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;
+}
+html.dark-mode .weekly-consistency-summary span {color:#aab2bf}
+html.dark-mode .weekly-consistency-summary strong {color:#b8d1f5}
