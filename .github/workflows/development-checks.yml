@@ -35,6 +35,14 @@ jobs:
           fi
       - name: Check shared theme JavaScript syntax
         run: node --check < js/theme.js
+      - name: Check shared loading controller syntax
+        run: node --check < js/loading.js
+      - name: Check login JavaScript syntax
+        run: node --check --input-type=module < js/index.js
+      - name: Check auth callback JavaScript syntax
+        run: node --check --input-type=module < js/auth-callback.js
+      - name: Check settings planner JavaScript syntax
+        run: node --check --input-type=module < js/settings-planner.js
       - name: Check settings JavaScript syntax
         run: node --check --input-type=module < js/settings.js
       - name: Check analytics JavaScript syntax
