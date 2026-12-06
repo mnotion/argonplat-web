@@ -1564,6 +1564,8 @@ async function loadTasks() {
 }
 // Profile loading, picture updates, and sign-out.
 async function initialiseProfile(session) {
+  const loadingToken = window.CoolanasLoading?.begin("dashboard");
+  try {
   const meta = session.user.user_metadata || {};
   googleAvatarUrl = typeof meta.avatar_url === "string" ?
       meta.avatar_url :
@@ -1585,6 +1587,9 @@ async function initialiseProfile(session) {
     console.warn("Could not load custom profile picture:", error.message);
     customProfilePicture = false;
     setAvatar(googleAvatarUrl);
+  }
+  } finally {
+    window.CoolanasLoading?.end(loadingToken);
   }
 }
 function closeProfileDrawer() {
