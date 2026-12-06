@@ -452,29 +452,54 @@ function setupStudyStopwatch() {
       return {};
     }
   }
-  function savePending(records) {
-    try {
-      const seen=new Set();
-      const unique=records.filter(record=>{
-        if(!record?.eventId||seen.has(record.eventId))return false;
-        seen.add(record.eventId);
-        return true;
-      });
-      localStorage.setItem(pendingKey,JSON.stringify(unique));
-    } catch (error) {
-      console.warn("Could not queue study-time sync:",error);
+  const pendingDbName = "coolanas-study-analytics-sync-v1:" + activeAccountId;
+  const pendingDbPromise = new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      reject(new Error("IndexedDB is unavailable."));
+      return;
     }
+    const request = indexedDB.open(pendingDbName, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("records"))
+        db.createObjectStore("records", {keyPath: "eventId"});
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open analytics queue."));
+  });
+  let pendingWritePromise = Promise.resolve();
+  function savePending(records) {
+    const seen = new Set();
+    const unique = records.filter(record => {
+      if (!record?.eventId || seen.has(record.eventId)) return false;
+      seen.add(record.eventId);
+      return true;
+    });
+    pendingWritePromise = pendingWritePromise.catch(() => {}).then(async () => {
+      const db = await pendingDbPromise;
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction("records", "readwrite");
+        const store = transaction.objectStore("records");
+        for (const record of unique) store.put(record);
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    });
+    // Keep a bounded fallback/migration copy; IndexedDB holds the full queue.
+    try {
+      localStorage.setItem(pendingKey, JSON.stringify(unique.slice(-500)));
+    } catch (error) {
+      console.warn("Could not write the analytics queue fallback:", error);
+    }
+    pendingWritePromise.catch(error => {
+      console.warn("Could not persist study-time queue in IndexedDB:", error);
+    });
+    return pendingWritePromise;
   }
   function queueInterval(start, end, eventPrefix = "session") {
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
-    const pending = (() => {
-      try {
-        const value = JSON.parse(localStorage.getItem(pendingKey) || "[]");
-        return Array.isArray(value) ? value : [];
-      } catch {
-        return [];
-      }
-    })();
+    const pending = [];
     const hourlyKey = "coolanas-study-daily-hours-v1:" + activeAccountId;
     const minuteKey = "coolanas-study-daily-minutes-v1:" + activeAccountId;
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -595,11 +620,53 @@ function setupStudyStopwatch() {
       currentDate:monthKey(Date.now())+"-"+String(new Date().getDate()).padStart(2,"0")
     };
   }
-  function readPendingAnalytics() {
+  async function readPendingAnalytics() {
+    await pendingWritePromise.catch(() => {});
+    let fallback = [];
     try {
       const value = JSON.parse(localStorage.getItem(pendingKey) || "[]");
-      return Array.isArray(value) ? value : [];
-    } catch { return []; }
+      if (Array.isArray(value)) fallback = value;
+    } catch {}
+    try {
+      const db = await pendingDbPromise;
+      const records = await new Promise((resolve, reject) => {
+        const request = db.transaction("records", "readonly").objectStore("records").getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+      const seen = new Set();
+      return [...fallback, ...records].filter(record => {
+        if (!record?.eventId || seen.has(record.eventId)) return false;
+        seen.add(record.eventId);
+        return true;
+      });
+    } catch (error) {
+      console.warn("Reading the IndexedDB analytics queue failed; using its fallback copy:", error);
+      return fallback;
+    }
+  }
+  async function removePendingAnalytics(eventIds) {
+    const ids = [...eventIds].filter(Boolean);
+    if (!ids.length) return;
+    await pendingWritePromise.catch(() => {});
+    try {
+      const db = await pendingDbPromise;
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction("records", "readwrite");
+        const store = transaction.objectStore("records");
+        for (const id of ids) store.delete(id);
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    } catch (error) {
+      console.warn("Could not remove acknowledged analytics records from IndexedDB:", error);
+    }
+    try {
+      const current = JSON.parse(localStorage.getItem(pendingKey) || "[]");
+      if (Array.isArray(current))
+        localStorage.setItem(pendingKey, JSON.stringify(current.filter(record => !ids.includes(record.eventId))));
+    } catch {}
   }
   async function postAnalyticsSync(payload, {keepalive = false} = {}) {
     const body = JSON.stringify({action:"analytics_sync", ...payload});
@@ -631,7 +698,7 @@ function setupStudyStopwatch() {
   }
   async function flushPendingAnalytics({keepalive = false, includeSnapshot = false} = {}) {
     const run = async () => {
-      let remaining = readPendingAnalytics();
+      let remaining = await readPendingAnalytics();
       let snapshotPending = !keepalive && localStorage.getItem(migrationKey) !== "1";
       let sentAny = false;
       do {
@@ -642,16 +709,15 @@ function setupStudyStopwatch() {
         const result = await postAnalyticsSync(payload, {keepalive});
         sentAny = true;
         const sentIds = new Set(batch.map(record => record.eventId));
-        const latestPending = readPendingAnalytics();
-        savePending(latestPending.filter(record => !sentIds.has(record.eventId)));
+        await removePendingAnalytics(sentIds);
         if (snapshotPending) {
           localStorage.setItem(migrationKey, "1");
           snapshotPending = false;
         }
-        remaining = readPendingAnalytics();
+        remaining = await readPendingAnalytics();
         if (keepalive) break;
       } while (remaining.length);
-      return {success:true,sentAny,remaining:readPendingAnalytics().length};
+      return {success:true,sentAny,remaining:(await readPendingAnalytics()).length};
     };
     // Exit requests use fetch(..., {keepalive:true}) even while a normal sync is
     // in progress. Event IDs make a repeated exit request idempotent on the server.
