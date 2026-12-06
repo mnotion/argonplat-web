@@ -5,23 +5,47 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>Coolanas</title>
+  <title>Log in · Coolanas</title>
   <script src="/js/theme.js?v=light-default-1"></script>
-  <link rel="stylesheet" href="/css/index.css">
+  <link rel="stylesheet" href="/css/index.css?v=username-flip-auth-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
 </head>
 <body>
   <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span id="theme-icon" aria-hidden="true">☾</span></button>
   <main>
-    <h1 id="greeting">Welcome</h1>
-    <button id="google-login" type="button">
-      <img class="google-logo" src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="" aria-hidden="true">
-      <span>Continue with Google</span>
-    </button>
+    <h1 id="greeting">Hello there</h1>
+    <div class="coolanas-auth-wrapper">
+      <div class="coolanas-auth-switch">
+        <input id="auth-mode-toggle" class="coolanas-auth-toggle" type="checkbox" aria-label="Switch between log in and sign up">
+        <label class="coolanas-auth-slider" for="auth-mode-toggle" aria-hidden="true"></label>
+        <span class="coolanas-auth-card-side" aria-hidden="true"></span>
+        <div class="coolanas-auth-flip-inner">
+          <section class="coolanas-auth-front" aria-label="Log in">
+            <div class="coolanas-auth-title">Log in</div>
+            <form class="coolanas-auth-form" id="login-form" autocomplete="on">
+              <input class="coolanas-auth-input" id="login-username" name="username" placeholder="Username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+              <input class="coolanas-auth-input" id="login-password" name="password" placeholder="Password" type="password" autocomplete="current-password" required>
+              <button class="coolanas-auth-button" id="login-submit" type="submit">Let's go!</button>
+            </form>
+          </section>
+          <section class="coolanas-auth-back" aria-label="Sign up">
+            <div class="coolanas-auth-title">Sign up</div>
+            <form class="coolanas-auth-form" id="signup-form" autocomplete="on">
+              <input class="coolanas-auth-input" id="signup-username" name="username" placeholder="Username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="4" maxlength="100" required>
+              <input class="coolanas-auth-input" id="signup-password" name="new-password" placeholder="Password (6+ characters)" type="password" autocomplete="new-password" minlength="6" required>
+              <button class="coolanas-auth-button" id="signup-submit" type="submit">Confirm!</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
     <p class="status" id="login-status" role="status" aria-live="polite" hidden></p>
+    <div class="coolanas-auth-legacy">
+      <span>Already have a Google account?</span>
+      <button id="google-login" type="button">Continue with Google</button>
+    </div>
   </main>
-
-  <script type="module" src="/js/index.js?v=sitewide-theme-1"></script>
+  <script type="module" src="/js/index.js?v=username-flip-auth-1"></script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 </body>
 </html>
