@@ -83,16 +83,23 @@
     <div class="content">
       <section class="section active" id="section-account">
         <h2>Account</h2><p class="intro">Manage your account and profile picture.</p>
-        <div class="setting-row">
-          <div class="setting-copy"><strong>Profile picture</strong><p>Choose or remove the picture shown on your Coolanas profile.</p></div>
-          <div class="picture-wrap"><img class="picture" id="profile-picture" alt="Profile picture" hidden><span class="fallback" id="picture-fallback">?</span></div>
-        </div>
-        <div class="setting-row"><div class="setting-copy"><strong>Change profile picture</strong><p>Upload a new image. PNG, JPEG and other browser-supported image formats are accepted.</p></div><button class="primary" id="change-picture" type="button">Change picture</button></div>
-        <div class="setting-row" id="remove-picture-row" hidden><div class="setting-copy"><strong>Remove profile picture</strong><p>Return to your default generated profile picture.</p></div><button class="secondary danger" id="remove-picture" type="button">Remove picture</button></div>
-        <input id="picture-input" type="file" accept="image/*" hidden>
         <div class="account-preferences" aria-label="Account settings">
           <div class="account-preferences-group">
-            <div class="account-preference-row"><span>Profile settings</span><span class="account-preference-chevron" aria-hidden="true">›</span></div>
+            <details class="profile-settings-accordion">
+              <summary class="account-preference-row">
+                <span>Profile settings</span>
+                <span class="account-preference-chevron" aria-hidden="true">›</span>
+              </summary>
+              <div class="profile-settings-panel">
+                <div class="setting-row">
+                  <div class="setting-copy"><strong>Profile picture</strong><p>Choose or remove the picture shown on your Coolanas profile.</p></div>
+                  <div class="picture-wrap"><img class="picture" id="profile-picture" alt="Profile picture" hidden><span class="fallback" id="picture-fallback">?</span></div>
+                </div>
+                <div class="setting-row"><div class="setting-copy"><strong>Change profile picture</strong><p>Upload a new image. PNG, JPEG and other browser-supported image formats are accepted.</p></div><button class="primary" id="change-picture" type="button">Change picture</button></div>
+                <div class="setting-row" id="remove-picture-row" hidden><div class="setting-copy"><strong>Remove profile picture</strong><p>Return to your default generated profile picture.</p></div><button class="secondary danger" id="remove-picture" type="button">Remove picture</button></div>
+                <input id="picture-input" type="file" accept="image/*" hidden>
+              </div>
+            </details>
             <div class="account-preference-row"><span>Category</span><span class="account-preference-value">Year 13</span></div>
           </div>
           <div class="account-preferences-group">
