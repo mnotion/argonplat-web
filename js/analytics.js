@@ -1124,7 +1124,7 @@ function queueSnapshotSync(){
       if(data.dailyConsistencySnapshots)dailyConsistencySnapshots=data.dailyConsistencySnapshots;
       localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
       localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
-    }catch(error){console.warn("Could not sync immutable daily scores:",error);}
+    }catch(error){console.warn("Could not sync immutable daily scores:",error);setTimeout(queueSnapshotSync,5000);}
   },400);
 }
 function saveDailyCongruencySnapshot(key,score){
