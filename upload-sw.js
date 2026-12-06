@@ -232,7 +232,7 @@ const APP_SHELL = [
   "/js/offline-navigation.js?v=1",
   "/js/dashboard.js?v=cache-first-3",
   "/js/upload-manager.js?v=4",
-  "https://esm.sh/@supabase/supabase-js@2.119.0"
+  "https://esm.sh/@supabase/supabase-js@2.119.0?bundle"
 ];
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(APP_CACHE);
