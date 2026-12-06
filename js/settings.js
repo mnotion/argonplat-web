@@ -7,11 +7,26 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false,
+    storage: window.localStorage,
     experimental: {passkey: true}
   }
 });
 
 const $ = id => document.getElementById(id);
+$("settings-signout").addEventListener("click", async () => {
+  const button = $("settings-signout");
+  button.disabled = true;
+  button.textContent = "Signing out…";
+  try {
+    const {error} = await supabase.auth.signOut({scope: "local"});
+    if (error) throw error;
+    location.replace("/index.html");
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "Sign out";
+    setStatus("account-status", error.message || "Could not sign out.", "error");
+  }
+});
 function setStatus(id, message, type = "") {
   const el = $(id);
   el.textContent = message;
