@@ -274,7 +274,16 @@ Deno.serve(async (req) => {
         dailyMinutes,dailyTimeZones,
         dailyPlan:normaliseDailyPlan(source.dailyPlan),
         weeklyPlan:normaliseWeeklyPlan(source.weeklyPlan),
-        dailyPlanVersions:normaliseVersionList(source.dailyPlanVersions,normaliseDailyPlan),
+        dailyPlanVersions:(()=>{
+          const versions=normaliseVersionList(source.dailyPlanVersions,normaliseDailyPlan);
+          const legacyPlan=normaliseDailyPlan(source.dailyPlan);
+          if(!versions.length&&legacyPlan){
+            const updated=legacyPlan.updatedAt&&Number.isFinite(Date.parse(legacyPlan.updatedAt))
+              ?new Date(legacyPlan.updatedAt).toISOString():"1970-01-01T00:00:00.000Z";
+            return [{id:"00000000-0000-4000-8000-000000000001",effectiveAt:updated,timeZone:"UTC",plan:legacyPlan}];
+          }
+          return versions;
+        })(),
         weeklyPlanVersions:normaliseVersionList(source.weeklyPlanVersions,normaliseWeeklyPlan),
         dailyCongruencySnapshots:normaliseSnapshotMap(source.dailyCongruencySnapshots),
         dailyConsistencySnapshots:normaliseSnapshotMap(source.dailyConsistencySnapshots),
