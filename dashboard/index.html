@@ -10,7 +10,7 @@
   <title>mnotion</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
   <script src="/js/offline-navigation.js?v=2" defer></script>
-  <link rel="stylesheet" href="/css/dashboard.css?v=fullscreen-focus-2">
+  <link rel="stylesheet" href="/css/dashboard.css?v=dashboard-expand-panels-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=3">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -88,6 +88,10 @@
     <section class="mail-popover" id="mail-popover" aria-label="Mail" hidden><h2>Mail</h2><div class="mail-notifications" id="mail-notifications"><p class="mail-empty">Loading mail…</p></div></section>
     
     <section class="contribution-card" id="contribution-card" aria-label="2026 calendar">
+      <div class="contribution-panel-head">
+        <span class="contribution-panel-title">Yearly activity</span>
+        <button id="contribution-toggle" class="dashboard-panel-toggle" type="button" aria-label="Expand yearly heatmap" aria-expanded="false" title="Expand yearly heatmap">▦</button>
+      </div>
       <div class="contribution-scroll"><div class="contribution-grid" id="contribution-grid" aria-label="Days passed in 2026"></div></div>
     </section>
     <section class="study-stopwatch" aria-label="Study timer">
@@ -101,8 +105,8 @@
       <input class="study-subject-input" id="study-subject-input" type="text" maxlength="32" placeholder="Subject name" aria-label="New subject" hidden>
     </div>
     <div class="subject-context-menu" id="subject-context-menu" hidden><button type="button" data-action="rename">Rename</button><button type="button" data-action="colour">Colour</button><div class="subject-menu-colours" id="subject-menu-colours" hidden></div><button type="button" data-action="delete">Delete</button></div>
-    <section class="task-list-card" aria-labelledby="task-list-title">
-      <div class="task-list-head"><h2 id="task-list-title">Task list</h2><button class="task-day-lock" id="task-day-lock" type="button" aria-label="Lock today's tasks" aria-pressed="false" title="Lock today's tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="task-lock-shackle" d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect class="task-lock-body" x="5" y="10" width="14" height="11" rx="2"/><circle cx="12" cy="15" r="1.25" class="task-lock-keyhole"/><path d="M12 16.2v1.6" class="task-lock-keyhole"/></svg></button></div>
+    <section class="task-list-card is-collapsed" id="task-list-card" aria-labelledby="task-list-title">
+      <div class="task-list-head"><h2 id="task-list-title">Task list</h2><button id="task-list-toggle" class="dashboard-panel-toggle" type="button" aria-label="Expand task list" aria-expanded="false" title="Expand task list">☷</button><button class="task-day-lock" id="task-day-lock" type="button" aria-label="Lock today's tasks" aria-pressed="false" title="Lock today's tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="task-lock-shackle" d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect class="task-lock-body" x="5" y="10" width="14" height="11" rx="2"/><circle cx="12" cy="15" r="1.25" class="task-lock-keyhole"/><path d="M12 16.2v1.6" class="task-lock-keyhole"/></svg></button></div>
       <form class="task-add-row" id="task-add-form">
         <input class="task-add-input" id="task-add-input" type="text" maxlength="180" placeholder="Add a task…" aria-label="New task" autocomplete="off">
         <button class="task-add-button" type="submit" aria-label="Add task">+</button>
@@ -144,7 +148,7 @@
   </section>
 
 
-  <script type="module" src="/js/dashboard.js?v=fullscreen-focus-1"></script>
+  <script type="module" src="/js/dashboard.js?v=dashboard-expand-panels-1"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
 </body>
 </html>
