@@ -32,7 +32,7 @@ function readJSON(key,fallback){try{const value=JSON.parse(localStorage.getItem(
 const dateKey=date=>date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 const dateFromKey=key=>{const [y,m,d]=key.split("-").map(Number);return new Date(y,m-1,d);};
 const localMidnight=date=>{const d=new Date(date);d.setHours(0,0,0,0);return d;};
-const nextMinute=()=>new Date(Math.ceil(Date.now()/60000)*60000);
+const nextMinute=()=>new Date(Math.ceil((Date.now()+10000)/60000)*60000);
 let dailyPlanVersions=[],weeklyPlanVersions=[],dailyPlan=defaultDaily(),weeklyPlan=defaultWeekly();
 let dailyPreview=null,weeklyPreview=null,planSaveQueue=Promise.resolve();
 let dailyHours={},dailyMinutes={},dailyTotals={},dailyCongruencySnapshots={},dailyConsistencySnapshots={};
@@ -205,7 +205,7 @@ function queueSnapshotSync(){
    if(data.dailyConsistencySnapshots)dailyConsistencySnapshots=data.dailyConsistencySnapshots;
    localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
    localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
-  }catch(error){console.warn("Could not sync historical planner scores:",error);}
+  }catch(error){console.warn("Could not sync historical planner scores:",error);setTimeout(queueSnapshotSync,5000);}
  },350);
 }
 function renderDaily(){
@@ -349,6 +349,39 @@ function bind(){
  duration.addEventListener("change",saveDuration);
  unit.addEventListener("change",()=>{const current=weeklyPlan.sessionMinutes;duration.value=String(unit.value==="hours"?Math.max(1,Math.round(current/60)):current);duration.max=unit.value==="hours"?"24":"1440";saveDuration();});
 }
+async function refreshRemotePlannerState(){
+ if(document.hidden)return;
+ try{
+  const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_get",timeZone}});
+  if(error||data?.error)throw error||new Error(data?.error||"Planner refresh failed.");
+  const nextDaily=Array.isArray(data.dailyPlanVersions)?data.dailyPlanVersions:dailyPlanVersions;
+  const nextWeekly=Array.isArray(data.weeklyPlanVersions)?data.weeklyPlanVersions:weeklyPlanVersions;
+  const changed=JSON.stringify(nextDaily)!==JSON.stringify(dailyPlanVersions)||JSON.stringify(nextWeekly)!==JSON.stringify(weeklyPlanVersions);
+  dailyPlanVersions=nextDaily;weeklyPlanVersions=nextWeekly;
+  const mergeMax=(local,remote)=>{
+   const result={...(local||{})};
+   for(const [key,value] of Object.entries(remote||{})){
+    if(value&&typeof value==="object"&&!Array.isArray(value)){
+     result[key]={...(result[key]||{})};
+     for(const [inner,amount] of Object.entries(value))result[key][inner]=Math.max(Number(result[key][inner])||0,Number(amount)||0);
+    }else result[key]=Math.max(Number(result[key])||0,Number(value)||0);
+   }
+   return result;
+  };
+  dailyTotals=mergeMax(dailyTotals,data.daily||{});
+  dailyHours=mergeMax(dailyHours,data.dailyHours||{});
+  dailyMinutes=mergeMax(dailyMinutes,data.dailyMinutes||{});
+  dailyCongruencySnapshots={...dailyCongruencySnapshots,...(data.dailyCongruencySnapshots||{})};
+  dailyConsistencySnapshots={...dailyConsistencySnapshots,...(data.dailyConsistencySnapshots||{})};
+  if(changed){
+   dailyPlan=dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime());
+   weeklyPlan=weeklyPlanAt(Date.now());dailyPreview=null;weeklyPreview=null;
+   saveCache();renderDaily();renderWeekly();
+  }
+  localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+  localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+ }catch(error){console.warn("Could not refresh planner versions:",error);}
+}
 async function load(){
  $("settings-daily-plan-date").value=dateKey(selectedDate);
  try{
@@ -380,6 +413,8 @@ async function load(){
  bind();renderDuration();renderDaily();renderWeekly();
 }
 await load();
+setInterval(()=>{void refreshRemotePlannerState();},15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshRemotePlannerState();});
 setInterval(()=>{
  const active=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()));
  if(active)dailyPlan={...active,locked:dailyPlan.locked};
