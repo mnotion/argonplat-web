@@ -12,14 +12,13 @@ import {
 } from "npm:@aws-sdk/client-s3@3.1164.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
 
-const cors = {
-  "Access-Control-Allow-Origin": "https://coolanas.com",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
+
+const allowedOrigins = new Set([
+  "https://argonplat.com",
+  "https://coolanas.com",
+]);
+const { "Access-Control-Allow-Origin": _wildcardOrigin, ...baseCorsHeaders } = supabaseCorsHeaders;
 
 function cleanName(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -49,8 +48,24 @@ function copySource(bucket: string, key: string) {
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response(JSON.stringify({ error: "Origin not allowed." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", "Vary": "Origin" },
+    });
+  }
+  const cors = {
+    ...baseCorsHeaders,
+    ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  const json = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (origin && origin !== "https://coolanas.com") return json(403, { error: "Origin not allowed." });
   if (req.method !== "POST") return json(405, { error: "POST required." });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
