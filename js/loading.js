@@ -36,7 +36,7 @@
   }
 
   function revealPageElements() {
-    const path = location.pathname.replace(/\\/$/, "");
+    const path = location.pathname.replace(/\/$/, "");
     const selectors = path === "/dashboard"
       ? [
           'main[aria-label="Dashboard"] > .contribution-card',
