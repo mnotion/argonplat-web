@@ -31,6 +31,7 @@ if (sessionError || !session?.user) {
 const analyticsUser=session.user;
 const analyticsName=analyticsUser.user_metadata?.username||analyticsUser.user_metadata?.full_name||analyticsUser.user_metadata?.name||analyticsUser.email||"Account";
 const analyticsGoogleAvatar=analyticsUser.user_metadata?.avatar_url||analyticsUser.user_metadata?.picture||"";
+for(const id of ["analytics-profile-fallback","analytics-drawer-fallback"]) $(id).textContent=analyticsName.trim().charAt(0).toUpperCase()||"?";
 $("analytics-profile-name").textContent=analyticsName;
 $("analytics-profile-email").textContent=analyticsUser.email?.endsWith("@auth.coolanas.com")?"Coolanas account":(analyticsUser.email||"");
 function setAnalyticsAvatar(url){
