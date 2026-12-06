@@ -69,7 +69,7 @@ async function finishLogin(username, password) {
   const email = await usernameEmail(username);
   const {error} = await client.auth.signInWithPassword({email,password});
   if (error) throw error;
-  location.replace("/dashboard.html");
+  location.replace("/dashboard/");
 }
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
@@ -135,7 +135,7 @@ googleButton.addEventListener("click", async () => {
     const client = await getClient();
     const {error} = await client.auth.signInWithOAuth({
       provider:"google",
-      options:{redirectTo:"https://coolanas.com/dashboard.html",queryParams:{prompt:"select_account"}}
+      options:{redirectTo:"https://coolanas.com/dashboard/",queryParams:{prompt:"select_account"}}
     });
     if (error) throw error;
   } catch (error) {
@@ -148,7 +148,7 @@ googleButton.addEventListener("click", async () => {
     const client = await getClient();
     const {data:{session},error} = await client.auth.getSession();
     if (error) throw error;
-    if (session) location.replace("/dashboard.html");
+    if (session) location.replace("/dashboard/");
   } catch (error) {
     setStatus(error.message || "Could not check your sign-in session.");
   }
