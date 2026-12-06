@@ -1194,8 +1194,11 @@ function finalizeHistoricalSnapshots(){
   const firstWeekly=weeklyPlanVersions.length?periodDateKey(new Date(weeklyPlanVersions[0].effectiveAt)):todayKey;
   const first=firstDaily<firstWeekly?firstDaily:firstWeekly;
   let date=localDateFromKey(first),today=localDateFromKey(todayKey),guard=0,changed=false;
+  const openTimer=readTimerState(),openStart=Number(openTimer.startedAt)||0;
   while(date<today&&guard++<3660){
-    const key=periodDateKey(date);
+    const key=periodDateKey(date),nextDate=new Date(date);nextDate.setDate(date.getDate()+1);
+    const dateEnd=nextDate.getTime(),hasUnclosedSession=openStart>0&&openStart<dateEnd&&Date.now()>=dateEnd;
+    if(hasUnclosedSession){date.setDate(date.getDate()+1);continue;}
     if(!dailyCongruencySnapshots[key] && (!dailyPlanVersions.length || planVersionAt(dailyPlanVersions,new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime()))){
       const result=calculateDailyCongruencyForDate(key);
       if(result){dailyCongruencySnapshots[key]={score:result.score,recordedAt:new Date().toISOString()};changed=true;}
