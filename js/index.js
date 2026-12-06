@@ -2,8 +2,6 @@ const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
 const loginPageLoadingToken = window.CoolanasLoading?.begin("account");
 const status = document.getElementById("login-status");
-const themeToggle = document.getElementById("theme-toggle");
-const themeIcon = document.getElementById("theme-icon");
 const modeToggle = document.getElementById("auth-mode-toggle");
 const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
@@ -11,25 +9,7 @@ const loginButton = document.getElementById("login-submit");
 const signupButton = document.getElementById("signup-submit");
 const googleButton = document.getElementById("google-login");
 const discordButton = document.getElementById("discord-login");
-const initialTheme = window.CoolanasTheme?.get() || "light";
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.classList.toggle("dark-mode", theme === "dark");
-  const dark = theme === "dark";
-  themeIcon.textContent = dark ? "☀" : "☾";
-  themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-  themeToggle.setAttribute("aria-pressed", String(dark));
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#111111" : "#ffffff";
-}
-applyTheme(initialTheme);
-window.addEventListener("storage", event => { if (event.key === "coolanas-theme") applyTheme(event.newValue === "dark" ? "dark" : "light"); });
-themeToggle.addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  window.CoolanasTheme?.set(next);
-  applyTheme(next);
-});
-const greetings = ["Hello there", "Welcome back", "Good to see you", "Ready to focus?"];
-document.getElementById("greeting").textContent = greetings[Math.floor(Math.random() * greetings.length)];
+document.getElementById("greeting").textContent = "argonapp";
 let supabase;
 async function getClient() {
   if (!supabase) {
