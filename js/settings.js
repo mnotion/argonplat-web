@@ -1,4 +1,5 @@
 // Account settings, status messages, and theme.
+const settingsLoadingToken = window.CoolanasLoading?.begin("settings");
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
 const {supabase} = await import("./supabase-client.js");
@@ -175,3 +176,4 @@ try {
 } catch (error) {
   setStatus("account-status", error.message || "Could not load profile picture.", "error");
 }
+window.CoolanasLoading?.end(settingsLoadingToken);
