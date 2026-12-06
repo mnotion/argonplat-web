@@ -421,9 +421,15 @@ function setupStudyStopwatch() {
   }
   function savePending(records) {
     try {
-      localStorage.setItem(pendingKey, JSON.stringify(records));
+      const seen=new Set();
+      const unique=records.filter(record=>{
+        if(!record?.eventId||seen.has(record.eventId))return false;
+        seen.add(record.eventId);
+        return true;
+      });
+      localStorage.setItem(pendingKey,JSON.stringify(unique));
     } catch (error) {
-      console.warn("Could not queue study-time sync:", error);
+      console.warn("Could not queue study-time sync:",error);
     }
   }
   function queueInterval(start, end, eventPrefix = "session") {
