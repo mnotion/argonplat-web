@@ -673,16 +673,35 @@ html.dark-mode .profile-settings-accordion + .account-preference-row {border-col
 
 
 /* Tier selector */
-.tier-setting-row {
-  width:100%;
+.account-preferences-group > button.tier-setting-row {
+  display:flex !important;
+  box-sizing:border-box;
+  width:100% !important;
+  min-width:100%;
+  max-width:none;
+  flex:1 1 100%;
+  align-self:stretch;
+  align-items:center;
+  justify-content:space-between;
+  min-height:66px;
+  padding:14px 12px;
+  margin:0;
   border:0;
   border-radius:0;
   background:transparent;
+  color:#202020;
   text-align:left;
-  cursor:pointer;
   font:inherit;
+  cursor:pointer;
+  outline:none;
 }
-.tier-setting-row:hover {background:#f7f7f7}
+.account-preferences-group > button.tier-setting-row:hover {background:#f7f7f7}
+.account-preferences-group > button.tier-setting-row:focus-visible {
+  outline:2px solid #6f91c8;
+  outline-offset:-2px;
+}
+html.dark-mode .account-preferences-group > button.tier-setting-row {color:#eee}
+html.dark-mode .account-preferences-group > button.tier-setting-row:hover {background:#303030}
 .tier-picker-backdrop {
   position:fixed;
   inset:0;
