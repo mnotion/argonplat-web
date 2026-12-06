@@ -220,7 +220,7 @@ function processQueue() {
   });
   return processingPromise;
 }
-const APP_CACHE = "coolanas-app-shell-v8";
+const APP_CACHE = "coolanas-app-shell-v9";
 const APP_SHELL = [
   "/dashboard/",
   "/analytics/",
@@ -232,7 +232,7 @@ const APP_SHELL = [
   "/css/site-navigation.css?v=3",
   "/css/loading.css?v=stagger-reveal-1",
   "/js/theme.js?v=theme-offline-2",
-  "/js/loading.js?v=stagger-reveal-1",
+  "/js/loading.js?v=stagger-reveal-2",
   "/js/offline-navigation.js?v=2",
   "/js/dashboard.js?v=nav-sync-1",
   "/js/upload-manager.js?v=11",
