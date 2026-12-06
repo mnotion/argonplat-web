@@ -908,7 +908,7 @@ function renderDailyPlanGraph() {
   for(const tick of [0,15,30,45,60]) {
     const y=baseY-tick/maxMinutes*plotHeight;
     createAnalyticsSvgNode("line",{x1:left,y1:y,x2:width-right,y2:y,class:tick===0?"plan-baseline":"plan-grid-line"},svg);
-    const label=createAnalyticsSvgNode("text",{x:left-12,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
+    const label=createAnalyticsSvgNode("text",{x:left-28,y:y+4,"text-anchor":"end",class:"plan-axis-label"},svg);
     label.textContent=tick===0?"0":tick+"m";
   }
   const slot=plotWidth/24,barWidth=Math.min(22,slot*.58);
@@ -1206,19 +1206,14 @@ function getWeeklyConsistencyForDays(days) {
   return scores.length?scores.reduce((sum,value)=>sum+value,0)/scores.length:null;
 }
 function renderWeeklyConsistency(days) {
-  const valueNode=$("weekly-consistency-value"),captionNode=$("weekly-consistency-caption");
-  if(!valueNode||!captionNode)return;
+  const valueNode=$("weekly-consistency-value");
+  if(!valueNode)return;
   const score=getWeeklyConsistencyForDays(days);
   if(score===null) {
     valueNode.textContent="y%";
-    captionNode.textContent="";
     return;
   }
   valueNode.textContent=Math.round(score)===0?"y%":Math.round(score)+"%";
-  const todayKey=periodDateKey(new Date());
-  const evaluated=days.filter(day=>day.key<=todayKey&&
-    (dailyConsistencySnapshots[day.key]||dailyConsistencyScoreForDate(day.key)!==null));
-  captionNode.textContent="";
 }
 function renderWeeklySessionDurationControl() {
   const valueNode=$("weekly-session-duration-value"),unitNode=$("weekly-session-duration-unit");
