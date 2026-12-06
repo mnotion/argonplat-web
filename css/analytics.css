@@ -2355,6 +2355,7 @@ html.dark-mode .weekly-session-duration-hint{color:#9aa6b6}
 }
 #study-view-daily #daily-selected-heatmap .daily-heat-hour.active {
   background:rgba(245,178,35,calc(.2 + var(--hour-intensity)*.8));
+  opacity:1;
 }
 #study-view-daily #daily-plan-chart {display:block;position:relative}
 
