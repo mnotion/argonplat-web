@@ -139,17 +139,21 @@ async function requireUsername(session) {
       usernameSubmit.disabled = true;
       usernameError.textContent = "Checking username…";
       try {
-        const {error: updateError} =
-            await supabase.from("profiles").update({username}).eq("id", session.user.id);
-        if (updateError) {
-          if (/duplicate key|profiles_username_lower_key|profiles_username_key/i.test(
-                  updateError.message))
+        const {data: usernameResult, error: usernameUpdateError} =
+            await supabase.functions.invoke("coolanas-files-b2", {
+              body: {action: "username_update", username}
+            });
+        if (usernameUpdateError || usernameResult?.error) {
+          const message = usernameResult?.error || usernameUpdateError?.message ||
+              "Could not save username.";
+          if (/already has storage associated|already taken|duplicate key|profiles_username/i.test(message))
             throw new Error("That username is already taken.");
-          throw updateError;
+          throw new Error(message);
         }
         const {error: metadataError} = await supabase.auth.updateUser({data: {username}});
         if (metadataError)
-          console.warn("Username profile saved; auth metadata sync failed:", metadataError.message);
+          console.warn("Username saved; auth metadata sync failed:", metadataError.message);
+        localStorage.setItem(usernameCacheKey, username);
         usernameError.textContent = "";
         usernameModal.hidden = true;
         resolve();
