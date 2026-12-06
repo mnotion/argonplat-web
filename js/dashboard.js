@@ -2030,11 +2030,15 @@ try {
       accountStatus.textContent = "You are not signed in.";
       accountStatus.textContent = "You are not signed in. Return to sign in.";
     } else {
-      await requireUsername(session);
+      // Use the locally authenticated account immediately. Subjects, tasks,
+      // stopwatch state, and the contribution graph all hydrate from local
+      // storage synchronously; cloud reconciliation must not block first paint.
       activeSession = session;
       activeAccountId = session.user.id;
-      const initialDashboardLoads = Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
-      await initialDashboardLoads;
+      const initialDashboardLoads = Promise.allSettled([
+        setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)
+      ]);
+      void initialDashboardLoads;
     }
   }
 } catch (authError) {
