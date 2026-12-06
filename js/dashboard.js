@@ -391,6 +391,11 @@ function setupStudyStopwatch() {
     }catch(error){console.warn("Could not persist the live study checkpoint:",error);}
   }
   function checkpointRunningSession({flush=true,keepalive=false}={}){
+    if (state.startedAt && window.coolanasSubjectState?.ready &&
+        !window.coolanasSubjectState.selected) {
+      void accountStopwatchAction("pause");
+      return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
+    }
     if(!state.startedAt)return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
     const now=Math.floor((Date.now()+serverClockOffsetMs)/1000)*1000;
     const stored=Number(localStorage.getItem(analyticsCheckpointKey))||0;
@@ -535,7 +540,7 @@ function setupStudyStopwatch() {
       } catch {}
       if (!dailySubjects[dateKey] || typeof dailySubjects[dateKey] !== "object" || Array.isArray(dailySubjects[dateKey]))
         dailySubjects[dateKey] = {};
-      dailySubjects[dateKey][subject] = (Number(dailySubjects[dateKey][subject]) || 0) + segmentDurationMs;
+      dailySubjects[dateKey][subject] = (Number(dailySubjects[dateKey][subject]) || 0) + (segmentEnd - cursor);
       try { localStorage.setItem(subjectsKey, JSON.stringify(dailySubjects)); }
       catch (error) { console.warn("Could not save local subject study time:", error); }
       cursor = segmentEnd;
@@ -929,6 +934,7 @@ function setupSubjects() {
   ].map(name => ({name, color: 0}));
 
   const localKey = "coolanas-study-subjects-v1:" + activeAccountId;
+  const activeSubjectKey = "coolanas-study-active-subject-v1:" + activeAccountId;
   let subjects = defaults;
   let selected = null, activeIndex = -1, editingIndex = -1, saveQueue = Promise.resolve();
   window.coolanasSubjectState = {ready: false, selected: null};
@@ -1074,6 +1080,8 @@ function setupSubjects() {
     if (!chip) return;
     selected = Number(chip.dataset.index);
     window.coolanasSubjectState.selected = subjects[selected]?.name || null;
+    if (window.coolanasSubjectState.selected)
+      localStorage.setItem(activeSubjectKey, window.coolanasSubjectState.selected);
     const selectedColour = palette[subjects[selected]?.color ?? 0];
     document.body.style.setProperty("--subject-colour", selectedColour);
     document.body.classList.add("subject-colour-preview");
@@ -1101,10 +1109,13 @@ function setupSubjects() {
     if (action === "colour") colourRow.hidden = !colourRow.hidden;
     if (action === "delete") {
       subjects.splice(activeIndex, 1);
-      if (selected === activeIndex)
+      if (selected === activeIndex) {
         selected = null;
-      else if (selected !== null && selected > activeIndex)
+        localStorage.removeItem(activeSubjectKey);
+      } else if (selected !== null && selected > activeIndex) {
         selected--;
+        localStorage.setItem(activeSubjectKey, subjects[selected]?.name || "");
+      }
       persist();
       render();
       closeMenu();
@@ -1131,9 +1142,31 @@ function setupSubjects() {
         await subjectAction("subjects_save", {subjects});
       }
       localStorage.removeItem(localKey);
-      selected = null;
+      const savedActiveSubject = localStorage.getItem(activeSubjectKey);
+      selected = savedActiveSubject ? subjects.findIndex(subject => subject.name === savedActiveSubject) : -1;
+      if (selected < 0) {
+        selected = null;
+        localStorage.removeItem(activeSubjectKey);
+      }
       render();
       window.coolanasSubjectState.ready = true;
+      // Restore the active subject across navigation. If none exists, pause
+      // the shared timer instead of attributing further time to "Unassigned".
+      if (selected === null) {
+        try {
+          const {data: timerData, error: timerError} = await supabase.rpc(
+              "coolanas_account_stopwatch_action", {p_action:"get"});
+          if (timerError) throw timerError;
+          const timerRow = Array.isArray(timerData) ? timerData[0] : timerData;
+          if (timerRow?.started_at) {
+            const {error: pauseError} = await supabase.rpc(
+                "coolanas_account_stopwatch_action", {p_action:"pause"});
+            if (pauseError) throw pauseError;
+          }
+        } catch (error) {
+          console.error("Could not enforce a subject on the running stopwatch:", error);
+        }
+      }
       timerButton.disabled = false;
       timerButton.title = "Start";
     } catch (error) {
