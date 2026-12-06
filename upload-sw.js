@@ -259,7 +259,7 @@ self.addEventListener("fetch", event => {
   const sameOrigin = url.origin === self.location.origin;
   const esmModule = url.origin === "https://esm.sh";
   const navigation = request.mode === "navigate" && sameOrigin;
-  const staticAsset = sameOrigin && /\\.(?:js|css|svg|woff2?)$/i.test(url.pathname);
+  const staticAsset = sameOrigin && /\.(?:js|css|svg|woff2?)$/i.test(url.pathname);
   if (!navigation && !staticAsset && !esmModule) return;
   event.respondWith((async () => {
     const cache = await caches.open(APP_CACHE);
