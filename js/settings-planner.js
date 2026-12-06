@@ -374,14 +374,7 @@ function bind(){
   dailyPlan.values[selected.index]=selected.minutes;dailyPlan.updatedAt=new Date().toISOString();dailyPreview=null;
   stageDailyPlan();renderDaily();
  });
- $("settings-daily-plan-date").min=dateKey(new Date());
- $("settings-daily-plan-date").addEventListener("change",event=>{
-  const next=dateFromKey(event.target.value);if(Number.isNaN(next.getTime()))return;
-  if(dateKey(next)<dateKey(new Date())){event.target.value=dateKey(new Date());return;}
-  selectedDate=localMidnight(next);
-  dailyPlan=JSON.parse(JSON.stringify(pendingDailyPlans[dateKey(selectedDate)]?.plan||dailyPlanAt(selectedDate.getTime())));
-  dailyPreview=null;renderDaily();
- });
+
  const weekly=$("settings-weekly-sessions-chart");
  weekly.addEventListener("pointermove",event=>{if(!plannerSaving){weeklyPreview=weeklySelection(event);renderWeekly();}});
  weekly.addEventListener("pointerleave",()=>{if(weeklyPreview){weeklyPreview=null;renderWeekly();}});
@@ -514,7 +507,6 @@ async function refreshRemotePlannerState(){
  }catch(error){console.warn("Could not refresh planner versions:",error);}
 }
 async function load(){
- $("settings-daily-plan-date").value=dateKey(selectedDate);
  try{
   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_get",timeZone}});
   if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load planner data.");
