@@ -196,6 +196,13 @@ function weeklyPlanAt(timestamp) {
 }
 function weeklyPlanForDate(date) {
   const start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+  // The planner saves changes with a forward effectiveAt timestamp. For the
+  // current day's planned-session bar, show the latest saved plan immediately
+  // rather than looking up the version at midnight (which is still the old one).
+  if(periodDateKey(date)===periodDateKey(new Date())) {
+    const latest=weeklyPlanVersions[weeklyPlanVersions.length-1];
+    return normaliseWeeklyPlan(latest?.plan)||normaliseWeeklyPlan(weeklyPlan)||defaultWeeklyPlan();
+  }
   return weeklyPlanAt(start);
 }
 function getDailyPlanHourlyValues(dateKey) {
