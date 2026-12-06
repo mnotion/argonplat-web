@@ -220,8 +220,69 @@ function processQueue() {
   });
   return processingPromise;
 }
-self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
-self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+const APP_CACHE = "coolanas-app-shell-v1";
+const APP_SHELL = [
+  "/dashboard/",
+  "/css/dashboard.css?v=profile-drawer-stack-fix-1",
+  "/css/theme.css?v=sitewide-theme-2",
+  "/css/site-navigation.css?v=3",
+  "/css/loading.css?v=argon-cloud-1",
+  "/js/theme.js?v=theme-client-session-fix-3",
+  "/js/loading.js?v=argon-cloud-1",
+  "/js/offline-navigation.js?v=1",
+  "/js/dashboard.js?v=cache-first-3",
+  "/js/upload-manager.js?v=4",
+  "https://esm.sh/@supabase/supabase-js@2.119.0"
+];
+self.addEventListener("install", event => event.waitUntil((async () => {
+  const cache = await caches.open(APP_CACHE);
+  await Promise.all(APP_SHELL.map(async url => {
+    try {
+      const response = await fetch(url, {cache: "reload"});
+      if (response.ok) await cache.put(url, response);
+    } catch (error) {
+      console.warn("Could not pre-cache offline app resource:", url, error);
+    }
+  }));
+  await self.skipWaiting();
+})()));
+self.addEventListener("activate", event => event.waitUntil((async () => {
+  await self.clients.claim();
+  const names = await caches.keys();
+  await Promise.all(names.filter(name => name.startsWith("coolanas-app-shell-") && name !== APP_CACHE)
+      .map(name => caches.delete(name)));
+})()));
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  const sameOrigin = url.origin === self.location.origin;
+  const esmModule = url.origin === "https://esm.sh";
+  const navigation = request.mode === "navigate" && sameOrigin;
+  const staticAsset = sameOrigin && /\\.(?:js|css|svg|woff2?)$/i.test(url.pathname);
+  if (!navigation && !staticAsset && !esmModule) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(APP_CACHE);
+    const cached = await cache.match(request);
+    if (cached) {
+      event.waitUntil(fetch(request).then(response => {
+        if (response.ok) return cache.put(request, response.clone());
+      }).catch(() => {}));
+      return cached;
+    }
+    try {
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    } catch (error) {
+      if (navigation) {
+        const dashboard = await cache.match("/dashboard/");
+        if (dashboard) return dashboard;
+      }
+      throw error;
+    }
+  })());
+});
 self.addEventListener("sync", event => {
   if (event.tag === "coolanas-upload-queue") event.waitUntil(processQueue());
 });
