@@ -1169,7 +1169,7 @@ function renderDailyCongruency(){
     valueNode.textContent="x%";captionNode.textContent="";
     valueNode.setAttribute("aria-label","0 percent congruent");return;
   }
-  valueNode.textContent=String(result.score)+"%";valueNode.setAttribute("aria-label",result.score+" percent congruent");
+  valueNode.textContent=result.score===0?"x%":String(result.score)+"%";valueNode.setAttribute("aria-label",result.score===0?"Congruency unavailable":result.score+" percent congruent");
   const details=[];
   if(result.shortfallMs>0)details.push(Math.round(result.shortfallMs/60000)+"m below plan");
   if(result.surplusMs>0)details.push(Math.round(result.surplusMs/60000)+"m extra");
@@ -1214,7 +1214,7 @@ function renderWeeklyConsistency(days) {
     captionNode.textContent="";
     return;
   }
-  valueNode.textContent=Math.round(score)+"%";
+  valueNode.textContent=Math.round(score)===0?"y%":Math.round(score)+"%";
   const todayKey=periodDateKey(new Date());
   const evaluated=days.filter(day=>day.key<=todayKey&&
     (dailyConsistencySnapshots[day.key]||dailyConsistencyScoreForDate(day.key)!==null));
@@ -1538,10 +1538,6 @@ function renderCalendarDetails() {
     tasksSection.classList.add("past-day-tasks");
     const headingRow=document.createElement("div");
     headingRow.className="calendar-past-tasks-heading";
-    const readOnly=document.createElement("span");
-    readOnly.className="calendar-task-readonly";
-    readOnly.textContent="Read-only";
-    headingRow.append(readOnly);
     const taskList=document.createElement("div");
     taskList.className="calendar-task-list-box calendar-past-task-list";
     const dateLabel=key===yesterdayKey?"yesterday":
@@ -1743,7 +1739,7 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
     const result=saved&&Number.isFinite(Number(saved.score))?Number(saved.score):calculateDailyCongruencyForDate(dateKey)?.score;
     if(result===null||result===undefined){score.textContent="x%";caption.textContent="";}
     else {
-      score.textContent=Math.round(result)+"%";
+      score.textContent=Math.round(result)===0?"x%":Math.round(result)+"%";
       caption.textContent="";
       if(dateKey<todayKey)saveDailyCongruencySnapshot(dateKey,result);
     }
