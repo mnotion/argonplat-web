@@ -182,12 +182,12 @@ function planVersionAt(versions,timestamp) {
   return selected;
 }
 function dailyPlanAt(timestamp) {
-  return normaliseDailyPlan(planVersionAt(dailyPlanVersions,timestamp)?.plan)||
-    normaliseDailyPlan(readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan))||defaultDailyPlan();
+  if(dailyPlanVersions.length)return normaliseDailyPlan(planVersionAt(dailyPlanVersions,timestamp)?.plan)||defaultDailyPlan();
+  return normaliseDailyPlan(readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan))||defaultDailyPlan();
 }
 function weeklyPlanAt(timestamp) {
-  return normaliseWeeklyPlan(planVersionAt(weeklyPlanVersions,timestamp)?.plan)||
-    normaliseWeeklyPlan(readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan))||defaultWeeklyPlan();
+  if(weeklyPlanVersions.length)return normaliseWeeklyPlan(planVersionAt(weeklyPlanVersions,timestamp)?.plan)||defaultWeeklyPlan();
+  return normaliseWeeklyPlan(readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan))||defaultWeeklyPlan();
 }
 function weeklyPlanForDate(date) {
   const start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
@@ -354,8 +354,8 @@ async function loadCloudAnalytics() {
       dailyTimeZones=data.dailyTimeZones&&typeof data.dailyTimeZones==="object"&&!Array.isArray(data.dailyTimeZones)?data.dailyTimeZones:{};
       dailyPlanVersions=Array.isArray(data.dailyPlanVersions)?data.dailyPlanVersions:dailyPlanVersions;
       weeklyPlanVersions=Array.isArray(data.weeklyPlanVersions)?data.weeklyPlanVersions:weeklyPlanVersions;
-      dailyCongruencySnapshots=data.dailyCongruencySnapshots&&typeof data.dailyCongruencySnapshots==="object"?data.dailyCongruencySnapshots:dailyCongruencySnapshots;
-      dailyConsistencySnapshots=data.dailyConsistencySnapshots&&typeof data.dailyConsistencySnapshots==="object"?data.dailyConsistencySnapshots:dailyConsistencySnapshots;
+      dailyCongruencySnapshots={...readObjectCache(dailySnapshotsKey),...(data.dailyCongruencySnapshots&&typeof data.dailyCongruencySnapshots==="object"?data.dailyCongruencySnapshots:{})};
+      dailyConsistencySnapshots={...readObjectCache(consistencySnapshotsKey),...(data.dailyConsistencySnapshots&&typeof data.dailyConsistencySnapshots==="object"?data.dailyConsistencySnapshots:{})};
       if(!dailyPlanVersions.length&&normaliseDailyPlan(data.dailyPlan))dailyPlan=normaliseDailyPlan(data.dailyPlan);
       else dailyPlan=dailyPlanAt(Date.now());
       if(!weeklyPlanVersions.length&&normaliseWeeklyPlan(data.weeklyPlan))weeklyPlan=normaliseWeeklyPlan(data.weeklyPlan);
@@ -1137,7 +1137,6 @@ function saveDailyConsistencySnapshot(key,score){
 function calculateDailyCongruencyForDate(key){
   const date=localDateFromKey(key),todayKey=periodDateKey(new Date()),isToday=key===todayKey,now=new Date();
   const limit=isToday?now.getHours()*60+now.getMinutes():1440;
-  const hours=readDailyTotals(); // daily totals are loaded independently; minute/hour detail is read below.
   const allHours=readObjectCache(accountKey("coolanas-study-daily-hours-v1"));
   const dayHours=allHours[key]&&typeof allHours[key]==="object"?allHours[key]:{};
   const minuteMap=dailyMinutes[key]&&typeof dailyMinutes[key]==="object"?dailyMinutes[key]:{};
@@ -1192,11 +1191,11 @@ function finalizeHistoricalSnapshots(){
   let date=localDateFromKey(first),today=localDateFromKey(todayKey),guard=0,changed=false;
   while(date<today&&guard++<3660){
     const key=periodDateKey(date);
-    if(!dailyCongruencySnapshots[key]){
+    if(!dailyCongruencySnapshots[key] && (!dailyPlanVersions.length || planVersionAt(dailyPlanVersions,new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime()))){
       const result=calculateDailyCongruencyForDate(key);
       if(result){dailyCongruencySnapshots[key]={score:result.score,recordedAt:new Date().toISOString()};changed=true;}
     }
-    if(!dailyConsistencySnapshots[key]){
+    if(!dailyConsistencySnapshots[key] && (!weeklyPlanVersions.length || planVersionAt(weeklyPlanVersions,new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime()))){
       const score=dailyConsistencyScoreForDate(key);
       if(score!==null){dailyConsistencySnapshots[key]={score,recordedAt:new Date().toISOString()};changed=true;}
     }
