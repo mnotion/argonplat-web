@@ -31,6 +31,7 @@ function startCoolanasPresence(session){
 // Google sign-in return and username setup.
 const accountStatus = document.getElementById("account-status");
 const usernameForm = document.getElementById("username-form");
+const usernameModal = document.getElementById("username-modal");
 const usernameInput = document.getElementById("username-input");
 const usernameError = document.getElementById("username-error");
 const usernameSubmit = document.getElementById("username-submit");
@@ -123,8 +124,7 @@ async function requireUsername(session) {
     return;
   }
   accountStatus.textContent = "One more step: create your Coolanas username.";
-  usernameForm.hidden = false;
-  usernameForm.style.display = "block";
+  usernameModal.hidden = false;
   usernameSubmit.disabled = false;
   usernameInput.focus();
   await new Promise((resolve) => {
@@ -151,6 +151,7 @@ async function requireUsername(session) {
         if (metadataError)
           console.warn("Username profile saved; auth metadata sync failed:", metadataError.message);
         usernameError.textContent = "";
+        usernameModal.hidden = true;
         resolve();
       } catch (error) {
         usernameError.textContent = error?.message || "Could not save username.";
