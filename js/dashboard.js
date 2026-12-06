@@ -63,11 +63,26 @@ function validateUsername(value) {
   return "";
 }
 async function requireUsername(session) {
-  const {data: profile, error: profileError} =
-      await supabase.from("profiles").select("username").eq("id", session.user.id).maybeSingle();
-
-  if (profileError) throw profileError;
-  if (profile?.username) {
+  const usernameCacheKey = "coolanas-profile-username-v1:" + session.user.id;
+  const cachedUsername = localStorage.getItem(usernameCacheKey) ||
+      session.user.user_metadata?.username || "";
+  if (!navigator.onLine && cachedUsername) return;
+  let profile = null;
+  try {
+    const result = await supabase.from("profiles").select("username")
+        .eq("id", session.user.id).maybeSingle();
+    if (result.error) throw result.error;
+    profile = result.data;
+    const username = profile?.username || session.user.user_metadata?.username || "";
+    if (username) localStorage.setItem(usernameCacheKey, username);
+  } catch (error) {
+    if (cachedUsername) {
+      console.warn("Using the cached account username while offline:", error.message);
+      return;
+    }
+    throw error;
+  }
+  if (profile?.username || session.user.user_metadata?.username) {
     return;
   }
   accountStatus.textContent = "One more step: create your Coolanas username.";
@@ -366,6 +381,8 @@ function setupStudyStopwatch() {
   if (stopwatchPanel && stopwatchPanel.parentElement !== document.body)
     document.body.appendChild(stopwatchPanel);
   const storageKey = "coolanas-study-stopwatch-v1:" + activeAccountId;
+  const localOnlyStopwatchKey = "coolanas-study-local-only-stopwatch-v1:" + activeAccountId;
+  let localOnlyStopwatch = localStorage.getItem(localOnlyStopwatchKey) === "1";
   let state = {elapsed: 0, startedAt: null, version: 0};
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
@@ -781,6 +798,11 @@ function setupStudyStopwatch() {
     render();
   }
   async function loadStopwatch() {
+    if (localOnlyStopwatch || !navigator.onLine) {
+      stopwatchReady = true;
+      render();
+      return;
+    }
     const revisionAtStart = stopwatchActionRevision;
     const {data, error} = await supabase.rpc(
         "coolanas_account_stopwatch_action", {p_action:"get"});
@@ -811,6 +833,9 @@ function setupStudyStopwatch() {
     const revision = ++stopwatchActionRevision;
     try {
       const wasRunning = Boolean(state.startedAt);
+      const previousStartedAt = state.startedAt;
+      const previousElapsed = elapsedNow();
+      const useLocalTimer = localOnlyStopwatch || !navigator.onLine;
       // Stop the local clock before any analytics or network work. A logging
       // failure must never prevent the user from pausing/resetting the timer.
       if(action==="pause" && wasRunning){
@@ -822,6 +847,30 @@ function setupStudyStopwatch() {
         persistAnalyticsCheckpoint(0);
       }else if(action==="start" && !state.startedAt){
         state.startedAt = Date.now() + serverClockOffsetMs;
+      }
+      if (useLocalTimer) {
+        localOnlyStopwatch = true;
+        try { localStorage.setItem(localOnlyStopwatchKey, "1"); }
+        catch (error) { console.warn("Could not persist local stopwatch mode:", error); }
+        if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
+          const end = Date.now() + serverClockOffsetMs;
+          const stored = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
+          const start = Math.max(previousStartedAt, analyticsCheckpointAt, stored);
+          if (end > start) {
+            addIntervalToMonthly(start, end, {
+              flush: false, eventPrefix: "live-" + Math.floor(previousStartedAt)
+            });
+          }
+          persistAnalyticsCheckpoint(end);
+        } else if (action === "start" && !wasRunning) {
+          persistAnalyticsCheckpoint(state.startedAt);
+        }
+        save();
+        render();
+        void flushPendingAnalytics();
+        const localHint = document.getElementById("subject-selection-hint");
+        if (localHint) localHint.classList.remove("visible");
+        return;
       }
       save();
       render();
