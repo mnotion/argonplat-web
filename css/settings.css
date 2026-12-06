@@ -447,3 +447,96 @@ html.dark-mode #settings-daily-heatmap span.active {background:rgba(245,178,35,c
 /* Settings navigation grouping for study tools. */
 .settings-nav-group-label {margin:22px 10px 5px;padding-top:16px;border-top:1px solid #eceef1;color:#858b96;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 html.dark-mode .settings-nav-group-label {border-color:#3b3b3b;color:#a5adba}
+
+/* Explicit planner save: staged locally, committed together to the account. */
+.settings-planner-save-area {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:22px;
+  margin-top:28px;
+  padding:24px;
+  overflow:hidden;
+  border:1px solid #dfe5ef;
+  border-radius:18px;
+  background:linear-gradient(125deg,#f7f9ff 0%,#eef4ff 42%,#fff8e8 100%);
+  box-shadow:0 10px 34px rgba(43,93,175,.09);
+}
+.settings-planner-save-copy {min-width:0}
+.settings-planner-save-copy>strong {display:block;font-size:15px;font-weight:750;letter-spacing:-.02em}
+.settings-planner-save-status {margin:5px 0 0;color:#64748b;font-size:12px;line-height:1.5}
+.settings-planner-save-status.success {color:#16804a}
+.settings-planner-save-status.error {color:#b42318}
+.settings-planner-save-button {
+  position:relative;
+  isolation:isolate;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  min-width:190px;
+  min-height:58px;
+  padding:14px 26px;
+  overflow:hidden;
+  border:1px solid #1c54c7;
+  border-radius:13px;
+  background:linear-gradient(110deg,#1558d6 0%,#397ff0 42%,#1747b8 100%);
+  box-shadow:0 8px 24px rgba(34,100,220,.32),inset 0 1px 0 rgba(255,255,255,.4);
+  color:#fff;
+  font-size:15px;
+  font-weight:800;
+  letter-spacing:.01em;
+  text-shadow:0 1px 2px rgba(0,0,0,.18);
+  transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease;
+}
+.settings-planner-save-button::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  top:-45%;
+  left:-55%;
+  width:38%;
+  height:190%;
+  transform:rotate(22deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.88),rgba(255,255,255,.22),transparent);
+  animation:planner-save-shine 2.8s ease-in-out infinite;
+  pointer-events:none;
+}
+.settings-planner-save-button[data-state="dirty"] {animation:planner-save-pulse 2.2s ease-in-out infinite}
+.settings-planner-save-button:hover:not(:disabled) {transform:translateY(-2px);box-shadow:0 12px 30px rgba(34,100,220,.4),inset 0 1px 0 rgba(255,255,255,.45)}
+.settings-planner-save-button:active:not(:disabled) {transform:translateY(0) scale(.985)}
+.settings-planner-save-button:disabled {cursor:default;opacity:.72;box-shadow:none}
+.settings-planner-save-button[data-state="saved"] {background:linear-gradient(110deg,#16794a,#21a36a);border-color:#147044}
+.settings-planner-save-spinner {
+  display:none;
+  width:17px;
+  height:17px;
+  border:2px solid rgba(255,255,255,.4);
+  border-top-color:#fff;
+  border-radius:50%;
+}
+.settings-planner-save-button[data-state="saving"] .settings-planner-save-spinner {display:block;animation:planner-save-spin .75s linear infinite}
+.settings-planner-save-button[data-state="saving"]::before {animation-duration:1.1s}
+#section-planner.is-saving .settings-planner-card {pointer-events:none;opacity:.68;filter:saturate(.75)}
+@keyframes planner-save-shine {
+  0%,18% {left:-55%;opacity:0}
+  28% {opacity:1}
+  62%,100% {left:125%;opacity:0}
+}
+@keyframes planner-save-pulse {
+  0%,100% {box-shadow:0 8px 24px rgba(34,100,220,.27),0 0 0 0 rgba(55,126,245,.16),inset 0 1px 0 rgba(255,255,255,.4)}
+  50% {box-shadow:0 10px 30px rgba(34,100,220,.38),0 0 0 7px rgba(55,126,245,.07),inset 0 1px 0 rgba(255,255,255,.4)}
+}
+@keyframes planner-save-spin {to {transform:rotate(360deg)}}
+html.dark-mode .settings-planner-save-area {background:linear-gradient(125deg,#202d42,#25334a 52%,#3a3020);border-color:#43516a;box-shadow:0 10px 34px rgba(0,0,0,.24)}
+html.dark-mode .settings-planner-save-status {color:#b6c1d1}
+html.dark-mode .settings-planner-save-status.success {color:#65d69a}
+html.dark-mode .settings-planner-save-status.error {color:#ff9a9a}
+@media(max-width:560px) {
+ .settings-planner-save-area {align-items:stretch;flex-direction:column;padding:18px}
+ .settings-planner-save-button {width:100%;min-width:0}
+}
+@media(prefers-reduced-motion:reduce) {
+ .settings-planner-save-button,.settings-planner-save-button::before {animation:none!important;transition:none}
+}
