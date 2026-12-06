@@ -1577,7 +1577,7 @@ function renderCalendarDetails() {
     tasksTitle.textContent = "Tasks";
     tasksMain.append(tasksTitle);
     const tasksEmpty = document.createElement("div");
-    tasksEmpty.className = "calendar-tasks-empty-slot calendar-task-list-box";
+    tasksEmpty.className = "calendar-tasks-empty-slot";
     const dayTasks = calendarTasks.filter(task =>
       task.dueDate ? task.dueDate === key : key === todayKey
     );
@@ -1655,7 +1655,8 @@ function renderCalendarDetails() {
       status.textContent = "Day locked";
       tasksEmpty.append(status);
     }
-    tasksSection.append(tasksMain, tasksEmpty);
+    tasksMain.append(tasksEmpty);
+    tasksSection.append(tasksMain);
   }
   content.append(tasksSection);
   renderSelectedDayOverview(key,total,subjects);
