@@ -1415,35 +1415,44 @@ document.addEventListener("visibilitychange", () => {
 });
 let calendarSubjectColours = {};
 const subjectPalette = ["#e7e7e7", "#f6caca", "#f6dfaa", "#d9edbd", "#c9e7ef", "#d7d0f2", "#f0cce8"];
+const calendarSubjectColoursCacheKey=accountKey("coolanas-calendar-subject-colours-v1");
 async function loadCalendarSubjectColours() {
+  let hasCache=false;
   try {
-    const {data, error} = await supabase.functions.invoke("coolanas-files-b2", {body:{action:"subjects_get"}});
-    if (error || data?.error) throw new Error(data?.error || error.message);
-    calendarSubjectColours = Object.fromEntries((Array.isArray(data?.subjects) ? data.subjects : []).filter(s => s && typeof s.name === "string").map(s => [s.name, subjectPalette[Math.max(0, Math.min(6, Number(s.color) || 0))]]));
-  } catch (error) { console.warn("Could not load subject colours:", error); }
+    const cached=JSON.parse(localStorage.getItem(calendarSubjectColoursCacheKey)||"null");
+    if(cached&&typeof cached==="object"&&!Array.isArray(cached)){calendarSubjectColours=cached;hasCache=true;}
+  } catch {}
+  const refresh=async()=>{
+    try {
+      const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"subjects_get"}});
+      if(error||data?.error)throw new Error(data?.error||error.message);
+      const next=Object.fromEntries((Array.isArray(data?.subjects)?data.subjects:[]).filter(s=>s&&typeof s.name==="string").map(s=>[s.name,subjectPalette[Math.max(0,Math.min(6,Number(s.color)||0))]]));
+      if(JSON.stringify(next)!==JSON.stringify(calendarSubjectColours)){calendarSubjectColours=next;renderCalendarDetails();renderPeriodSections();}
+      localStorage.setItem(calendarSubjectColoursCacheKey,JSON.stringify(next));
+    } catch(error){console.warn("Could not refresh subject colours:",error);}
+  };
+  if(hasCache){void refresh();return;}
+  await refresh();
 }
 async function loadCalendarTasks() {
-  if (localStorage.getItem(calendarTasksPendingKey) === "1") {
-    try {
-      const cached = JSON.parse(localStorage.getItem(calendarTasksCacheKey) || "[]");
-      if (Array.isArray(cached)) {
-        calendarTasks = cached;
-        calendarTasksLoaded = true;
-      }
-    } catch {}
-  }
   try {
-    const {data, error} = await supabase.functions.invoke("coolanas-files-b2", {body:{action:"tasks_get"}});
-    if (error || data?.error) throw new Error(data?.error || error.message);
-    if (localStorage.getItem(calendarTasksPendingKey) !== "1")
-      calendarTasks = Array.isArray(data?.tasks) ? data.tasks : [];
-    calendarTaskDays = Array.isArray(data?.taskDays) ? data.taskDays : [];
-    calendarTasksLoaded = true;
-    localStorage.setItem(calendarTasksCacheKey, JSON.stringify(calendarTasks));
-  } catch (error) {
-    console.warn("Could not load calendar tasks:", error);
-    calendarTasksLoaded = calendarTasksLoaded || false;
-  }
+    const cached=JSON.parse(localStorage.getItem(calendarTasksCacheKey)||"null");
+    if(Array.isArray(cached)){calendarTasks=cached;calendarTasksLoaded=true;}
+  } catch {}
+  const refresh=async()=>{
+    try {
+      const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"tasks_get"}});
+      if(error||data?.error)throw new Error(data?.error||error.message);
+      if(localStorage.getItem(calendarTasksPendingKey)!=="1")
+        calendarTasks=Array.isArray(data?.tasks)?data.tasks:[];
+      calendarTaskDays=Array.isArray(data?.taskDays)?data.taskDays:[];
+      calendarTasksLoaded=true;
+      localStorage.setItem(calendarTasksCacheKey,JSON.stringify(calendarTasks));
+      renderCalendarDetails();
+    } catch(error){console.warn("Could not refresh calendar tasks:",error);}
+  };
+  if(calendarTasksLoaded){void refresh();return;}
+  await refresh();
 }
 async function saveCalendarDaySnapshot(date, tasks, locked = false) {
   const cleanTasks = tasks.map(task => ({
@@ -2577,14 +2586,15 @@ renderTimer();
 renderMonthlyChart();
 renderPeriodSections();
 renderCalendar();
-await Promise.allSettled([
+const initialAnalyticsLoads=Promise.allSettled([
   loadCloudAnalytics(),
   loadCalendarSubjectColours().then(() => { renderCalendarDetails(); renderPeriodSections(); }),
   loadCalendarTasks().then(renderCalendarDetails),
   loadBuckets(),
   initialAnalyticsMailLoad
 ]);
-window.CoolanasLoading?.end(analyticsLoadingToken);
+if(hasAnalyticsStartupCache) initialAnalyticsLoads.finally(() => window.CoolanasLoading?.end(analyticsLoadingToken));
+else { await initialAnalyticsLoads; window.CoolanasLoading?.end(analyticsLoadingToken); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void loadCalendarTasks().then(renderCalendarDetails); });
 window.addEventListener("focus", () => { void loadCalendarTasks().then(renderCalendarDetails); });
 setInterval(() => {
