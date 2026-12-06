@@ -1104,9 +1104,10 @@ function calculateDailyCongruencyForDate(key){
   };
 }
 function dailyConsistencyScoreForDate(key){
-  const date=localDateFromKey(key),plan=weeklyPlanForDate(date);
-  const planned=Math.max(0,Number(plan.sessions[(date.getDay()+6)%7])||0);
-  if(!planned)return null;
+  const date=localDateFromKey(key),start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+  if(weeklyPlanVersions.length&&!planVersionAt(weeklyPlanVersions,start))return null;
+  const plan=weeklyPlanForDate(date),planned=Math.max(0,Number(plan.sessions[(date.getDay()+6)%7])||0);
+  if(!planned)return 0;
   const totals=readDailyTotals(),actualMs=Math.max(0,Number(totals[key])||0);
   const actual=Math.floor(actualMs/(Math.max(1,Number(plan.sessionMinutes)||60)*60000));
   return actual/planned*100;
