@@ -1143,7 +1143,8 @@ function setupSubjects() {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeMenu();
   });
-  const cachedSubjects = normalize(JSON.parse(localStorage.getItem(subjectsCacheKey) || "null"));
+  let cachedSubjects = null;
+  try { cachedSubjects = normalize(JSON.parse(localStorage.getItem(subjectsCacheKey) || "null")); } catch {}
   const restoreSelection = () => {
     const savedActiveSubject = localStorage.getItem(activeSubjectKey);
     selected = savedActiveSubject ? subjects.findIndex(subject => subject.name === savedActiveSubject) : -1;
@@ -1153,19 +1154,22 @@ function setupSubjects() {
     timerButton.disabled = false;
     timerButton.title = "Start";
   };
+  window.CoolanasRefreshDashboardSubjects = async () => {
+    const result = await subjectAction("subjects_get");
+    const cloud = normalize(result.subjects);
+    if (cloud && JSON.stringify(cloud) !== JSON.stringify(subjects)) {
+      subjects = cloud;
+      localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
+      restoreSelection();
+    }
+  };
   let subjectsInitialLoadPromise;
   if (cachedSubjects) {
     subjects = cachedSubjects;
     restoreSelection();
-    subjectsInitialLoadPromise = subjectAction("subjects_get").then(async result => {
-      const cloud = normalize(result.subjects);
-      if (cloud && JSON.stringify(cloud) !== JSON.stringify(subjects)) {
-        subjects = cloud;
-        localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
-        restoreSelection();
-      }
-    }).catch(error => console.warn("Background subject refresh failed:", error));
+    subjectsInitialLoadPromise = window.CoolanasRefreshDashboardSubjects().catch(error => console.warn("Background subject refresh failed:", error));
   } else {
+  container.classList.add("loading");
   subjectsInitialLoadPromise = (async () => {
     try {
       const result = await subjectAction("subjects_get");
@@ -1218,7 +1222,6 @@ function setupSubjects() {
     }
   })();
   }
-  container.classList.add("loading");
   return subjectsInitialLoadPromise;
 };
 // Personal task list and drag-to-reorder behavior.
@@ -1799,6 +1802,7 @@ if (activeAccountId) {
       event:"UPDATE", schema:"public", table:"coolanas_dashboard_data",
       filter:"user_id=eq." + activeAccountId
     }, () => {
+      window.CoolanasRefreshDashboardSubjects?.().catch(error => console.warn("Realtime subject refresh failed:",error));
       window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Realtime task refresh failed:",error));
     })
     .subscribe(status => {
