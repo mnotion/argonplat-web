@@ -150,6 +150,15 @@ async function startSocialLogin(button, provider, providerName) {
     const client = await getClient();
     const options = {redirectTo:"https://argonplat.com/dashboard/"};
     if (provider === "google") options.queryParams = {prompt:"select_account"};
+    if (provider === "discord") {
+      // Discord accounts must remain separate Coolanas accounts. Do not send
+      // the email scope: Supabase automatically links OAuth identities that
+      // return the same verified email address.
+      options.scopes = "identify";
+      // Never let an already-authenticated local account carry into this flow.
+      const {error: signOutError} = await client.auth.signOut({scope:"local"});
+      if (signOutError) throw signOutError;
+    }
     const {error} = await client.auth.signInWithOAuth({provider,options});
     if (error) throw error;
   } catch (error) {
