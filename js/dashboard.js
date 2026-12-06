@@ -1287,6 +1287,10 @@ function setupSubjects() {
   });
   let cachedSubjects = null;
   try { cachedSubjects = normalize(JSON.parse(localStorage.getItem(subjectsCacheKey) || "null")); } catch {}
+  if (!cachedSubjects) {
+    try { cachedSubjects = normalize(JSON.parse(localStorage.getItem(localKey) || "null")); } catch {}
+  }
+  if (cachedSubjects) subjects = cachedSubjects;
   const restoreSelection = () => {
     const savedActiveSubject = localStorage.getItem(activeSubjectKey);
     selected = savedActiveSubject ? subjects.findIndex(subject => subject.name === savedActiveSubject) : -1;
@@ -1296,7 +1300,11 @@ function setupSubjects() {
     timerButton.disabled = false;
     timerButton.title = "Start";
   };
+  // Render local data before attempting any network request. Defaults are usable
+  // on a first offline visit; a cached custom list always takes precedence.
+  restoreSelection();
   window.CoolanasRefreshDashboardSubjects = async () => {
+    if (!navigator.onLine) return;
     const result = await subjectAction("subjects_get");
     const cloud = normalize(result.subjects);
     if (cloud && JSON.stringify(cloud) !== JSON.stringify(subjects)) {
@@ -1305,65 +1313,11 @@ function setupSubjects() {
       restoreSelection();
     }
   };
-  let subjectsInitialLoadPromise;
-  if (cachedSubjects) {
-    subjects = cachedSubjects;
-    restoreSelection();
-    subjectsInitialLoadPromise = window.CoolanasRefreshDashboardSubjects().catch(error => console.warn("Background subject refresh failed:", error));
-  } else {
-  container.classList.add("loading");
-  subjectsInitialLoadPromise = (async () => {
-    try {
-      const result = await subjectAction("subjects_get");
-      const cloud = normalize(result.subjects);
-      if (cloud) {
-        subjects = cloud;
-        localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
-      } else {
-        try {
-          const local = normalize(JSON.parse(localStorage.getItem(localKey) || "null"));
-          if (local) subjects = local;
-        } catch {
-        }
-        await subjectAction("subjects_save", {subjects});
-      }
-      localStorage.removeItem(localKey);
-      localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects));
-      restoreSelection();
-      // Restore the active subject across navigation. If none exists, pause
-      // the shared timer instead of attributing further time to "Unassigned".
-      if (selected === null) {
-        try {
-          const {data: timerData, error: timerError} = await supabase.rpc(
-              "coolanas_account_stopwatch_action", {p_action:"get"});
-          if (timerError) throw timerError;
-          const timerRow = Array.isArray(timerData) ? timerData[0] : timerData;
-          if (timerRow?.started_at) {
-            const {error: pauseError} = await supabase.rpc(
-                "coolanas_account_stopwatch_action", {p_action:"pause"});
-            if (pauseError) throw pauseError;
-          }
-        } catch (error) {
-          console.error("Could not enforce a subject on the running stopwatch:", error);
-        }
-      }
-      timerButton.disabled = false;
-      timerButton.title = "Start";
-    } catch (error) {
-      console.error("Could not load subjects:", error);
-      hint.textContent = "Could not load your subjects. Refresh to retry.";
-      hint.classList.add("visible");
-      container.classList.remove("loading");
-      container.replaceChildren();
-      const failed = document.createElement("span");
-      failed.className = "subject-load-error";
-      failed.textContent = "Subjects unavailable";
-      container.appendChild(failed);
-      timerButton.disabled = true;
-      timerButton.title = "Subjects unavailable";
-    }
-  })();
-  }
+  const subjectsInitialLoadPromise = navigator.onLine
+    ? window.CoolanasRefreshDashboardSubjects().catch(error => {
+        console.warn("Background subject refresh failed; keeping local subjects:", error);
+      })
+    : Promise.resolve();
   return subjectsInitialLoadPromise;
 };
 // Personal task list and drag-to-reorder behavior.
@@ -1418,11 +1372,18 @@ async function persistTasks() {
     taskError.textContent = "Today's tasks are locked. Unlock them before making changes.";
     return;
   }
+  saveTaskCache();
+  if (!navigator.onLine) {
+    try { localStorage.setItem("coolanas-dashboard-tasks-pending-v1:" + activeAccountId, "1"); } catch {}
+    return;
+  }
   try {
     await taskAction("tasks_save", {tasks});
     await saveCurrentTaskDay(false);
+    localStorage.removeItem("coolanas-dashboard-tasks-pending-v1:" + activeAccountId);
   } catch (error) {
-    taskError.textContent = error.message || "Tasks could not be saved.";
+    try { localStorage.setItem("coolanas-dashboard-tasks-pending-v1:" + activeAccountId, "1"); } catch {}
+    taskError.textContent = "Saved on this device. Cloud sync will retry when connected.";
   }
 }
 function ensureDropIndicator() {
@@ -1712,6 +1673,13 @@ function saveTaskCache() {
 }
 async function loadTasks() {
   window.CoolanasRefreshDashboardTasks = async () => {
+    if (!navigator.onLine) return;
+    const pendingKey = "coolanas-dashboard-tasks-pending-v1:" + activeAccountId;
+    if (localStorage.getItem(pendingKey) === "1") {
+      await taskAction("tasks_save", {tasks});
+      await saveCurrentTaskDay(false);
+      localStorage.removeItem(pendingKey);
+    }
     const result = await taskAction("tasks_get");
     const before = JSON.stringify({tasks,taskDays});
     applyTaskResult(result);
@@ -1721,29 +1689,15 @@ async function loadTasks() {
   try { cached = JSON.parse(localStorage.getItem(taskCacheKey()) || "null"); } catch {}
   if (cached && Array.isArray(cached.tasks) && Array.isArray(cached.taskDays)) {
     applyTaskResult(cached);
-    void window.CoolanasRefreshDashboardTasks().catch(error => console.warn("Background task refresh failed:",error));
-    return;
-  }
-  try {
-    const result = await taskAction("tasks_get");
-    applyTaskResult(result);
-    taskDays = Array.isArray(result.taskDays) ? result.taskDays : [];
-    const todayKey = taskDateKey();
-    const todaySnapshot = taskDays.find(day => day?.date === todayKey);
-    taskDayLocked = todaySnapshot?.locked === true;
-    const lockedStatuses = new Map((todaySnapshot?.tasks || []).map(task => [task.id, task.completed === true]));
-    tasks = Array.isArray(result.tasks) ? result.tasks.map(task => {
-      const completed = todaySnapshot?.locked === true
-        ? lockedStatuses.get(task.id) === true
-        : (typeof task.completedAt === "string" ? task.completedAt === todayKey : task.completed === true);
-      return {...task, completed, ...(completed ? {completedAt:todayKey} : {})};
-    }) : [];
+  } else {
+    tasks = [];
+    taskDays = [];
     tasksReady = true;
-    taskError.textContent = "";
     renderTasks();
-  } catch (error) {
-    taskItemsEl.textContent = "Tasks could not be loaded.";
-    taskError.textContent = error.message || "Try refreshing the page.";
+  }
+  if (navigator.onLine) {
+    void window.CoolanasRefreshDashboardTasks().catch(error =>
+      console.warn("Background task refresh failed; keeping local tasks:",error));
   }
 }
 // Profile loading, picture updates, and sign-out.
