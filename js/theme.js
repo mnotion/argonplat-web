@@ -37,10 +37,12 @@
       await save(value);
       if (pendingThemeSave === value) pendingThemeSave = null;
     } catch (error) {
-      console.error("Could not save appearance setting; it will retry:", error);
-      setTimeout(() => {
-        if (pendingThemeSave === value) void persistTheme(value);
-      }, 5000);
+      console.warn("Appearance save deferred until connectivity returns:", error);
+      if (navigator.onLine) {
+        setTimeout(() => {
+          if (pendingThemeSave === value && navigator.onLine) void persistTheme(value);
+        }, 30000);
+      }
     }
   };
 
@@ -170,24 +172,43 @@
     loadForSession
   };
 
-  (async () => {
-    try {
-      const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
-      supabase = createClient(
-        "https://nacwftrsdpglzrhasmit.supabase.co",
-        "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF",
-        {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
-      );
+  let clientInitPromise = null;
+  async function initialiseSettingsClient() {
+    if (supabase) return supabase;
+    if (clientInitPromise) return clientInitPromise;
+    if (!navigator.onLine) {
       clientReadyResolve();
-      supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.access_token) activeAccessToken = session.access_token;
-      });
-      const {data:{session}, error} = await supabase.auth.getSession();
-      if (error) throw error;
-      if (session?.user) await loadForSession(session);
-    } catch (error) {
-      clientReadyResolve();
-      console.error("Could not initialise account settings:", error);
+      return null;
     }
-  })();
+    clientInitPromise = (async () => {
+      try {
+        const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0?bundle");
+        supabase = createClient(
+          "https://nacwftrsdpglzrhasmit.supabase.co",
+          "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF",
+          {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
+        );
+        clientReadyResolve();
+        supabase.auth.onAuthStateChange((_event, session) => {
+          if (session?.access_token) activeAccessToken = session.access_token;
+        });
+        const {data:{session}, error} = await supabase.auth.getSession();
+        if (error) throw error;
+        if (session?.user && navigator.onLine) void loadForSession(session);
+        return supabase;
+      } catch (error) {
+        clientReadyResolve();
+        console.warn("Account settings client initialisation deferred:", error);
+        return null;
+      } finally {
+        clientInitPromise = null;
+      }
+    })();
+    return clientInitPromise;
+  }
+  if (navigator.onLine) void initialiseSettingsClient();
+  window.addEventListener("online", () => { void initialiseSettingsClient(); });
+  window.addEventListener("online", () => {
+    if (pendingThemeSave && supabase) void persistTheme(pendingThemeSave);
+  });
 })();
