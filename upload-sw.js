@@ -230,7 +230,7 @@ const APP_SHELL = [
   "/js/theme.js?v=theme-client-session-fix-3",
   "/js/loading.js?v=argon-cloud-1",
   "/js/offline-navigation.js?v=2",
-  "/js/dashboard.js?v=offline-timer-1",
+  "/js/dashboard.js?v=offline-first-2",
   "/js/upload-manager.js?v=4",
   "https://esm.sh/@supabase/supabase-js@2.119.0?bundle"
 ];
