@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-const bucketsLoadingToken = window.CoolanasLoading?.begin("buckets");
+let bucketsLoadingToken = null;
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(
     SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -2614,6 +2614,7 @@ document.addEventListener("keydown", event => {
 // in the background and only update the page when the data actually changes.
 const startupCache = readWorkspaceCache();
 const hasWorkspaceCache = Boolean(startupCache?.rootId);
+if (!hasWorkspaceCache) bucketsLoadingToken = window.CoolanasLoading?.begin("buckets");
 if (hasWorkspaceCache) {
   exhibitionRootId = startupCache.rootId;
   currentFolderId = exhibitionRootId;
@@ -2642,29 +2643,35 @@ if (localStorage.getItem(migrationKey) !== "1") {
     console.warn("Existing file prefix migration could not finish:", error.message);
   }
 }
-// Resolve the canonical bucket root on every load. A cached root can be
-// stale after account migration or workspace repair.
-try {
-  const accountStructure = await filesAction("ensure_structure");
-  if (accountStructure?.exhibitionsId) {
-    exhibitionRootId = accountStructure.exhibitionsId;
-    currentFolderId = exhibitionRootId;
+// A cached root is immediately usable. Only a first visit needs to resolve
+// the account structure before the initial list can be rendered.
+if (!hasWorkspaceCache) {
+  try {
+    const accountStructure = await filesAction("ensure_structure");
+    if (accountStructure?.exhibitionsId) {
+      exhibitionRootId = accountStructure.exhibitionsId;
+      currentFolderId = exhibitionRootId;
+    }
+  } catch (error) {
+    console.warn("Your account folders could not be prepared:", error.message);
   }
-} catch (error) {
-  console.warn("Your account folders could not be prepared:", error.message);
 }
-// Always fetch the current item list, even when a cache exists. The cache is
-// only for instant painting; it must never suppress the authoritative list call.
 try {
-  await loadItems({force: true});
+  await loadItems({force: !hasWorkspaceCache});
   document.getElementById("exhibition-error").textContent = "";
 } catch (error) {
   console.error("Could not load the current bucket list:", error);
   document.getElementById("exhibition-error").textContent =
       "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
 }
-// Refresh storage metadata separately so a metadata failure cannot block files.
-if (exhibitionRootId) {
+if (hasWorkspaceCache) {
+  // The cache is already on screen. Complete navigation immediately and
+  // reconcile the authoritative list and storage metadata without a loader.
+  window.CoolanasLoading?.end(bucketsLoadingToken);
+  void checkForWorkspaceChanges();
+  if (exhibitionRootId) void refreshExhibitions({force:true,silent:true}).catch(error =>
+    console.warn("Background bucket metadata refresh failed:",error.message));
+} else if (exhibitionRootId) {
   try {
     await refreshExhibitions({force: true});
   } catch (error) {
@@ -2706,3 +2713,12 @@ async function checkForWorkspaceChanges() {
   }
 }
 setInterval(checkForWorkspaceChanges, 30000);
+supabase.channel("coolanas-bucket-workspace-" + user.id)
+  .on("postgres_changes", {
+    event:"*",schema:"public",table:"coolanas_files",
+    filter:"owner_id=eq." + user.id
+  }, () => { void checkForWorkspaceChanges(); })
+  .subscribe(status => {
+    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
+      console.warn("Bucket Realtime status:",status);
+  });
