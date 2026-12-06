@@ -295,12 +295,12 @@ function renderDaily(){
   if(value>0)svgNode("rect",{x,y:baseY-h,width:barW,height:h,rx:4,class:"plan-bar"},svg);
   if(dailyPreview?.index===index){const ph=dailyPreview.minutes/60*plotH;if(ph>0)svgNode("rect",{x,y:baseY-ph,width:barW,height:ph,rx:4,class:"plan-preview-bar"},svg);}
  });
- for(let hour=0;hour<24;hour++){const x=g.left+(hour+.5)*slot,label=svgNode("text",{x,y:g.height-14,"text-anchor":"middle",class:"plan-axis-label daily-hour-label"},svg);label.textContent=String(hour).padStart(2,"0")+":00";}
+ for(let hour=0;hour<24;hour++){const x=g.left+(hour+.5)*slot,label=svgNode("text",{x,y:g.height-14,"text-anchor":"middle",class:"plan-axis-label daily-hour-label"},svg);label.textContent=String(hour+1);}
  const todayKey=dateKey(new Date()),readOnly=key<todayKey;
  $("settings-daily-plan-chart").style.pointerEvents=readOnly||plannerSaving?"none":"auto";
  const status=$("settings-daily-plan-status");
  if(status)status.textContent=readOnly?"Past plans are preserved and cannot be edited.":"";
- renderHeatmap(hours,peak);renderDailyScore(hours);
+ renderHeatmap(hours,peak);
 }
 function renderHeatmap(hours,peak){
  const host=$("settings-daily-heatmap");host.replaceChildren();
