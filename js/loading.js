@@ -35,9 +35,72 @@
     return token;
   }
 
+  function revealPageElements() {
+    const path = location.pathname.replace(/\\/$/, "");
+    const selectors = path === "/dashboard"
+      ? [
+          'main[aria-label="Dashboard"] > .contribution-card',
+          'main[aria-label="Dashboard"] > .study-stopwatch',
+          'main[aria-label="Dashboard"] > .subject-selection-hint',
+          'main[aria-label="Dashboard"] > .study-subjects',
+          'main[aria-label="Dashboard"] > .task-list-card',
+          '#study-subjects > button, #study-subjects > input',
+          '.task-list-card > .task-list-head, .task-list-card > .task-add-row, .task-list-card > .task-items'
+        ]
+      : path === "/analytics"
+      ? [
+          '.layout > .sidebar > *',
+          '.layout > .content > .section.active',
+          '.layout > .content > .section.active > *',
+          '.section.active .time-card > *',
+          '.section.active .study-insights-row > *',
+          '.section.active .monthly-overview-panel > *',
+          '.section.active .period-summary > *',
+          '.section.active .period-panel',
+          '.section.active .bucket-summary > *',
+          '.section.active > .tree-container, .section.active > .bucket-list',
+          '.section.active .tree-container > *',
+          '.section.active .bucket-list > *'
+        ]
+      : path === "/exhibitions"
+      ? [
+          'main[aria-label="Bucket"] > .exhibitions-header',
+          'main[aria-label="Bucket"] > .files-toolbar:not([hidden])',
+          'main[aria-label="Bucket"] > .files-list > *',
+          'main[aria-label="Bucket"] > .shared-buckets:not([hidden])',
+          '.shared-buckets-grid > *'
+        ]
+      : [];
+    if (!selectors.length) return;
+    const targets = [...new Set(selectors.flatMap(selector =>
+      [...document.querySelectorAll(selector)]))]
+      .filter(element => !element.hidden &&
+        element.getAttribute("aria-hidden") !== "true" &&
+        element.getClientRects().length > 0);
+    if (!targets.length) return;
+
+    targets.forEach((element, index) => {
+      element.classList.add("coolanas-reveal-pending");
+      element.style.setProperty("--coolanas-reveal-delay", Math.min(index * 65, 900) + "ms");
+    });
+    // Establish the hidden starting state before starting the staggered
+    // animation, so no element flashes in fully rendered.
+    void targets[0].offsetHeight;
+    requestAnimationFrame(() => {
+      targets.forEach(element => element.classList.add("coolanas-reveal-in"));
+    });
+    window.setTimeout(() => {
+      targets.forEach(element => {
+        element.classList.remove("coolanas-reveal-pending", "coolanas-reveal-in");
+        element.style.removeProperty("--coolanas-reveal-delay");
+      });
+    }, 1550);
+  }
+
   function end(token) {
     if (token == null) return;
     activeLoads.delete(token);
+    if (activeLoads.size === 0) revealPageElements();
     render();
   }
 
