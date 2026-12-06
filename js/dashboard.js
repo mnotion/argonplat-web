@@ -436,7 +436,6 @@ function loadContributionGraph() {
 // recalculated from timestamps, so it remains accurate when the tab sleeps.
 function setupStudyStopwatch() {
   const timeEl = document.getElementById("study-stopwatch-time");
-  const toggleButton = document.getElementById("study-stopwatch-toggle");
   const resetButton = document.getElementById("study-stopwatch-reset");
   const stopwatchPanel = document.querySelector(".study-stopwatch");
   // Move the stopwatch out of <main>. Focus mode hides and layers the main
@@ -925,23 +924,16 @@ function setupStudyStopwatch() {
     document.body.classList.toggle("timer-running", running);
     document.body.classList.toggle("timer-paused", paused);
     document.body.classList.toggle("timer-idle", !running && !paused);
-    document.body.classList.toggle("timer-focus", running);
+    document.body.classList.toggle("timer-focus", running || paused);
     const label = running ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
-    toggleButton.setAttribute("aria-label", label + " timer");
-    toggleButton.title = label;
+    timeEl.setAttribute("aria-label", label + " timer. Activate to " + label.toLowerCase() + ".");
+    resetButton.hidden = !paused;
     // Do not replace the SVG on every render tick. Replacing the pointer target
     // every 250ms cancels clicks on the icon before the browser dispatches click.
     const iconState = running ? "pause" : "start";
-    if (toggleButton.dataset.timerIcon !== iconState) {
-      toggleButton.dataset.timerIcon = iconState;
-      toggleButton.innerHTML = running ?
-          "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5h4v14H6zM14 5h4v14h-4z\"/></svg>" :
-          "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z\"/></svg>";
-    }
-    toggleButton.disabled = stopwatchActionPending ||
-        (!state.startedAt && !window.coolanasSubjectState?.ready);
+    timeEl.setAttribute("aria-disabled", String(stopwatchActionPending || (!state.startedAt && !window.coolanasSubjectState?.ready)));
+    timeEl.setAttribute("data-state", running ? "running" : (paused ? "paused" : "idle"));
     resetButton.disabled = stopwatchActionPending;
-    toggleButton.title = state.startedAt ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
   }
   async function applyStopwatchRow(row) {
     if (!row) return;
@@ -1094,11 +1086,11 @@ function setupStudyStopwatch() {
       render();
     }
   }
-  // Keep all timer actions on their actual controls. Document-level coordinate
-  // handlers can race the button click and accidentally restart a just-paused timer.
-  toggleButton.addEventListener("click", () => {
+  // The timer digits are the sole start/pause/resume control.
+  async function activateStopwatch() {
+    if (stopwatchActionPending) return;
     if (state.startedAt) {
-      void accountStopwatchAction("pause");
+      await accountStopwatchAction("pause");
       return;
     }
     const subjectState = window.coolanasSubjectState;
@@ -1112,7 +1104,16 @@ function setupStudyStopwatch() {
       }
       return;
     }
-    void accountStopwatchAction("start");
+    await accountStopwatchAction("start");
+  }
+  timeEl.setAttribute("tabindex", "0");
+  timeEl.setAttribute("role", "button");
+  timeEl.addEventListener("click", () => void activateStopwatch());
+  timeEl.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      void activateStopwatch();
+    }
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
   const initialStopwatchLoad = loadStopwatch().then(cloudReachable => {
