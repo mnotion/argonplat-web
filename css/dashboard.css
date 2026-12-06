@@ -2269,3 +2269,32 @@ body.timer-focus .study-stopwatch-time:hover {
 @media(prefers-reduced-motion:reduce) {
   .study-stopwatch-time,.study-stopwatch-reset-option {transition:none}
 }
+
+
+/* Focus and paused stopwatch should not show the selected-subject chip. */
+body.timer-focus .active-subject-label,
+body.timer-paused .active-subject-label,
+body.timer-running .active-subject-label {
+  display:none!important;
+}
+
+/* Keep paused digits at the same scale as the idle desktop display. */
+@media(min-width:621px) {
+  body.timer-paused .study-stopwatch-time {
+    font-size:clamp(88px,10.5vw,156px)!important;
+  }
+  .study-stopwatch-reset-option {
+    top:calc(100% + 108px);
+  }
+  body.timer-paused .study-stopwatch-reset-option {
+    top:calc(100% + 108px);
+  }
+}
+@media(max-width:620px) {
+  body.timer-paused .study-stopwatch-time {
+    font-size:clamp(25px,7.2vw,32px)!important;
+  }
+  body.timer-paused .study-stopwatch-reset-option {
+    top:calc(100% + 46px);
+  }
+}
