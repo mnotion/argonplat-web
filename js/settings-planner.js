@@ -44,8 +44,8 @@ function versionAt(versions,timestamp){
  for(const version of versions){if(Date.parse(version.effectiveAt)<=timestamp)selected=version;else break;}
  return selected;
 }
-function dailyPlanAt(timestamp){return normaliseDaily(versionAt(dailyPlanVersions,timestamp)?.plan)||normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily();}
-function weeklyPlanAt(timestamp){return normaliseWeekly(versionAt(weeklyPlanVersions,timestamp)?.plan)||normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly();}
+function dailyPlanAt(timestamp){return dailyPlanVersions.length?(normaliseDaily(versionAt(dailyPlanVersions,timestamp)?.plan)||defaultDaily()):(normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily());}
+function weeklyPlanAt(timestamp){return weeklyPlanVersions.length?(normaliseWeekly(versionAt(weeklyPlanVersions,timestamp)?.plan)||defaultWeekly()):(normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly());}
 function effectiveDailyTimestamp(){
  const today=localMidnight(new Date()),selected=localMidnight(selectedDate);
  return selected>today?selected:new Date(nextMinute().getTime());
