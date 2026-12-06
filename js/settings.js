@@ -6,50 +6,26 @@ const {supabase} = await import("./supabase-client.js");
 
 const $ = id => document.getElementById(id);
 const tierOptions = ["Key Stage 2", "Key Stage 3", "Key Stage 4", "Key Stage 5"];
-const tierPicker = $("tier-picker");
-const tierValue = $("account-tier-value");
-const tierStatus = $("tier-picker-status");
+const tierSelect = $("account-tier-select");
+const tierStatus = $("tier-select-status");
 let selectedTier = null;
-function closeTierPicker() {
-  tierPicker.hidden = true;
-  $("open-tier-picker").focus();
-}
-$("open-tier-picker").addEventListener("click", () => {
-  tierStatus.textContent = "";
-  tierPicker.hidden = false;
-  [...tierPicker.querySelectorAll("[data-tier]")].find(button => button.dataset.tier === selectedTier)?.focus();
+tierSelect.addEventListener("change", async () => {
+  const tier = tierSelect.value;
+  if (!tierOptions.includes(tier) || !user) return;
+  tierSelect.disabled = true;
+  tierStatus.textContent = "Saving…";
+  try {
+    const {error} = await supabase.from("profiles").update({tier}).eq("id", user.id);
+    if (error) throw error;
+    selectedTier = tier;
+    tierStatus.textContent = "Saved";
+  } catch (error) {
+    tierSelect.value = selectedTier || "";
+    tierStatus.textContent = error.message || "Could not save tier. Try again.";
+  } finally {
+    tierSelect.disabled = false;
+  }
 });
-$("close-tier-picker").addEventListener("click", closeTierPicker);
-tierPicker.addEventListener("click", event => {
-  if (event.target === tierPicker) closeTierPicker();
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !tierPicker.hidden) closeTierPicker();
-});
-for (const option of tierPicker.querySelectorAll("[data-tier]")) {
-  option.addEventListener("click", async () => {
-    const tier = option.dataset.tier;
-    if (!tierOptions.includes(tier) || !user) return;
-    for (const button of tierPicker.querySelectorAll("[data-tier]")) button.disabled = true;
-    tierStatus.textContent = "Saving tier…";
-    try {
-      const {error} = await supabase.from("profiles").update({tier}).eq("id", user.id);
-      if (error) throw error;
-      selectedTier = tier;
-      tierValue.textContent = tier;
-      for (const button of tierPicker.querySelectorAll("[data-tier]")) {
-        button.classList.toggle("selected", button.dataset.tier === tier);
-        button.setAttribute("aria-pressed", String(button.dataset.tier === tier));
-      }
-      tierStatus.textContent = "Tier saved to your account.";
-      setTimeout(closeTierPicker, 450);
-    } catch (error) {
-      tierStatus.textContent = error.message || "Could not save your tier. Please try again.";
-    } finally {
-      for (const button of tierPicker.querySelectorAll("[data-tier]")) button.disabled = false;
-    }
-  });
-}
 $("settings-signout").addEventListener("click", async () => {
   const button = $("settings-signout");
   button.disabled = true;
@@ -217,11 +193,7 @@ if (profileError) {
 } else {
   $("username").value = profile?.username || "";
   selectedTier = tierOptions.includes(profile?.tier) ? profile.tier : null;
-  tierValue.textContent = selectedTier || "Not set";
-  for (const button of tierPicker.querySelectorAll("[data-tier]")) {
-    button.classList.toggle("selected", button.dataset.tier === selectedTier);
-    button.setAttribute("aria-pressed", String(button.dataset.tier === selectedTier));
-  }
+  tierSelect.value = selectedTier || "";
 }
 try {
   await refreshPicture();
