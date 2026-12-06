@@ -220,13 +220,13 @@ function processQueue() {
   });
   return processingPromise;
 }
-const APP_CACHE = "coolanas-app-shell-v12";
+const APP_CACHE = "coolanas-app-shell-v13";
 const APP_SHELL = [
   "/dashboard/",
   "/analytics/",
   "/exhibitions/",
-  "/js/analytics.js?v=nav-sync-1",
-  "/js/exhibitions.js?v=nav-sync-1",
+  "/js/analytics.js?v=cache-first-2",
+  "/js/exhibitions.js?v=cache-first-2",
   "/css/dashboard.css?v=profile-drawer-stack-fix-1",
   "/css/theme.css?v=sitewide-theme-2",
   "/css/site-navigation.css?v=3",
@@ -234,7 +234,7 @@ const APP_SHELL = [
   "/js/theme.js?v=theme-offline-2",
   "/js/loading.js?v=stagger-reveal-5",
   "/js/offline-navigation.js?v=2",
-  "/js/dashboard.js?v=nav-sync-1",
+  "/js/dashboard.js?v=cache-first-2",
   "/js/upload-manager.js?v=11",
   "https://esm.sh/@supabase/supabase-js@2.119.0?bundle"
 ];
