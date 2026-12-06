@@ -380,6 +380,7 @@ async function refreshRemotePlannerState(){
   }
   localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
   localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+  queueSnapshotSync();
  }catch(error){console.warn("Could not refresh planner versions:",error);}
 }
 async function load(){
