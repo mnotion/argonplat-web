@@ -38,16 +38,13 @@ h1 {
   flex-direction:column;
   line-height:1em;
   transform:translateY(0);
-  animation:argon-counter-roll 10s linear infinite;
+  transition:transform .58s cubic-bezier(.22,1.45,.48,1);
   will-change:transform;
 }
 .argon-counter-reel > span {display:block;height:1em;flex:0 0 1em}
-@keyframes argon-counter-roll {
-  from {transform:translateY(0)}
-  to {transform:translateY(-10em)}
-}
+.argon-counter-reel.is-resetting {transition:none}
 @media(prefers-reduced-motion:reduce) {
-  .argon-counter-reel {animation:none}
+  .argon-counter-reel {transition:none}
 }
 .coolanas-auth-wrapper { display:flex; justify-content:center; width:100%; }
 .coolanas-auth-switch {
