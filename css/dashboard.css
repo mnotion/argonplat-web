@@ -2124,10 +2124,10 @@ html.dark-mode .username-dialog { background:var(--theme-surface, #202020); colo
 @media(min-width:621px) {
   .study-stopwatch,
   body.timer-paused .study-stopwatch {
-    width:min(640px,calc(100vw - 220px));
-    min-width:420px;
-    padding:20px 22px;
-    border-radius:22px;
+    width:min(540px,calc(100vw - 220px));
+    min-width:0;
+    padding:0;
+    border-radius:0;
   }
   .study-stopwatch-time,
   body.timer-paused .study-stopwatch-time {
@@ -2153,8 +2153,8 @@ html.dark-mode .username-dialog { background:var(--theme-surface, #202020); colo
   .study-stopwatch-actions .primary svg {width:27px;height:27px}
 
   body.timer-focus .study-stopwatch {
-    width:min(760px,calc(100vw - 180px));
-    padding:24px 28px;
+    width:min(620px,calc(100vw - 180px));
+    padding:0;
   }
   body.timer-focus .study-stopwatch-time {font-size:clamp(68px,6vw,84px)}
   body.timer-focus .study-stopwatch-actions {min-height:82px}
