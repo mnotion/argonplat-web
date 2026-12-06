@@ -1081,8 +1081,10 @@ function setupStudyStopwatch() {
         if (status === "SUBSCRIBED")
           void loadStopwatch().catch(error =>
             console.warn("Could not refresh the account stopwatch after reconnect:", error));
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          markDashboardOffline();
           console.warn("Account stopwatch Realtime status:", status);
+        }
       });
   render();
   const initialAnalyticsLoad = canSyncDashboard() ? bootstrapCloudAnalytics() : Promise.resolve();
@@ -1972,8 +1974,10 @@ if (activeAccountId) {
       window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Realtime task refresh failed:",error));
     })
     .subscribe(status => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        markDashboardOffline();
         console.warn("Dashboard data Realtime status:",status);
+      }
     });
 }
 supabase.auth.onAuthStateChange((event, nextSession) => {
