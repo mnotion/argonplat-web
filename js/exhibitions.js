@@ -359,9 +359,9 @@ const removePfpButton = document.getElementById("remove-pfp"),
       profilePictureInput = document.getElementById("profile-picture-input");
 
 const displayName =
-    user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Account";
+    user.user_metadata?.username || user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Account";
 document.getElementById("profile-name").textContent = displayName;
-document.getElementById("profile-email").textContent = user.email || "";
+document.getElementById("profile-email").textContent = user.email?.endsWith("@auth.coolanas.com") ? "Coolanas account" : (user.email || "");
 let googleAvatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || "",
     customProfilePicture = false;
 function applyTheme(mode) {
