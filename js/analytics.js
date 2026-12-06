@@ -629,30 +629,13 @@ function renderSubjectDistribution(subjectsByDay, monthPrefix, year, month, opti
   });
 }
 function renderMonthlyConsistency(year,month,totals) {
-  const daysInMonth=new Date(year,month+1,0).getDate();
-  const today=new Date();today.setHours(0,0,0,0);
-  const firstDate=new Date(year,month,1);firstDate.setHours(0,0,0,0);
-  const weekStart=new Date(firstDate);
-  weekStart.setDate(firstDate.getDate()-((firstDate.getDay()+6)%7));
-  const weekScores=[];
-  let hasAnyPlan=false;
-  while(weekStart.getMonth()===month || weekStart<new Date(year,month+1,1)) {
-    let sum=0,count=0;
-    for(let offset=0;offset<7;offset++) {
-      const date=new Date(weekStart);date.setDate(weekStart.getDate()+offset);
-      if(date.getMonth()!==month||date>today)continue;
-      const weekday=(date.getDay()+6)%7,planned=weeklyPlan.sessions[weekday];
-      if(planned>0)hasAnyPlan=true;
-      const key=periodDateKey(date),actualMs=Math.max(0,Number(totals[key])||0);
-      sum+=getDailySessionConsistency(key,planned,actualMs).score;
-      count++;
-    }
-    if(count)weekScores.push(sum/count);
-    weekStart.setDate(weekStart.getDate()+7);
-    if(weekStart.getFullYear()>year||(weekStart.getFullYear()===year&&weekStart.getMonth()>month))break;
+  const daysInMonth=new Date(year,month+1,0).getDate(),scores=[];
+  for(let day=1;day<=daysInMonth;day++) {
+    const key=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+    const entry=dailyConsistencySnapshots[key];
+    if(entry&&Number.isFinite(Number(entry.score)))scores.push(Number(entry.score));
   }
-  if(!hasAnyPlan||!weekScores.length)return "Plan something";
-  return Math.round(weekScores.reduce((sum,value)=>sum+value,0)/weekScores.length)+"%";
+  return scores.length?Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length)+"%":"Plan something";
 }
 function renderMonthlyChart() {
   const dailyKey = accountKey("coolanas-study-daily-time-v1");
@@ -959,7 +942,8 @@ function renderDailyPlanGraph() {
       }
     });
   }
-  dailyPlan.values.forEach((minutes,index)=>{
+  const planValues=selectedKey?getDailyPlanHourlyValues(selectedKey):dailyPlan.values;
+  planValues.forEach((minutes,index)=>{
     const x=left+(index+.5)*slot-barWidth/2;
     const value=Math.max(0,Number(minutes)||0),barHeight=value/maxMinutes*plotHeight;
     if(value>0)createAnalyticsSvgNode("rect",{x,y:baseY-barHeight,width:barWidth,height:barHeight,rx:4,class:"plan-bar"},svg);
@@ -1025,14 +1009,15 @@ function renderWeeklyStudyTimeGraph(days) {
 
   // The line shows completed sessions derived from recorded time. The bars
   // reuse the exact weekday targets configured in Settings > Planner.
-  const sessionMinutes=Math.max(1,Number(weeklyPlan.sessionMinutes)||60);
-  const sessionMs=sessionMinutes*60000;
-  const points=days.map((day,index)=>({
-    x:left+(index/6)*plotWidth,
-    sessions:Math.floor(Math.max(0,Number(day.total)||0)/sessionMs),
-    planned:Math.max(0,Number(weeklyPlan.sessions[(day.date.getDay()+6)%7])||0),
-    day
-  }));
+  const points=days.map((day,index)=>{
+    const plan=weeklyPlanForDate(day.date),sessionMinutes=Math.max(1,Number(plan.sessionMinutes)||60);
+    return {
+      x:left+(index/6)*plotWidth,
+      sessions:Math.floor(Math.max(0,Number(day.total)||0)/(sessionMinutes*60000)),
+      planned:Math.max(0,Number(plan.sessions[(day.date.getDay()+6)%7])||0),
+      day
+    };
+  });
   const maxSessions=Math.max(3,...points.map(point=>point.sessions),...points.map(point=>point.planned));
   const tickStep=maxSessions<=6?1:Math.ceil(maxSessions/6);
   for(let tick=0;tick<=maxSessions;tick+=tickStep) {
@@ -1119,76 +1104,132 @@ function bindPlanGraphControls() {
   }
 }
 function readDailyCongruencyHistory() {
-  try {
-    const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-daily-congruency-history-v1"))||"{}");
-    return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{};
-  } catch { return {}; }
+  return dailyCongruencySnapshots&&typeof dailyCongruencySnapshots==="object"?dailyCongruencySnapshots:{};
 }
-function saveDailyCongruencySnapshot(dateKey,score) {
-  const history=readDailyCongruencyHistory();
-  history[dateKey]={score:Math.max(0,Number(score)||0),recordedAt:new Date().toISOString()};
-  localStorage.setItem(accountKey("coolanas-daily-congruency-history-v1"),JSON.stringify(history));
+let snapshotSyncTimer=null;
+function queueSnapshotSync(){
+  if(snapshotSyncTimer)clearTimeout(snapshotSyncTimer);
+  snapshotSyncTimer=setTimeout(async()=>{
+    try{
+      const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{
+        action:"analytics_sync",records:[],snapshot:{dailyCongruencySnapshots,dailyConsistencySnapshots}
+      }});
+      if(error||data?.error)throw new Error(data?.error||error?.message||"Could not sync historical study scores.");
+      if(data.dailyCongruencySnapshots)dailyCongruencySnapshots=data.dailyCongruencySnapshots;
+      if(data.dailyConsistencySnapshots)dailyConsistencySnapshots=data.dailyConsistencySnapshots;
+      localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+      localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+    }catch(error){console.warn("Could not sync immutable daily scores:",error);}
+  },400);
+}
+function saveDailyCongruencySnapshot(key,score){
+  if(key>=periodDateKey(new Date())||dailyCongruencySnapshots[key]||score===null)return;
+  dailyCongruencySnapshots[key]={score:Math.max(0,Number(score)||0),recordedAt:new Date().toISOString()};
+  localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+  queueSnapshotSync();
+}
+function saveDailyConsistencySnapshot(key,score){
+  if(key>=periodDateKey(new Date())||dailyConsistencySnapshots[key]||score===null)return;
+  dailyConsistencySnapshots[key]={score:Math.max(0,Number(score)||0),recordedAt:new Date().toISOString()};
+  localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+  queueSnapshotSync();
+}
+function calculateDailyCongruencyForDate(key){
+  const date=localDateFromKey(key),todayKey=periodDateKey(new Date()),isToday=key===todayKey,now=new Date();
+  const limit=isToday?now.getHours()*60+now.getMinutes():1440;
+  const hours=readDailyTotals(); // daily totals are loaded independently; minute/hour detail is read below.
+  const allHours=readObjectCache(accountKey("coolanas-study-daily-hours-v1"));
+  const dayHours=allHours[key]&&typeof allHours[key]==="object"?allHours[key]:{};
+  const minuteMap=dailyMinutes[key]&&typeof dailyMinutes[key]==="object"?dailyMinutes[key]:{};
+  let plannedMs=0,shortfallMs=0,surplusMs=0;
+  for(let hour=0;hour<24;hour++){
+    const start=hour*60,end=Math.min(start+60,limit);
+    if(end<=start)continue;
+    const hourActual=Math.max(0,Number(dayHours[hour])||0);
+    let minuteSum=0;
+    for(let minute=start;minute<end;minute++)minuteSum+=Math.max(0,Number(minuteMap[minute])||0);
+    const minuteCoverage=Object.keys(minuteMap).length>0&&(hourActual===0||minuteSum>=hourActual-1500);
+    if(minuteCoverage){
+      for(let minute=start;minute<end;minute++){
+        const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,minute).getTime();
+        const plan=dailyPlanAt(at),target=Math.max(0,Number(plan.values[hour])||0)*1000;
+        const actual=Math.max(0,Number(minuteMap[minute])||0);
+        plannedMs+=target;
+        if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;
+      }
+    }else{
+      for(let minute=start;minute<end;minute++){
+        const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,minute).getTime();
+        plannedMs+=Math.max(0,Number(dailyPlanAt(at).values[hour])||0)*1000;
+      }
+      const actual=hourActual;
+      const target=Array.from({length:end-start},(_,offset)=>{
+        const at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hour,start%60+offset).getTime();
+        return Math.max(0,Number(dailyPlanAt(at).values[hour])||0)*1000;
+      }).reduce((sum,value)=>sum+value,0);
+      if(actual<target)shortfallMs+=target-actual;else surplusMs+=actual-target;
+    }
+  }
+  if(plannedMs<=0)return null;
+  return {
+    score:Math.max(0,Math.round(100-shortfallMs/plannedMs*100+surplusMs/60000)),
+    plannedMs,shortfallMs,surplusMs
+  };
+}
+function dailyConsistencyScoreForDate(key){
+  const date=localDateFromKey(key),plan=weeklyPlanForDate(date);
+  const planned=Math.max(0,Number(plan.sessions[(date.getDay()+6)%7])||0);
+  if(!planned)return null;
+  const totals=readDailyTotals(),actualMs=Math.max(0,Number(totals[key])||0);
+  const actual=Math.floor(actualMs/(Math.max(1,Number(plan.sessionMinutes)||60)*60000));
+  return actual/planned*100;
+}
+function finalizeHistoricalSnapshots(){
+  const todayKey=periodDateKey(new Date());
+  const firstDaily=dailyPlanVersions.length?periodDateKey(new Date(dailyPlanVersions[0].effectiveAt)):todayKey;
+  const firstWeekly=weeklyPlanVersions.length?periodDateKey(new Date(weeklyPlanVersions[0].effectiveAt)):todayKey;
+  const first=firstDaily<firstWeekly?firstDaily:firstWeekly;
+  let date=localDateFromKey(first),today=localDateFromKey(todayKey),guard=0,changed=false;
+  while(date<today&&guard++<3660){
+    const key=periodDateKey(date);
+    if(!dailyCongruencySnapshots[key]){
+      const result=calculateDailyCongruencyForDate(key);
+      if(result){dailyCongruencySnapshots[key]={score:result.score,recordedAt:new Date().toISOString()};changed=true;}
+    }
+    if(!dailyConsistencySnapshots[key]){
+      const score=dailyConsistencyScoreForDate(key);
+      if(score!==null){dailyConsistencySnapshots[key]={score,recordedAt:new Date().toISOString()};changed=true;}
+    }
+    date.setDate(date.getDate()+1);
+  }
+  if(changed){
+    localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+    localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+    queueSnapshotSync();
+  }
 }
 function getMonthlyCongruency(year,month,totals) {
-  const history=readDailyCongruencyHistory();
-  const daysInMonth=new Date(year,month+1,0).getDate();
-  const scores=[];
-  for(let day=1;day<=daysInMonth;day++) {
+  const daysInMonth=new Date(year,month+1,0).getDate(),scores=[];
+  for(let day=1;day<=daysInMonth;day++){
     const key=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
-    if(!(Math.max(0,Number(totals[key])||0)>0))continue;
-    const entry=history[key];
+    const entry=dailyCongruencySnapshots[key];
     if(entry&&Number.isFinite(Number(entry.score)))scores.push(Number(entry.score));
   }
   return scores.length?{value:Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length)+"%",count:scores.length}:null;
 }
-function renderDailyCongruency() {
+function renderDailyCongruency(){
   const valueNode=$("daily-congruency-value"),captionNode=$("daily-congruency-caption");
   if(!valueNode||!captionNode)return;
-  const showUnavailable=message=>{
-    valueNode.textContent="0";
-    captionNode.textContent=message;
-    valueNode.setAttribute("aria-label","Congruency not available");
-  };
-  if(!dailyPlan.locked) {
-    showUnavailable("Lock your daily plan to calculate congruency.");
-    return;
+  const todayKey=periodDateKey(new Date()),result=calculateDailyCongruencyForDate(todayKey);
+  if(!result){
+    valueNode.textContent="—";captionNode.textContent="Add hourly targets in Settings → Planner to calculate congruency.";
+    valueNode.setAttribute("aria-label","Congruency not available");return;
   }
-  if(!dailyPlan.values.some(minutes=>minutes>0)) {
-    showUnavailable("Add at least one hourly target to your daily plan.");
-    return;
-  }
-  const now=new Date(),todayKey=periodDateKey(now);
-  let allHours={};
-  try {
-    const saved=JSON.parse(localStorage.getItem(accountKey("coolanas-study-daily-hours-v1"))||"{}");
-    if(saved&&typeof saved==="object"&&!Array.isArray(saved))allHours=saved;
-  } catch {}
-  const dayHours=allHours[todayKey]&&typeof allHours[todayKey]==="object"?allHours[todayKey]:{};
-  let plannedMs=0,shortfallMs=0,surplusMs=0;
-  // Compare only finished hours. The current and future hours are not yet due.
-  for(let hour=0;hour<now.getHours();hour++) {
-    const target=Math.max(0,Number(dailyPlan.values[hour])||0)*60000;
-    const actual=Math.max(0,Number(dayHours[hour])||0);
-    plannedMs+=target;
-    if(actual<target)shortfallMs+=target-actual;
-    else surplusMs+=actual-target;
-  }
-  if(plannedMs<=0) {
-    showUnavailable("Congruency appears after the first planned hour has finished.");
-    return;
-  }
-  // Each missing minute reduces the score proportionally to elapsed planned time.
-  // Each minute above an hourly target adds one percentage point over 100%.
-  const score=Math.max(0,Math.round(100-(shortfallMs/plannedMs)*100+surplusMs/60000));
-  saveDailyCongruencySnapshot(todayKey,score);
-  valueNode.textContent=String(score);
-  valueNode.setAttribute("aria-label",score+" percent congruent");
+  valueNode.textContent=String(result.score);valueNode.setAttribute("aria-label",result.score+" percent congruent");
   const details=[];
-  if(shortfallMs>0)details.push(Math.round(shortfallMs/60000)+"m below plan");
-  if(surplusMs>0)details.push(Math.round(surplusMs/60000)+"m extra");
-  captionNode.textContent=details.length
-    ?details.join(" · ")+" across completed hours today."
-    :"Your completed hours match the locked plan.";
+  if(result.shortfallMs>0)details.push(Math.round(result.shortfallMs/60000)+"m below plan");
+  if(result.surplusMs>0)details.push(Math.round(result.surplusMs/60000)+"m extra");
+  captionNode.textContent=details.length?details.join(" · ")+" across elapsed minutes.":"Your elapsed minutes match the plan.";
 }
 function renderDailySection() {
   const {now,todayKey,total,subjectEntries}=getDailyPeriodData();
