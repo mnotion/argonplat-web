@@ -138,6 +138,8 @@ $("username-form").addEventListener("submit", async (event) => {
   try {
     const result = await profileAction("username_update", {username: value});
     $("username").value = result.username;
+    // Refresh Auth metadata/email after a username-password account changes its login name.
+    await supabase.auth.refreshSession();
     setStatus("username-status", "Username updated.", "success");
   } catch (error) {
     const message = error.message || "Could not update username.";
