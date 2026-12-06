@@ -1214,10 +1214,8 @@ function setupSubjects() {
   const timerButton = document.getElementById("study-stopwatch-toggle");
   const hint = document.getElementById("subject-selection-hint");
   const palette = ["#e7e7e7", "#f6caca", "#f6dfaa", "#d9edbd", "#c9e7ef", "#d7d0f2", "#f0cce8"];
-  const defaults = [
-    "Maths", "English", "Biology", "Chemistry", "Physics", "History", "Geography",
-    "Computer Science"
-  ].map(name => ({name, color: 0}));
+  // New accounts start with no subjects. Users add their own subjects explicitly.
+  const defaults = [];
 
   const localKey = "coolanas-study-subjects-v1:" + activeAccountId;
   const subjectsCacheKey = "coolanas-dashboard-subjects-cache-v1:" + activeAccountId;
