@@ -1078,7 +1078,9 @@ function setupStudyStopwatch() {
     stopwatchReady = true;
     render();
   });
-  sharedStopwatchChannel = supabase.channel("coolanas-account-stopwatch-" + activeAccountId)
+  function subscribeStopwatchRealtime() {
+    if (!canSyncDashboard() || sharedStopwatchChannel) return;
+    sharedStopwatchChannel = supabase.channel("coolanas-account-stopwatch-" + activeAccountId)
       .on("postgres_changes", {
         event:"*",
         schema:"public",
@@ -1097,6 +1099,8 @@ function setupStudyStopwatch() {
           console.warn("Account stopwatch Realtime status:", status);
         }
       });
+  }
+  subscribeStopwatchRealtime();
   render();
   const initialAnalyticsLoad = canSyncDashboard() ? bootstrapCloudAnalytics() : Promise.resolve();
   function checkpointAndSync({keepalive = false} = {}) {
@@ -1129,6 +1133,7 @@ function setupStudyStopwatch() {
   window.addEventListener("online", () => {
     dashboardOfflineFallback = false;
     supabase.realtime.connect();
+    subscribeStopwatchRealtime();
     void flushPendingAnalytics();
     void bootstrapCloudAnalytics();
     void window.CoolanasRefreshDashboardSubjects?.().catch(error => console.warn("Subject sync retry failed:",error));
@@ -1943,7 +1948,8 @@ try {
           "Google returned without an active Coolanas session. Return to sign-in and try again.");
     }
     history.replaceState(null, document.title, location.pathname);
-    await window.CoolanasTheme?.loadForSession(session);
+    void window.CoolanasTheme?.loadForSession(session).catch(error =>
+      console.warn("Remote appearance settings deferred:", error));
     await requireUsername(session);
     activeSession = session;
     activeAccountId = session.user.id;
@@ -1957,7 +1963,8 @@ try {
     if (error) throw error;
     session = storedSession;
     startCoolanasPresence(session);
-    if (session) await window.CoolanasTheme?.loadForSession(session);
+    if (session) void window.CoolanasTheme?.loadForSession(session).catch(error =>
+      console.warn("Remote appearance settings deferred:", error));
     if (!session) {
       accountStatus.textContent = "You are not signed in.";
       accountStatus.textContent = "You are not signed in. Return to sign in.";
