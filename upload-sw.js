@@ -263,18 +263,13 @@ self.addEventListener("fetch", event => {
   if (!navigation && !staticAsset && !esmModule) return;
   event.respondWith((async () => {
     const cache = await caches.open(APP_CACHE);
-    const cached = await cache.match(request);
-    if (cached) {
-      event.waitUntil(fetch(request).then(response => {
-        if (response.ok) return cache.put(request, response.clone());
-      }).catch(() => {}));
-      return cached;
-    }
     try {
       const response = await fetch(request);
       if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch (error) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
       if (navigation) {
         const dashboard = await cache.match("/dashboard/");
         if (dashboard) return dashboard;
@@ -282,13 +277,4 @@ self.addEventListener("fetch", event => {
       throw error;
     }
   })());
-});
-self.addEventListener("sync", event => {
-  if (event.tag === "coolanas-upload-queue") event.waitUntil(processQueue());
-});
-self.addEventListener("message", event => {
-  if (event.data?.type === "PROCESS_COOLANAS_UPLOADS") event.waitUntil(processQueue());
-  if (event.data?.type === "TERMINATE_COOLANAS_UPLOADS")
-    event.waitUntil(terminateTasks(event.data.ownerId, event.data.taskIds));
-  if (event.data?.type === "REFRESH_COOLANAS_UPLOADS") event.waitUntil(updateClients());
 });
