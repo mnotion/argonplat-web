@@ -817,3 +817,61 @@ html.dark-mode .tier-select-status {color:#aaa}
 @media(max-width:600px) {
   .tier-select {min-width:145px;max-width:62%}
 }
+
+
+/* Tier uses the same inline disclosure pattern as Profile settings. */
+.tier-dropdown {width:100%;min-width:0}
+.tier-dropdown > summary {
+  list-style:none;
+  cursor:pointer;
+  user-select:none;
+}
+.tier-dropdown > summary::-webkit-details-marker {display:none}
+.tier-dropdown > summary .account-preference-chevron {
+  transition:transform .18s ease;
+}
+.tier-dropdown[open] > summary .account-preference-chevron {
+  transform:rotate(90deg);
+}
+.tier-dropdown-options {
+  display:grid;
+  grid-template-columns:1fr;
+  padding:0 12px 10px;
+  border-bottom:1px solid #e9e9e9;
+}
+.tier-dropdown-option {
+  width:100%;
+  min-height:46px;
+  padding:11px 12px;
+  border:0;
+  border-radius:0;
+  border-bottom:1px solid #ededed;
+  background:transparent;
+  color:#333;
+  text-align:left;
+  font:inherit;
+  font-size:14px;
+  cursor:pointer;
+  transition:background .15s ease,color .15s ease;
+}
+.tier-dropdown-option:last-child {border-bottom:0}
+.tier-dropdown-option:hover {background:#f7f7f7}
+.tier-dropdown-option.selected {
+  color:#416bb1;
+  background:#f0f4fc;
+  font-weight:600;
+}
+.tier-dropdown-option:disabled {opacity:.55;cursor:wait}
+.tier-select-status {
+  display:block;
+  min-height:0;
+  padding:0 12px;
+  color:#888;
+  font-size:12px;
+}
+.tier-select-status:empty {display:none}
+html.dark-mode .tier-dropdown-options {border-color:#3b3b3b}
+html.dark-mode .tier-dropdown-option {color:#eee;border-color:#3b3b3b}
+html.dark-mode .tier-dropdown-option:hover {background:#303030}
+html.dark-mode .tier-dropdown-option.selected {background:#303e58;color:#dce7ff}
+html.dark-mode .tier-select-status {color:#aaa}
