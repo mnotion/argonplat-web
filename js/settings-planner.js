@@ -1,4 +1,5 @@
 // Settings > Planner. Plan versions are account-synchronised and only become effective forward in time.
+const settingsPlannerLoadingToken=window.CoolanasLoading?.begin("settings");
 const SUPABASE_URL="https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
 const {supabase}=await import("./supabase-client.js");
@@ -536,6 +537,7 @@ async function load(){
  bind();renderDuration();renderDaily();renderWeekly();renderPlannerSaveState();
 }
 await load();
+window.CoolanasLoading?.end(settingsPlannerLoadingToken);
 setInterval(()=>{void refreshRemotePlannerState();},15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshRemotePlannerState();});
 setInterval(()=>{
