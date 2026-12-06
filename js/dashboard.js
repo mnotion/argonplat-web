@@ -842,6 +842,24 @@ function setupStudyStopwatch() {
     await accountStopwatchAction("start");
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
+  // Capture timer clicks at document level. If a focus overlay or another
+  // positioned layer becomes the hit target, normal button listeners never run.
+  // Use the visible button rectangles so pause/reset still work regardless.
+  document.addEventListener("click", event => {
+    const pointX=event.clientX, pointY=event.clientY;
+    const isKeyboardClick=event.detail===0;
+    for (const [button,action] of [[toggleButton, state.startedAt ? "pause" : "start"],[resetButton,"reset"]]) {
+      const rect=button.getBoundingClientRect();
+      const inside=isKeyboardClick ? event.target===button || button.contains(event.target) :
+        pointX>=rect.left && pointX<=rect.right && pointY>=rect.top && pointY<=rect.bottom;
+      if(!inside)continue;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      void accountStopwatchAction(action);
+      return;
+    }
+  },true);
   void loadStopwatch().catch(error => {
     console.error("Could not load the account stopwatch:", error);
     const hint = document.getElementById("subject-selection-hint");
