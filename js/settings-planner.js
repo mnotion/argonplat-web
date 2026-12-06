@@ -89,6 +89,8 @@ function versionAt(versions,timestamp){
 function dailyPlanAt(timestamp){return dailyPlanVersions.length?(normaliseDaily(versionAt(dailyPlanVersions,timestamp)?.plan)||defaultDaily()):(normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily());}
 function weeklyPlanAt(timestamp){return weeklyPlanVersions.length?(normaliseWeekly(versionAt(weeklyPlanVersions,timestamp)?.plan)||defaultWeekly()):(normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly());}
 function dailyPlanValuesForDate(key){
+ const draft=pendingDailyPlans[key];
+ if(draft?.plan?.values?.length===24)return draft.plan.values.slice();
  const date=dateFromKey(key);
  return Array.from({length:24},(_,hour)=>{
   let total=0;
@@ -293,7 +295,7 @@ function renderDaily(){
  displayValues.forEach((minutes,index)=>{
   const x=g.left+(index+.5)*slot-barW/2,value=Math.max(0,Number(minutes)||0),h=value/60*plotH;
   if(value>0)svgNode("rect",{x,y:baseY-h,width:barW,height:h,rx:4,class:"plan-bar"},svg);
-  if(dailyPreview?.index===index&&!dailyPlan.locked){const ph=dailyPreview.minutes/60*plotH;if(ph>0)svgNode("rect",{x,y:baseY-ph,width:barW,height:ph,rx:4,class:"plan-preview-bar"},svg);}
+  if(dailyPreview?.index===index){const ph=dailyPreview.minutes/60*plotH;if(ph>0)svgNode("rect",{x,y:baseY-ph,width:barW,height:ph,rx:4,class:"plan-preview-bar"},svg);}
  });
  for(const hour of [0,6,12,18,23]){const x=g.left+(hour+.5)*slot,label=svgNode("text",{x,y:g.height-14,"text-anchor":"middle",class:"plan-axis-label"},svg);label.textContent=String(hour).padStart(2,"0")+":00";}
  const todayKey=dateKey(new Date()),readOnly=key<todayKey;
@@ -434,7 +436,7 @@ async function savePlannerDraftsToCloud(){
  if(plannerSaving||!hasPlannerDrafts())return;
  const changes=[];
  for(const [key,draft] of Object.entries(pendingDailyPlans).sort(([a],[b])=>a.localeCompare(b))){
-  changes.push({type:"daily",id:draft.id,plan:draft.plan,effectiveAt:dailyEffectiveAtForKey(key),timeZone});
+  changes.push({type:"daily",id:draft.id,dateKey:key,plan:draft.plan,effectiveAt:dailyEffectiveAtForKey(key),timeZone});
  }
  if(pendingWeeklyPlan){
   changes.push({type:"weekly",id:pendingWeeklyPlan.id,plan:pendingWeeklyPlan.plan,effectiveAt:effectiveWeeklyTimestamp().toISOString(),timeZone});
@@ -456,7 +458,7 @@ async function savePlannerDraftsToCloud(){
   if(Array.isArray(result.dailyPlanVersions))dailyPlanVersions=result.dailyPlanVersions;
   if(Array.isArray(result.weeklyPlanVersions))weeklyPlanVersions=result.weeklyPlanVersions;
   for(const change of changes){
-   if(change.type==="daily")delete pendingDailyPlans[dateKey(new Date(change.effectiveAt))];
+   if(change.type==="daily")delete pendingDailyPlans[change.dateKey];
    else pendingWeeklyPlan=null;
   }
   dailyPlan=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
