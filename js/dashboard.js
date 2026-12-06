@@ -1,5 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
+let dashboardLoadingToken = window.CoolanasLoading?.begin("dashboard") ?? null;
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0?bundle");
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -1202,11 +1203,9 @@ function setupStudyStopwatch() {
     void window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Task sync retry failed:",error));
   });
   setInterval(render, 250);
-  // The timer is already interactive from local state. Do not hold the
-  // dashboard's first paint open for cloud stopwatch or analytics requests.
-  void initialStopwatchLoad;
-  void initialAnalyticsLoad;
-  return Promise.resolve();
+  // Resolve startup only after stopwatch and analytics reconciliation have
+  // completed (or failed into their local/offline fallbacks).
+  return Promise.allSettled([initialStopwatchLoad, initialAnalyticsLoad]);
 };
 // Subjects are account-synced in stats/subjects.json.
 function setupSubjects() {
@@ -1472,11 +1471,11 @@ function setupSubjects() {
   };
   const subjectsInitialLoadPromise = navigator.onLine
     ? window.CoolanasRefreshDashboardSubjects().catch(error => {
-        console.warn("Background subject refresh failed; keeping local subjects:", error);
+        console.warn("Subject refresh failed; keeping local subjects:", error);
         markDashboardOffline();
       })
     : Promise.resolve();
-  return Promise.resolve();
+  return subjectsInitialLoadPromise;
 };
 // Personal task list and drag-to-reorder behavior.
 const taskItemsEl = document.getElementById("task-items");
@@ -1854,9 +1853,9 @@ async function loadTasks() {
     renderTasks();
   }
   if (canSyncDashboard()) {
-    void window.CoolanasRefreshDashboardTasks().catch(error => {
+    await window.CoolanasRefreshDashboardTasks().catch(error => {
       markDashboardOffline();
-      console.warn("Background task refresh failed; keeping local tasks:",error);
+      console.warn("Task refresh failed; keeping local tasks:",error);
     });
   }
 }
@@ -1882,7 +1881,7 @@ async function initialiseProfile(session) {
     setAvatar(googleAvatarUrl);
     return;
   }
-  void refreshProfilePicture().catch(error => {
+  await refreshProfilePicture().catch(error => {
     console.warn("Could not load custom profile picture:", error.message);
     customProfilePicture = false;
     setAvatar(googleAvatarUrl);
@@ -2020,11 +2019,8 @@ try {
     await requireUsername(session);
     activeSession = session;
     activeAccountId = session.user.id;
-    const hasDashboardCache = ["coolanas-dashboard-subjects-cache-v1:","coolanas-dashboard-tasks-cache-v1:","coolanas-study-stopwatch-v1:","coolanas-study-monthly-time-v1:"].every(key => localStorage.getItem(key + activeAccountId) !== null);
-    const dashboardLoadingToken = hasDashboardCache ? null : window.CoolanasLoading?.begin("dashboard");
-    const initialDashboardLoads = Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
-    if (hasDashboardCache) initialDashboardLoads.finally(function(){ window.CoolanasLoading?.end(dashboardLoadingToken); });
-    else { await initialDashboardLoads; window.CoolanasLoading?.end(dashboardLoadingToken); }
+      const initialDashboardLoads = Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
+      await initialDashboardLoads;
   } else {
     session = await getDashboardSession();
     startCoolanasPresence(session);
@@ -2037,11 +2033,8 @@ try {
       await requireUsername(session);
       activeSession = session;
       activeAccountId = session.user.id;
-      const hasDashboardCache = ["coolanas-dashboard-subjects-cache-v1:","coolanas-dashboard-tasks-cache-v1:","coolanas-study-stopwatch-v1:","coolanas-study-monthly-time-v1:"].every(key => localStorage.getItem(key + activeAccountId) !== null);
-      const dashboardLoadingToken = hasDashboardCache ? null : window.CoolanasLoading?.begin("dashboard");
       const initialDashboardLoads = Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
-      if (hasDashboardCache) initialDashboardLoads.finally(function(){ window.CoolanasLoading?.end(dashboardLoadingToken); });
-      else { await initialDashboardLoads; window.CoolanasLoading?.end(dashboardLoadingToken); }
+      await initialDashboardLoads;
     }
   }
 } catch (authError) {
@@ -2050,6 +2043,7 @@ try {
       authError?.message || "Authentication failed. Return to sign-in and try again.";
   console.error("Coolanas OAuth callback failed:", authError);
 }
+window.CoolanasLoading?.end(dashboardLoadingToken);
 if (activeAccountId) localStorage.removeItem("coolanas-study-pending-analytics-v1");
 let dashboardDataChannel = null;
 function subscribeDashboardDataRealtime() {
