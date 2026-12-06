@@ -530,7 +530,7 @@ function setupStudyStopwatch() {
       } catch {}
       if (!dailySubjects[dateKey] || typeof dailySubjects[dateKey] !== "object" || Array.isArray(dailySubjects[dateKey]))
         dailySubjects[dateKey] = {};
-      dailySubjects[dateKey][subject] = (Number(dailySubjects[dateKey][subject]) || 0) + durationMs;
+      dailySubjects[dateKey][subject] = (Number(dailySubjects[dateKey][subject]) || 0) + segmentDurationMs;
       try { localStorage.setItem(subjectsKey, JSON.stringify(dailySubjects)); }
       catch (error) { console.warn("Could not save local subject study time:", error); }
       cursor = segmentEnd;
@@ -777,11 +777,10 @@ function setupStudyStopwatch() {
     if (!stopwatchReady) return;
     const revision = ++stopwatchActionRevision;
     try {
-      if((action==="pause"||action==="reset")&&state.startedAt)
-        await checkpointRunningSession({flush:false});
-      // Update the visible stopwatch immediately. Cloud sync must never lock
-      // the controls or leave a running local timer impossible to pause/reset.
-      if(action==="pause" && state.startedAt){
+      const wasRunning = Boolean(state.startedAt);
+      // Stop the local clock before any analytics or network work. A logging
+      // failure must never prevent the user from pausing/resetting the timer.
+      if(action==="pause" && wasRunning){
         state.elapsed = elapsedNow();
         state.startedAt = null;
       }else if(action==="reset"){
@@ -793,6 +792,10 @@ function setupStudyStopwatch() {
       }
       save();
       render();
+      if((action==="pause"||action==="reset")&&wasRunning){
+        try { await checkpointRunningSession({flush:false}); }
+        catch(error) { console.warn("Study time checkpoint failed; continuing stopwatch action:",error); }
+      }
       const {data, error} = await supabase.rpc(
           "coolanas_account_stopwatch_action", {p_action:action});
       if (error) throw error;
