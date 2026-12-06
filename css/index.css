@@ -81,7 +81,21 @@ h1 {
   border:1px solid #ddd; border-radius:8px; background:#fff; cursor:pointer;
 }
 .coolanas-auth-legacy button img { display:block; width:20px; height:20px; }
-.coolanas-auth-legacy button:active { background:#eee; }
+.coolanas-auth-legacy button {
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background-color .18s ease;
+}
+.coolanas-auth-legacy button:hover {
+  transform: translateY(-2px);
+  border-color: #aaa;
+  box-shadow: 0 5px 12px rgba(0,0,0,.10);
+}
+.coolanas-auth-legacy button:active {
+  transform: translateY(0) scale(.96);
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .coolanas-auth-legacy button { transition: none; }
+}
 button:focus-visible { outline:2px solid #777; outline-offset:3px; }
 button:disabled { opacity:.55; cursor:wait; }
 .theme-toggle {
