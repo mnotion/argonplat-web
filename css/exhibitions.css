@@ -2280,3 +2280,10 @@ html.dark-mode .profile-actions button {
   height:19px;
   flex:0 0 19px
 }
+
+
+/* Keep fallback avatars hidden when a real profile image is active. */
+#profile-avatar[hidden], #drawer-avatar[hidden], #profile-avatar-fallback[hidden], #drawer-avatar-fallback[hidden] { display:none !important; }
+.profile-drawer { isolation:isolate; pointer-events:auto; }
+.profile-drawer-head { position:relative; }
+.profile-drawer .close-button { position:relative; z-index:2; flex:0 0 36px; width:36px; height:36px; display:grid; place-items:center; pointer-events:auto; cursor:pointer; }
