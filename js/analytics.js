@@ -292,28 +292,42 @@ async function loadCloudAnalytics() {
     let pending = readPendingAnalytics();
     let snapshotPending = localStorage.getItem(migrationKey) !== "1";
     try {
-      while (pending.length || snapshotPending) {
-        const batch = pending.slice(0,100);
-        const payload = {action:"analytics_sync",records:batch};
-        if (snapshotPending) payload.snapshot = readLocalAnalyticsSnapshot();
-        const {data,error} = await supabase.functions.invoke("coolanas-files-b2",{body:payload});
-        if (error || data?.error)
-          throw new Error(data?.error || error?.message || "Could not sync pending analytics.");
-        const sentIds = new Set(batch.map(record => record.eventId));
-        const latestPending = readPendingAnalytics();
-        localStorage.setItem(pendingKey,JSON.stringify(latestPending.filter(record => !sentIds.has(record.eventId))));
-        if (snapshotPending) {
-          localStorage.setItem(migrationKey,"1");
-          snapshotPending = false;
+      // Pending writes are best-effort: a temporary write-lock collision must
+      // never prevent the read of already-saved account analytics.
+      try {
+        while (pending.length || snapshotPending) {
+          const batch = pending.slice(0,100);
+          const payload = {action:"analytics_sync",records:batch};
+          if (snapshotPending) payload.snapshot = readLocalAnalyticsSnapshot();
+          const {data,error} = await supabase.functions.invoke("coolanas-files-b2",{body:payload});
+          if (error || data?.error)
+            throw new Error(data?.error || error?.message || "Could not sync pending analytics.");
+          const sentIds = new Set(batch.map(record => record.eventId));
+          const latestPending = readPendingAnalytics();
+          localStorage.setItem(pendingKey,JSON.stringify(latestPending.filter(record => !sentIds.has(record.eventId))));
+          if (snapshotPending) {
+            localStorage.setItem(migrationKey,"1");
+            snapshotPending = false;
+          }
+          pending = readPendingAnalytics();
         }
-        pending = readPendingAnalytics();
+      } catch (syncError) {
+        console.warn("Pending analytics write deferred; continuing to load saved cloud data:",syncError);
+        setTimeout(() => { if (!cloudAnalyticsLoadPromise) void loadCloudAnalytics(); },5000);
       }
 
-      const {data,error} = await supabase.functions.invoke("coolanas-files-b2", {
-        body:{action:"analytics_get"}
-      });
-      if (error || data?.error)
-        throw new Error(data?.error || error?.message || "Could not fetch cloud analytics.");
+      let data = null, readError = null;
+      for (let attempt=0;attempt<3;attempt++) {
+        const result = await supabase.functions.invoke("coolanas-files-b2", {
+          body:{action:"analytics_get"}
+        });
+        data = result.data;
+        readError = result.error;
+        if (!readError && !data?.error) break;
+        if (attempt < 2) await new Promise(resolve => setTimeout(resolve,500*(attempt+1)));
+      }
+      if (readError || data?.error)
+        throw new Error(data?.error || readError?.message || "Could not fetch cloud analytics.");
       // The account JSON document on the server is authoritative for live reads.
       // Backblaze stats/analytics.json is the durable JSON-file mirror; browser
       // storage is only a retry queue and a cache of the last server response.
