@@ -17,7 +17,7 @@ function closeTierPicker() {
 $("open-tier-picker").addEventListener("click", () => {
   tierStatus.textContent = "";
   tierPicker.hidden = false;
-  tierPicker.querySelector("[data-tier=\\\"" + CSS.escape(selectedTier || "") + "\\\"]")?.focus();
+  [...tierPicker.querySelectorAll("[data-tier]")].find(button => button.dataset.tier === selectedTier)?.focus();
 });
 $("close-tier-picker").addEventListener("click", closeTierPicker);
 tierPicker.addEventListener("click", event => {
