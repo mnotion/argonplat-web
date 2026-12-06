@@ -100,8 +100,18 @@
 
   async function loadForSession(session) {
     if (!session?.user?.id) return {};
-    await clientReady;
     activeAccessToken = session.access_token;
+    const nextUserId = session.user.id;
+    // Appearance is locally fixed to light. An offline dashboard must not wait
+    // for the settings module or a settings_get request to finish.
+    if (!navigator.onLine || !supabase) {
+      userId = nextUserId;
+      ready = true;
+      apply();
+      try { localStorage.setItem("coolanas-theme:" + nextUserId, "light"); } catch {}
+      return {theme:"light", offline:true};
+    }
+    await clientReady;
     const {error: sessionSetError} = await supabase.auth.setSession({
       access_token: session.access_token,
       refresh_token: session.refresh_token
