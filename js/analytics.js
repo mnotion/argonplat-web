@@ -22,7 +22,7 @@ function applyTheme(mode = window.CoolanasTheme?.get() || "light") {
 applyTheme();
 const {data: {session}, error: sessionError} = await supabase.auth.getSession();
 if (sessionError || !session?.user) {
-  location.replace("/index.html");
+  location.replace("/");
   throw new Error("Sign in required.");
 }
 
