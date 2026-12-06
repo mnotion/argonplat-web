@@ -540,3 +540,12 @@ html.dark-mode .settings-planner-save-status.error {color:#ff9a9a}
 @media(prefers-reduced-motion:reduce) {
  .settings-planner-save-button,.settings-planner-save-button::before {animation:none!important;transition:none}
 }
+
+/* Planner save control: no surrounding panel or explanatory copy. */
+.settings-planner-save-area {display:flex;justify-content:flex-end;margin-top:24px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+.settings-planner-save-copy {display:none}
+.settings-planner-save-status:empty {display:none}
+.settings-planner-save-status {margin:0}
+.daily-hour-label {font-size:10px}
+@media(max-width:700px) {.settings-planner-chart-wrap svg .daily-hour-label {font-size:9px}}
+html.dark-mode .settings-planner-save-area {background:transparent;border:0;box-shadow:none}
