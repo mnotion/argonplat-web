@@ -158,6 +158,10 @@ function readObjectCache(key) {
   try { const saved=JSON.parse(localStorage.getItem(key)||"{}");return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{}; }
   catch { return {}; }
 }
+function completedSnapshotMap(value) {
+  const cutoff=periodDateKey(new Date()),source=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
+  return Object.fromEntries(Object.entries(source).filter(([date])=>/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date<cutoff));
+}
 let dailyPlan=readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan);
 let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
 let dailyPlanVersions=readObjectCache(dailyPlanVersionsKey);
@@ -251,8 +255,8 @@ function readLocalAnalyticsSnapshot() {
     dailyHours:readObject("coolanas-study-daily-hours-v1"),
     dailyMinutes:readObject("coolanas-study-daily-minutes-v1"),
     dailyTimeZones:readObject("coolanas-study-daily-time-zones-v1"),
-    dailyCongruencySnapshots:readDailyCongruencyHistory(),
-    dailyConsistencySnapshots:readObject("coolanas-daily-consistency-history-v1"),
+    dailyCongruencySnapshots:completedSnapshotMap(readDailyCongruencyHistory()),
+    dailyConsistencySnapshots:completedSnapshotMap(readObject("coolanas-daily-consistency-history-v1")),
     currentDate:periodDateKey(new Date()),
     dailyPlan,
     weeklyPlan
@@ -355,8 +359,8 @@ async function loadCloudAnalytics() {
       dailyTimeZones=data.dailyTimeZones&&typeof data.dailyTimeZones==="object"&&!Array.isArray(data.dailyTimeZones)?data.dailyTimeZones:{};
       dailyPlanVersions=Array.isArray(data.dailyPlanVersions)?data.dailyPlanVersions:dailyPlanVersions;
       weeklyPlanVersions=Array.isArray(data.weeklyPlanVersions)?data.weeklyPlanVersions:weeklyPlanVersions;
-      dailyCongruencySnapshots={...readObjectCache(dailySnapshotsKey),...(data.dailyCongruencySnapshots&&typeof data.dailyCongruencySnapshots==="object"?data.dailyCongruencySnapshots:{})};
-      dailyConsistencySnapshots={...readObjectCache(consistencySnapshotsKey),...(data.dailyConsistencySnapshots&&typeof data.dailyConsistencySnapshots==="object"?data.dailyConsistencySnapshots:{})};
+      dailyCongruencySnapshots={...completedSnapshotMap(readObjectCache(dailySnapshotsKey)),...completedSnapshotMap(data.dailyCongruencySnapshots)};
+      dailyConsistencySnapshots={...completedSnapshotMap(readObjectCache(consistencySnapshotsKey)),...completedSnapshotMap(data.dailyConsistencySnapshots)};
       if(!dailyPlanVersions.length&&normaliseDailyPlan(data.dailyPlan))dailyPlan=normaliseDailyPlan(data.dailyPlan);
       else dailyPlan=dailyPlanAt(Date.now());
       if(!weeklyPlanVersions.length&&normaliseWeeklyPlan(data.weeklyPlan))weeklyPlan=normaliseWeeklyPlan(data.weeklyPlan);
@@ -1113,7 +1117,7 @@ function queueSnapshotSync(){
   snapshotSyncTimer=setTimeout(async()=>{
     try{
       const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{
-        action:"analytics_sync",records:[],snapshot:{dailyCongruencySnapshots,dailyConsistencySnapshots,currentDate:periodDateKey(new Date())}
+        action:"analytics_sync",records:[],snapshot:{dailyCongruencySnapshots:completedSnapshotMap(dailyCongruencySnapshots),dailyConsistencySnapshots:completedSnapshotMap(dailyConsistencySnapshots),currentDate:periodDateKey(new Date())}
       }});
       if(error||data?.error)throw new Error(data?.error||error?.message||"Could not sync historical study scores.");
       if(data.dailyCongruencySnapshots)dailyCongruencySnapshots=data.dailyCongruencySnapshots;
