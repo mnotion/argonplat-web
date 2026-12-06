@@ -772,3 +772,48 @@ html.dark-mode .tier-picker-close {background:#383838;color:#eee}
 html.dark-mode .tier-option {background:#292929;border-color:#414141;color:#eee}
 html.dark-mode .tier-option:hover {background:#333;border-color:#555}
 html.dark-mode .tier-option.selected {background:#303e58;border-color:#5874a6;color:#dce7ff}
+
+
+/* Inline account Tier dropdown */
+.account-preferences-group .tier-setting-row {
+  gap:16px;
+}
+.tier-setting-row > label {
+  flex:1 1 auto;
+  cursor:pointer;
+}
+.tier-select {
+  flex:0 0 auto;
+  min-width:170px;
+  max-width:55%;
+  padding:10px 34px 10px 12px;
+  border:1px solid #e6e6e6;
+  border-radius:9px;
+  background-color:#fff;
+  color:#555;
+  font:inherit;
+  font-size:14px;
+  text-align:left;
+  cursor:pointer;
+}
+.tier-select:focus-visible {
+  outline:2px solid #8da9dc;
+  outline-offset:2px;
+}
+.tier-select:disabled {opacity:.65;cursor:wait}
+.tier-select-status {
+  min-width:54px;
+  color:#888;
+  font-size:12px;
+  text-align:right;
+}
+.tier-select-status:empty {display:none}
+html.dark-mode .tier-select {
+  background-color:#292929;
+  border-color:#454545;
+  color:#eee;
+}
+html.dark-mode .tier-select-status {color:#aaa}
+@media(max-width:600px) {
+  .tier-select {min-width:145px;max-width:62%}
+}
