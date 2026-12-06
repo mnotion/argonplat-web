@@ -584,7 +584,6 @@ html.dark-mode .settings-planner-save-button[data-state="saved"] {background:#20
    1 white, 2 subtle grey, 3 white, 4 subtle grey, and so on. */
 .account-preferences-group:nth-child(1) > .account-preference-row:nth-child(2),
 .account-preferences-group:nth-child(3) > .account-preference-row:nth-child(1),
-.account-preferences-group:nth-child(4) > .account-preference-row:nth-child(1),
 .account-preferences-group:nth-child(5) > .account-preference-row:nth-child(2) {
   background:#fafafa;
 }
@@ -628,8 +627,7 @@ html.dark-mode .account-preferences-group + .account-preferences-group {
 }
 html.dark-mode .account-preferences-group:nth-child(1) > .account-preference-row:nth-child(2),
 html.dark-mode .account-preferences-group:nth-child(3) > .account-preference-row:nth-child(1),
-html.dark-mode .account-preferences-group:nth-child(4) > .account-preference-row:nth-child(1),
-html.dark-mode .account-preferences-group:nth-child(5) > .account-preference-row:nth-child(2) {
+html.dark-mode html.dark-mode .account-preferences-group:nth-child(5) > .account-preference-row:nth-child(2) {
   background:#292929;
 }
 html.dark-mode .account-preference-row {
