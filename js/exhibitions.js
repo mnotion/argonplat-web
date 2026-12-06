@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
-let bucketsLoadingToken = null;
+let bucketsLoadingToken = window.CoolanasLoading?.begin("buckets") ?? null;
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(
     SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -2614,7 +2614,6 @@ document.addEventListener("keydown", event => {
 // in the background and only update the page when the data actually changes.
 const startupCache = readWorkspaceCache();
 const hasWorkspaceCache = Boolean(startupCache?.rootId);
-if (!hasWorkspaceCache) bucketsLoadingToken = window.CoolanasLoading?.begin("buckets");
 if (hasWorkspaceCache) {
   exhibitionRootId = startupCache.rootId;
   currentFolderId = exhibitionRootId;
@@ -2665,12 +2664,9 @@ try {
       "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
 }
 if (hasWorkspaceCache) {
-  // The cache is already on screen. Complete navigation immediately and
-  // reconcile the authoritative list and storage metadata without a loader.
-  window.CoolanasLoading?.end(bucketsLoadingToken);
-  void checkForWorkspaceChanges();
-  if (exhibitionRootId) void refreshExhibitions({force:true,silent:true}).catch(error =>
-    console.warn("Background bucket metadata refresh failed:",error.message));
+  // Reconcile the cached workspace and metadata before revealing the page.
+  // checkForWorkspaceChanges also refreshes exhibition and shared-bucket data.
+  await checkForWorkspaceChanges();
 } else if (exhibitionRootId) {
   try {
     await refreshExhibitions({force: true});
@@ -2682,8 +2678,9 @@ if (hasWorkspaceCache) {
 } else {
   document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
 }
+await flushPendingMutations().catch(error =>
+  console.warn("Pending bucket changes could not be synced during startup:", error.message));
 window.CoolanasLoading?.end(bucketsLoadingToken);
-flushPendingMutations();
 
 async function checkForWorkspaceChanges() {
   if (document.visibilityState !== "visible" || !exhibitionRootId) return;
