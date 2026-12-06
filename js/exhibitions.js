@@ -1,5 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
+const bucketsLoadingToken = window.CoolanasLoading?.begin("buckets");
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(
     SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -2664,14 +2665,17 @@ try {
 }
 // Refresh storage metadata separately so a metadata failure cannot block files.
 if (exhibitionRootId) {
-  refreshExhibitions({force: true}).catch(error => {
+  try {
+    await refreshExhibitions({force: true});
+  } catch (error) {
     console.warn("Bucket storage total could not be refreshed:", error.message);
     document.getElementById("bucket-title").textContent =
         "Bucket • " + formatStorage(exhibitionTotalBytes);
-  });
+  }
 } else {
   document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
 }
+window.CoolanasLoading?.end(bucketsLoadingToken);
 flushPendingMutations();
 
 async function checkForWorkspaceChanges() {
