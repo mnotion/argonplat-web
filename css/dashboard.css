@@ -2069,3 +2069,10 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 @media(prefers-reduced-motion:reduce) {
   .task-day-lock,.task-lock-shackle,.task-lock-body {transition:none!important}
 }
+
+
+/* The global topbar controls must sit behind the open account drawer. */
+.profile-backdrop { z-index:149; }
+.profile-drawer { z-index:150; isolation:isolate; pointer-events:auto; }
+.profile-drawer-head { position:relative; z-index:1; }
+.profile-drawer .close-button { position:relative; z-index:2; flex:0 0 36px; width:36px; height:36px; display:grid; place-items:center; pointer-events:auto; cursor:pointer; }
