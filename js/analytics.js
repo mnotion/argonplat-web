@@ -149,7 +149,6 @@ const dailyPlanVersionsKey=accountKey("coolanas-study-daily-plan-versions-v1");
 const weeklyPlanVersionsKey=accountKey("coolanas-study-weekly-plan-versions-v1");
 const dailySnapshotsKey=accountKey("coolanas-daily-congruency-history-v1");
 const consistencySnapshotsKey=accountKey("coolanas-daily-consistency-history-v1");
-const planSyncPendingKey=accountKey("coolanas-study-plans-pending-v1");
 function readPlanCache(key,normalise,fallback) {
   try { const saved=JSON.parse(localStorage.getItem(key)||"null");return normalise(saved)||fallback(); }
   catch { return fallback(); }
@@ -274,48 +273,6 @@ function setAnalyticsSyncStatus(message, state = "idle", title = "") {
   status.textContent = message;
   status.dataset.state = state;
   status.title = title || message;
-}
-let planSyncTimer=null;
-let planSyncPromise=null;
-function queuePlanSync(delay=700) {
-  cachePlansLocally();
-  localStorage.setItem(planSyncPendingKey,"1");
-  const dailyStatus=$("daily-plan-status"),weeklyStatus=$("weekly-plan-status");
-  if(dailyStatus)dailyStatus.dataset.sync="pending";
-  if(weeklyStatus)weeklyStatus.dataset.sync="pending";
-  if(planSyncTimer)clearTimeout(planSyncTimer);
-  planSyncTimer=setTimeout(()=>{planSyncTimer=null;void flushPlanSync();},Math.max(0,delay));
-}
-async function flushPlanSync() {
-  if(planSyncPromise)return planSyncPromise;
-  const snapshot=JSON.parse(JSON.stringify({dailyPlan,weeklyPlan}));
-  planSyncPromise=(async()=>{
-    try {
-      const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{
-        body:{action:"analytics_sync",records:[],snapshot}
-      });
-      if(error||data?.error)throw new Error(data?.error||error?.message||"Could not save analytics plans.");
-      const current=JSON.stringify({dailyPlan,weeklyPlan});
-      if(current===JSON.stringify(snapshot)) {
-        localStorage.removeItem(planSyncPendingKey);
-        const dailyStatus=$("daily-plan-status"),weeklyStatus=$("weekly-plan-status");
-        if(dailyStatus)dailyStatus.dataset.sync="saved";
-        if(weeklyStatus)weeklyStatus.dataset.sync="saved";
-      } else {
-        queuePlanSync(250);
-      }
-    } catch(error) {
-      console.warn("Could not sync analytics plans:",error);
-      const dailyStatus=$("daily-plan-status"),weeklyStatus=$("weekly-plan-status");
-      if(dailyStatus)dailyStatus.dataset.sync="pending";
-      if(weeklyStatus)weeklyStatus.dataset.sync="pending";
-      if(planSyncTimer)clearTimeout(planSyncTimer);
-      planSyncTimer=setTimeout(()=>{planSyncTimer=null;void flushPlanSync();},5000);
-    } finally {
-      planSyncPromise=null;
-    }
-  })();
-  return planSyncPromise;
 }
 async function loadCloudAnalytics() {
   if (cloudAnalyticsLoadPromise) return cloudAnalyticsLoadPromise;
@@ -1065,49 +1022,9 @@ function renderWeeklyStudyTimeGraph(days) {
   });
 }
 function bindPlanGraphControls() {
-  bindWeeklySessionDurationControl();
-  // The Study > Daily planner is a read-only mirror of Settings > Planner.
-  const weeklySvg=$("weekly-sessions-chart");
-  if(weeklySvg&&!weeklySvg.dataset.bound) {
-    weeklySvg.dataset.bound="true";
-    weeklySvg.addEventListener("pointermove",event=>{
-      weeklyPlanPreview=weeklyGraphSelection(event);
-      renderWeeklySessionPlanGraph();
-    });
-    weeklySvg.addEventListener("pointerleave",()=>{
-      if(weeklyPlanPreview){weeklyPlanPreview=null;renderWeeklySessionPlanGraph();}
-    });
-    weeklySvg.addEventListener("click",event=>{
-      const selection=weeklyGraphSelection(event);if(!selection)return;
-      weeklyPlan.sessions[selection.index]=selection.sessions;
-      weeklyPlan.axisMax=Math.max(weeklyPlan.axisMax,selection.sessions,1);
-      weeklyPlan.updatedAt=new Date().toISOString();
-      weeklyPlanPreview=null;
-      cachePlansLocally();queuePlanSync();
-      renderWeeklySessionPlanGraph();
-    });
-  }
-  const scale=$("weekly-axis-scale");
-  if(scale&&!scale.dataset.bound) {
-    scale.dataset.bound="true";
-    scale.addEventListener("click",()=>{
-      const answer=window.prompt("Set the y-axis maximum number of sessions (1–30).",String(weeklyPlan.axisMax));
-      if(answer===null)return;
-      const next=Number(answer);
-      if(!Number.isInteger(next)||next<1||next>30) {
-        const status=$("weekly-plan-status");
-        if(status)status.textContent="Enter a whole number from 1 to 30.";
-        return;
-      }
-      weeklyPlan.axisMax=Math.max(next,...weeklyPlan.sessions,1);
-      weeklyPlan.updatedAt=new Date().toISOString();
-      cachePlansLocally();queuePlanSync();
-      renderWeeklySessionPlanGraph();
-      const status=$("weekly-plan-status");
-      if(status)status.textContent="Y-axis updated. Planned bars have been rescaled to the new dimensions.";
-    });
-  }
+  // Planner editing is exclusively available in Settings > Planner.
 }
+
 function readDailyCongruencyHistory() {
   return dailyCongruencySnapshots&&typeof dailyCongruencySnapshots==="object"?dailyCongruencySnapshots:{};
 }
