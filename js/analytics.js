@@ -1166,7 +1166,7 @@ function renderDailyCongruency(){
   if(!valueNode||!captionNode)return;
   const todayKey=periodDateKey(new Date()),result=calculateDailyCongruencyForDate(todayKey);
   if(!result){
-    valueNode.textContent="0%";captionNode.textContent="No planned study time recorded for the elapsed part of today.";
+    valueNode.textContent="x%";captionNode.textContent="";
     valueNode.setAttribute("aria-label","0 percent congruent");return;
   }
   valueNode.textContent=String(result.score)+"%";valueNode.setAttribute("aria-label",result.score+" percent congruent");
@@ -1210,15 +1210,15 @@ function renderWeeklyConsistency(days) {
   if(!valueNode||!captionNode)return;
   const score=getWeeklyConsistencyForDays(days);
   if(score===null) {
-    valueNode.textContent="0%";
-    captionNode.textContent="No daily consistency results yet.";
+    valueNode.textContent="y%";
+    captionNode.textContent="";
     return;
   }
   valueNode.textContent=Math.round(score)+"%";
   const todayKey=periodDateKey(new Date());
   const evaluated=days.filter(day=>day.key<=todayKey&&
     (dailyConsistencySnapshots[day.key]||dailyConsistencyScoreForDate(day.key)!==null));
-  captionNode.textContent="Mean of "+evaluated.length+" daily consistency result"+(evaluated.length===1?"":"s")+".";
+  captionNode.textContent="";
 }
 function renderWeeklySessionDurationControl() {
   const valueNode=$("weekly-session-duration-value"),unitNode=$("weekly-session-duration-unit");
@@ -1737,14 +1737,14 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
     }
   }
   const score=$("daily-selected-congruency"),caption=$("daily-selected-congruency-caption"),todayKey=calendarDateKey(new Date());
-  if(dateKey>todayKey){score.textContent="—";caption.textContent="Congruency will be available after the planned time has passed.";}
+  if(dateKey>todayKey){score.textContent="x%";caption.textContent="";}
   else {
     const saved=dailyCongruencySnapshots[dateKey];
     const result=saved&&Number.isFinite(Number(saved.score))?Number(saved.score):calculateDailyCongruencyForDate(dateKey)?.score;
-    if(result===null||result===undefined){score.textContent="—";caption.textContent="No planned study time has elapsed for this date.";}
+    if(result===null||result===undefined){score.textContent="x%";caption.textContent="";}
     else {
       score.textContent=Math.round(result)+"%";
-      caption.textContent=saved?"Final daily result · preserved":"Daily congruency for this date.";
+      caption.textContent="";
       if(dateKey<todayKey)saveDailyCongruencySnapshot(dateKey,result);
     }
   }
