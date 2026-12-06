@@ -130,7 +130,7 @@
     if (!("serviceWorker" in navigator)) return null;
     try {
       registration = await navigator.serviceWorker.register(
-          "/upload-sw.js?v=4", {scope: "/", updateViaCache: "none"});
+          "/upload-sw.js?v=5", {scope: "/", updateViaCache: "none"});
       await navigator.serviceWorker.ready;
       navigator.serviceWorker.addEventListener("message", event => {
         if (event.data?.type === "COOLANAS_UPLOADS_UPDATED") refresh();
