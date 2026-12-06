@@ -1698,6 +1698,7 @@ html.dark-mode .sca-active-user-name,html.dark-mode .sca-active-user-timer{color
 <a class="nav-button" href="/analytics/" aria-label="Analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"></path><path d="M4 19h17"></path><path d="m7 15 4-4 3 2 5-6"></path><path d="M19 7h-4"></path><path d="M19 7v4"></path></svg></a>
 </nav>
 <script type="module">
+const scaInitialLoadingToken=window.CoolanasLoading?.begin("archive");
 const SUPABASE_URL="https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
 const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2.119.0");
@@ -1705,6 +1706,8 @@ const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persist
 const {data:{session},error:sessionError}=await supabase.auth.getSession();
 if(sessionError||!session){location.replace("/");throw new Error("Sign-in required");}
 const user=session.user;
+let scaGuildInitialLoad=Promise.resolve();
+let scaFriendsInitialLoad=Promise.resolve();
 
 let scaPresenceHeartbeat=null;
 async function sendScaPresenceHeartbeat(){
@@ -2386,7 +2389,7 @@ function openScaSection(section){
       addGuildMember(value);
     });
     lastGuildTimerMarkup="";
-    initGuildPanel().then(()=>{if(scaGuildView==="bazaar")renderGuildBazaar();else initGuildChat();}).catch(error=>console.error("Guild initialisation failed:",error));
+    scaGuildInitialLoad=initGuildPanel().then(()=>{if(scaGuildView==="bazaar")renderGuildBazaar();else initGuildChat();}).catch(error=>console.error("Guild initialisation failed:",error));
     return;
   }
   if(section!=="friends"){scaPrimary.replaceChildren();return;}
@@ -2846,7 +2849,7 @@ document.addEventListener("click",event=>{
  }
 });
 document.addEventListener("keydown",event=>{if(event.key==="Escape"){friendRail.classList.remove("is-open");friendRail.dataset.tab="";}});
-loadScaFriends().catch(error=>console.warn("Could not load SCA friends:",error.message));
+scaFriendsInitialLoad=loadScaFriends().catch(error=>console.warn("Could not load SCA friends:",error.message));
 
 const {data:profile}=await supabase.from("profiles").select("username").eq("id",user.id).maybeSingle();
 const displayName=profile?.username||user.user_metadata?.full_name||user.email||"Account";
@@ -2958,6 +2961,8 @@ document.getElementById("profile-signout").addEventListener("click",async()=>{tr
 document.getElementById("change-account").addEventListener("click",async()=>{try{await leaveAccount();}catch(error){alert(error.message);}});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeProfileDrawer();});
 setAvatar(googleAvatarUrl);try{await refreshProfilePicture();}catch(error){console.warn("Could not load profile picture:",error.message);}
+await Promise.allSettled([scaGuildInitialLoad,scaFriendsInitialLoad]);
+window.CoolanasLoading?.end(scaInitialLoadingToken);
 </script>
   <script src="/js/upload-manager.js?v=3" defer></script>
 
