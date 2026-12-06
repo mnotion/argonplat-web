@@ -166,7 +166,7 @@
       supabase = createClient(
         "https://nacwftrsdpglzrhasmit.supabase.co",
         "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF",
-        {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}
+        {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
       );
       clientReadyResolve();
       supabase.auth.onAuthStateChange((_event, session) => {
