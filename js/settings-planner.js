@@ -550,6 +550,6 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refre
 setInterval(()=>{
  const active=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()));
  if(active)dailyPlan={...active,locked:dailyPlan.locked};
- weeklyPlan=normaliseWeekly(weeklyPlanAt(Date.now()))||weeklyPlan;
+ if(!pendingWeeklyPlan)weeklyPlan=normaliseWeekly(weeklyPlanAt(Date.now()))||weeklyPlan;
  renderDaily();renderWeekly();renderDuration();
 },30000);
