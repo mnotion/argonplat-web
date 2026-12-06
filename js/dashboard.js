@@ -75,8 +75,10 @@ async function requireUsername(session) {
   if (!canSyncDashboard()) return;
   let profile = null;
   try {
-    const result = await supabase.from("profiles").select("username")
-        .eq("id", session.user.id).maybeSingle();
+    const result = await Promise.race([
+      supabase.from("profiles").select("username").eq("id", session.user.id).maybeSingle(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Profile request timed out.")), 4000))
+    ]);
     if (result.error) throw result.error;
     profile = result.data;
     const username = profile?.username || session.user.user_metadata?.username || "";
@@ -1155,13 +1157,22 @@ function setupSubjects() {
   }
   function persist() {
     const snapshot = subjects.map(s => ({...s}));
+    const pendingKey = "coolanas-dashboard-subjects-pending-v1:" + activeAccountId;
     try { localStorage.setItem(subjectsCacheKey, JSON.stringify(snapshot)); } catch {}
-    saveQueue =
-        saveQueue.then(() => subjectAction("subjects_save", {subjects: snapshot})).catch(error => {
-          console.error("Could not sync subjects:", error);
-          hint.textContent = "Subjects could not sync. Changes will retry when you edit again.";
-          hint.classList.add("visible");
-        });
+    if (!canSyncDashboard()) {
+      try { localStorage.setItem(pendingKey, JSON.stringify(snapshot)); } catch {}
+      return;
+    }
+    saveQueue = saveQueue.then(async () => {
+      await subjectAction("subjects_save", {subjects: snapshot});
+      localStorage.removeItem(pendingKey);
+    }).catch(error => {
+      dashboardOfflineFallback = true;
+      try { localStorage.setItem(pendingKey, JSON.stringify(snapshot)); } catch {}
+      console.warn("Subjects saved locally; cloud sync deferred:", error);
+      hint.textContent = "Saved on this device. Cloud sync will retry when connected.";
+      hint.classList.add("visible");
+    });
   }
   function render() {
     try { localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects)); } catch {}
@@ -1351,6 +1362,15 @@ function setupSubjects() {
   restoreSelection();
   window.CoolanasRefreshDashboardSubjects = async () => {
     if (!canSyncDashboard()) return;
+    const pendingKey = "coolanas-dashboard-subjects-pending-v1:" + activeAccountId;
+    const pendingSubjects = localStorage.getItem(pendingKey);
+    if (pendingSubjects) {
+      const queued = normalize(JSON.parse(pendingSubjects));
+      if (queued) {
+        await subjectAction("subjects_save", {subjects:queued});
+        localStorage.removeItem(pendingKey);
+      }
+    }
     const result = await subjectAction("subjects_get");
     const cloud = normalize(result.subjects);
     if (cloud && JSON.stringify(cloud) !== JSON.stringify(subjects)) {
@@ -1365,7 +1385,7 @@ function setupSubjects() {
         dashboardOfflineFallback = true;
       })
     : Promise.resolve();
-  return subjectsInitialLoadPromise;
+  return Promise.resolve();
 };
 // Personal task list and drag-to-reorder behavior.
 const taskItemsEl = document.getElementById("task-items");
@@ -1766,13 +1786,11 @@ async function initialiseProfile(session) {
   // Keep the Google avatar hidden until storage confirms whether a custom
   // Coolanas picture exists, preventing the wrong image from flashing.
   setAvatar("");
-  try {
-    await refreshProfilePicture();
-  } catch (error) {
+  void refreshProfilePicture().catch(error => {
     console.warn("Could not load custom profile picture:", error.message);
     customProfilePicture = false;
     setAvatar(googleAvatarUrl);
-  }
+  });
 }
 function closeProfileDrawer() {
   profileDrawer.classList.remove("open");
