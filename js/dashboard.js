@@ -151,6 +151,7 @@ function setMailUnreadIndicator(hasUnread) {
       "aria-label", hasUnread ? "Open mail (unread notifications)" : "Open mail");
 }
 async function refreshMail(markVisibleAsRead = false) {
+  if (!canSyncDashboard()) return;
   try {
     const {data, error} =
         await supabase.functions.invoke("coolanas-files-b2", {body: {action: "mail_list"}});
@@ -1826,6 +1827,11 @@ async function initialiseProfile(session) {
   // Keep the Google avatar hidden until storage confirms whether a custom
   // Coolanas picture exists, preventing the wrong image from flashing.
   setAvatar("");
+  if (!canSyncDashboard()) {
+    customProfilePicture = false;
+    setAvatar(googleAvatarUrl);
+    return;
+  }
   void refreshProfilePicture().catch(error => {
     console.warn("Could not load custom profile picture:", error.message);
     customProfilePicture = false;
