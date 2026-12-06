@@ -2123,13 +2123,9 @@ body.timer-running .study-stopwatch-actions button {
 }
 
 
-/* Keep the fixed stopwatch above the dashboard stacking context so its
-   buttons remain real pointer targets in every timer state. */
-.study-stopwatch {
+/* Only elevate the stopwatch while it is the active focus interface.
+   In the idle state it must not sit above dashboard controls. */
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch {
   z-index: 50;
-  pointer-events: auto;
-}
-.study-stopwatch-actions,
-.study-stopwatch-actions button {
-  pointer-events: auto;
 }
