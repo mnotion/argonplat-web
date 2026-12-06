@@ -2417,7 +2417,7 @@ body.timer-focus .study-stopwatch-reset-option {
 .study-subject-add {
   order:99;
   flex:0 0 30px;
-  margin:2px auto 0;
+  margin:2px calc(50% - 15px) 0;
 }
 
 /* Expandable edge panels stay anchored to their original left/right positions. */
@@ -2543,4 +2543,14 @@ body.timer-focus .study-stopwatch-reset-option {
     animation:none!important;
   }
   .task-list-card,.contribution-card,.dashboard-panel-toggle {transition:none!important}
+}
+
+
+.study-stopwatch-reset-option.timer-reset-move {
+  animation:stopwatch-reset-to-place .4s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes stopwatch-reset-to-place {
+  0% {opacity:.55;transform:translate(-50%,10px) scale(.9)}
+  70% {opacity:1;transform:translate(-50%,-2px) scale(1.03)}
+  100% {opacity:1;transform:translate(-50%,0) scale(1)}
 }
