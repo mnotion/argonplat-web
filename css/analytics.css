@@ -2498,3 +2498,62 @@ html.dark-mode #study-view-daily .daily-selected-tasks .calendar-tasks-empty-slo
   #study-view-daily .daily-overview-grid {grid-template-columns:minmax(0,1fr)}
   #study-view-weekly .period-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Selected calendar cells stay fully visible at the outer grid edges. */
+#study-view-daily .calendar-day.selected {
+  outline:none !important;
+  box-shadow:inset 0 0 0 2px #3985ed !important;
+  border-color:#3985ed !important;
+}
+
+/* Selected-day details: hide the redundant date and centre the study total. */
+#study-view-daily .daily-overview-heading {
+  justify-content:center !important;
+  padding:0 0 16px;
+  margin-bottom:18px;
+  border-bottom:1px solid var(--border-color,#e5e7eb);
+}
+#study-view-daily #daily-selected-date-label {display:none !important}
+#study-view-daily #daily-selected-total {
+  display:block;
+  width:100%;
+  text-align:center;
+  padding:0 0 2px;
+}
+
+/* Divide subject breakdown from the task manager without changing the layout. */
+#study-view-daily .daily-overview-grid > .daily-overview-column:first-child {
+  min-width:0;
+  padding-right:22px;
+  border-right:1px solid var(--border-color,#e5e7eb);
+}
+#study-view-daily .daily-overview-grid > .daily-selected-tasks {
+  min-width:0;
+  padding-left:0;
+}
+#study-view-daily .daily-selected-tasks > h4 {
+  margin-top:8px !important;
+  margin-bottom:12px !important;
+}
+.calendar-task-readonly {
+  display:inline-flex;
+  align-items:center;
+  min-height:30px;
+  padding:0 11px;
+  border:1px solid var(--border-color,#e5e7eb);
+  border-radius:8px;
+  color:var(--muted-text,#858b96);
+  font-size:12px;
+  font-weight:600;
+  background:var(--panel-background,#fff);
+}
+@media(max-width:700px) {
+  #study-view-daily .daily-overview-grid > .daily-overview-column:first-child {
+    padding-right:0;
+    border-right:0;
+    padding-bottom:16px;
+    border-bottom:1px solid var(--border-color,#e5e7eb);
+  }
+  #study-view-daily .daily-selected-tasks > h4 {margin-top:0 !important}
+}
