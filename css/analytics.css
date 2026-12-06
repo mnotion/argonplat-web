@@ -2557,3 +2557,18 @@ html.dark-mode #study-view-daily .daily-selected-tasks .calendar-tasks-empty-slo
   }
   #study-view-daily .daily-selected-tasks > h4 {margin-top:0 !important}
 }
+
+/* Historical Task planner heading shares a row with its read-only status. */
+#study-view-daily .daily-selected-tasks .calendar-past-tasks-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 10px;
+}
+#study-view-daily .daily-selected-tasks .calendar-past-tasks-heading h4 {
+  display:block;
+  margin:0;
+  font-size:14px;
+}
+#study-view-daily .daily-selected-tasks > h4 {margin-top:0 !important}
