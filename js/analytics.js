@@ -2479,8 +2479,16 @@ setInterval(() => {
   renderTimer();
   renderMonthlyChart();
   renderPeriodSections();
-  renderCalendar();
-  if(selectedCalendarDate){const key=calendarDateKey(selectedCalendarDate);if(key===calendarDateKey(new Date())){const totals=readDailyTotals(),subjects=readDailySubjects();const entries=Object.entries(subjects[key]||{}).sort((a,b)=>Number(b[1])-Number(a[1]));renderSelectedDayOverview(key,Number(totals[key])||0,entries);}}
+  // Do not call renderCalendar() on the live timer. It rebuilds
+  // #calendar-details-content and destroys any task input currently focused.
+  if(selectedCalendarDate){
+    const key=calendarDateKey(selectedCalendarDate);
+    if(key===calendarDateKey(new Date())){
+      const totals=readDailyTotals(),subjects=readDailySubjects();
+      const entries=Object.entries(subjects[key]||{}).sort((a,b)=>Number(b[1])-Number(a[1]));
+      renderSelectedDayOverview(key,Number(totals[key])||0,entries);
+    }
+  }
 }, 1000);
 setInterval(() => {
   void loadCloudAnalytics();
