@@ -782,6 +782,19 @@ function setupStudyStopwatch() {
   let stopwatchActionPending = false;
   async function accountStopwatchAction(action) {
     if (!stopwatchReady || stopwatchActionPending) return;
+    if (action === "start") {
+      const subjectState = window.coolanasSubjectState;
+      if (!subjectState?.ready) return;
+      if (!subjectState.selected) {
+        document.body.classList.add("subject-pick-mode");
+        const hint = document.getElementById("subject-selection-hint");
+        if (hint) {
+          hint.textContent = "Select a subject to start your session";
+          hint.classList.add("visible");
+        }
+        return;
+      }
+    }
     stopwatchActionPending = true;
     const revision = ++stopwatchActionRevision;
     try {
