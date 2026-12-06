@@ -44,10 +44,15 @@ const viewerTitle = document.getElementById("viewer-title");
 const viewerContent = document.getElementById("viewer-content");
 const filesThemeToggle = document.getElementById("files-theme-toggle");
 function applyFilesTheme(mode) {
-  window.CoolanasTheme?.apply(mode);
-  document.documentElement.classList.toggle("dark-mode", mode === "dark");
-  document.documentElement.dataset.theme = mode;
-  filesThemeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  // This page listens to coolanas:themechange. Calling CoolanasTheme.apply()
+  // here redispatches that same event and creates an infinite recursion loop.
+  const resolvedMode = mode === "dark" ? "dark" : "light";
+  document.documentElement.classList.toggle("dark-mode", resolvedMode === "dark");
+  document.documentElement.dataset.theme = resolvedMode;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = resolvedMode === "dark" ? "#17191d" : "#ffffff";
+  if (filesThemeToggle)
+    filesThemeToggle.textContent = resolvedMode === "dark" ? "Switch to light mode" : "Switch to dark mode";
 }
 applyFilesTheme(window.CoolanasTheme?.get() || "light");
 window.addEventListener("coolanas:themechange", event => applyFilesTheme(event.detail?.mode || "light"));
@@ -833,7 +838,7 @@ document.getElementById("files-search-input").addEventListener("input", event =>
   searchQuery = event.target.value.trim().toLocaleLowerCase();
   renderItems();
 });
-document.getElementById("files-toggle").addEventListener("click", () => {
+document.getElementById("files-toggle")?.addEventListener("click", () => {
   closeNavPanels();
   if (activeSharedBucket) {
     activeSharedBucket = null;
