@@ -319,9 +319,8 @@ function weeklySelection(event){
  return {index,sessions:Math.max(0,Math.min(30,Math.round(ratio*weeklyPlan.axisMax)))};
 }
 function dailyConsistencyScore(key){
- const date=dateFromKey(key),plan=weeklyPlanAt(new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime());
- const start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
- if(weeklyPlanVersions.length&&!versionAt(weeklyPlanVersions,start))return null;
+ const date=dateFromKey(key),start=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+ const plan=key===dateKey(new Date())?(normaliseWeekly(weeklyPlan)||defaultWeekly()):weeklyPlanAt(start);
  const target=Math.max(0,Number(plan.sessions[(date.getDay()+6)%7])||0);
  if(!target)return 0;
  const total=Math.max(0,Number(dailyTotals[key])||0),actual=Math.floor(total/(plan.sessionMinutes*60000));
@@ -356,7 +355,7 @@ function renderConsistency(){
   return score;
  }).filter(value=>value!==null);
  const value=$("settings-weekly-consistency-value"),caption=$("settings-weekly-consistency-caption");
- if(!scores.length){value.textContent="Plan something";caption.textContent="";return;}
+ if(!scores.length){value.textContent="0%";caption.textContent="No daily consistency results yet.";return;}
  value.textContent=Math.round(scores.reduce((sum,v)=>sum+v,0)/scores.length)+"%";
  caption.textContent="Mean of "+scores.length+" preserved daily consistency result"+(scores.length===1?"":"s")+".";
 }
