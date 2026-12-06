@@ -2602,11 +2602,16 @@ body.timer-focus .study-stopwatch-reset-option {
 body.timer-paused #study-subjects {top:calc(50% + 162px)!important}
 
 
-/* The stopwatch panel itself is the moving object during focus transitions. */
-.study-stopwatch {
-  transform-origin:50% 50%;
-  will-change:transform;
-}
-@media(prefers-reduced-motion:reduce) {
-  .study-stopwatch {will-change:auto}
+/* Keep the timer digits geometrically centred when the browser enters fullscreen. */
+body.timer-focus .study-stopwatch-time {
+  box-sizing:border-box!important;
+  width:100%!important;
+  left:0!important;
+  right:0!important;
+  padding-left:0!important;
+  padding-right:0!important;
+  margin-left:0!important;
+  margin-right:0!important;
+  justify-content:center!important;
+  transform:none!important;
 }
