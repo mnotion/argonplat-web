@@ -2643,3 +2643,43 @@ html.dark-mode .weekly-consistency-summary strong {color:#b8d1f5}
   margin:0 !important;
   padding:0 !important;
 }
+
+
+/* Analytics account and mail controls */
+.analytics-account-controls{display:flex;align-items:center;justify-content:flex-end;gap:16px;position:absolute;top:14px;right:24px;z-index:110}
+.analytics-icon-button,.analytics-profile-button{position:relative;width:42px;height:42px;border:1px solid rgba(0,0,0,.1);border-radius:50%;background:#fff;color:#444;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 9px rgba(0,0,0,.08)}
+.analytics-icon-button svg{width:19px;height:19px}
+.analytics-profile-button{overflow:hidden;padding:0;background:#eee}
+.analytics-profile-button img,.analytics-profile-identity img{width:100%;height:100%;object-fit:cover}
+.analytics-profile-button [hidden],.analytics-profile-identity [hidden]{display:none!important}
+#analytics-profile-fallback,#analytics-drawer-fallback{font-weight:650}
+.analytics-unread-dot{position:absolute;right:3px;bottom:3px;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#2684ff}
+.analytics-mail-popover{position:fixed;z-index:120;top:68px;right:72px;width:min(360px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 90px));overflow:auto;padding:18px;border:1px solid #e8e8e8;border-radius:15px;background:rgba(255,255,255,.98);box-shadow:0 12px 36px rgba(0,0,0,.13)}
+.analytics-mail-popover[hidden],.analytics-profile-backdrop[hidden]{display:none!important}
+.analytics-mail-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.analytics-mail-head button{border:1px solid #ddd;border-radius:8px;background:#fff;padding:6px 9px;cursor:pointer}
+#analytics-mail-list{display:grid;gap:8px}
+#analytics-mail-list p{margin:0;color:#777;font-size:13px}
+.analytics-mail-card{padding:11px;border:1px solid #eee;border-radius:10px;background:#fff}
+.analytics-mail-card.unread{background:#f6f9ff;border-color:#b8c9e6}
+.analytics-mail-card strong{display:block;font-size:13px;margin-bottom:4px}
+.analytics-mail-card p{font-size:12px;line-height:1.45;color:#666}
+.analytics-profile-backdrop{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.18);backdrop-filter:blur(2px)}
+.analytics-profile-drawer{position:fixed;z-index:131;top:0;right:0;width:min(360px,88vw);height:100dvh;padding:22px;background:rgba(255,255,255,.97);border-left:1px solid #eee;box-shadow:-12px 0 40px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .22s ease;backdrop-filter:blur(18px)}
+.analytics-profile-drawer.open{transform:translateX(0)}
+.analytics-profile-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 22px;border-bottom:1px solid #eee}
+.analytics-profile-head>button{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:9px;background:#f2f2f2;font-size:22px;cursor:pointer;position:relative;z-index:2}
+.analytics-profile-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.analytics-profile-identity img,.analytics-profile-identity span{width:46px;height:46px;flex:none;border-radius:50%;background:#eee;display:grid;place-items:center}
+.analytics-profile-identity div{display:grid;min-width:0}
+.analytics-profile-identity strong,.analytics-profile-identity small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.analytics-profile-identity strong{font-size:14px}.analytics-profile-identity small{font-size:12px;color:#777}
+.analytics-profile-actions{display:grid;gap:4px;padding-top:16px}
+.analytics-profile-actions button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 10px;border:0;border-radius:9px;background:transparent;text-align:left;font:500 14px Inter,system-ui,sans-serif;cursor:pointer}
+.analytics-profile-actions button:hover{background:#f3f3f3}
+html.dark-mode .analytics-icon-button,html.dark-mode .analytics-profile-button,html.dark-mode .analytics-mail-popover,html.dark-mode .analytics-profile-drawer{background:#262626;color:#eee;border-color:#444}
+html.dark-mode .analytics-mail-card{background:#303030;color:#eee;border-color:#444}
+html.dark-mode .analytics-mail-card.unread{background:#252f3d}
+html.dark-mode .analytics-profile-actions button{color:#eee}
+@media(max-width:600px){.analytics-account-controls{right:14px;top:10px}.analytics-profile-drawer{padding:20px}}
+@media(prefers-reduced-motion:reduce){.analytics-profile-drawer{transition:none}}
