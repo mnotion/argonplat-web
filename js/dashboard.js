@@ -1649,10 +1649,10 @@ async function leaveAccount() {
   await window.CoolanasAnalyticsSync?.checkpointAndFlush();
   const {error} = await supabase.auth.signOut({scope: "local"});
   if (error) throw error;
-  location.assign("/index.html");
+  location.assign("/");
 }
 document.getElementById("profile-settings")
-    .addEventListener("click", () => location.assign("/settings.html"));
+    .addEventListener("click", () => location.assign("/settings/"));
 document.getElementById("profile-signout").addEventListener("click", async () => {
   try {
     await leaveAccount();
