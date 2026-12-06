@@ -11,13 +11,17 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 let dashboardOfflineFallback = false;
 const canSyncDashboard = () => navigator.onLine && !dashboardOfflineFallback;
+function markDashboardOffline() {
+  dashboardOfflineFallback = true;
+  supabase.realtime.disconnect();
+}
 window.addEventListener("online", () => { dashboardOfflineFallback = false; });
 
 
 function startCoolanasPresence(session){
   if(!session?.user)return;
   const send=async()=>{
-    if(document.visibilityState!=="visible")return;
+    if(document.visibilityState!=="visible" || !canSyncDashboard())return;
     const {error}=await supabase.rpc("coolanas_set_user_presence");
     if(error)console.warn("Could not update Coolanas presence:",error.message);
   };
@@ -768,6 +772,7 @@ function setupStudyStopwatch() {
     }
     if (analyticsFlushPromise) return analyticsFlushPromise;
     analyticsFlushPromise = run().catch(error => {
+      markDashboardOffline();
       console.warn("Study-time cloud sync deferred:", error);
       return {success:false,error};
     }).finally(() => { analyticsFlushPromise = null; });
@@ -803,7 +808,7 @@ function setupStudyStopwatch() {
       localStorage.setItem(monthlyKey, JSON.stringify(monthly));
       loadContributionGraph();
     } catch (error) {
-      dashboardOfflineFallback = true;
+      markDashboardOffline();
       console.warn("Could not load/sync account study analytics; retaining local totals:", error);
     }
   }
@@ -1011,7 +1016,7 @@ function setupStudyStopwatch() {
       if (hint) hint.classList.remove("visible");
     } catch (error) {
       console.warn("Shared stopwatch unavailable; preserving this action locally:", error);
-      dashboardOfflineFallback = true;
+      markDashboardOffline();
       localOnlyStopwatch = true;
       try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
       if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
@@ -1056,7 +1061,7 @@ function setupStudyStopwatch() {
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
   const initialStopwatchLoad = loadStopwatch().catch(error => {
     console.warn("Could not reach the shared stopwatch; using the local timer:", error);
-    dashboardOfflineFallback = true;
+    markDashboardOffline();
     localOnlyStopwatch = true;
     try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
     stopwatchReady = true;
@@ -1169,7 +1174,7 @@ function setupSubjects() {
       await subjectAction("subjects_save", {subjects: snapshot});
       localStorage.removeItem(pendingKey);
     }).catch(error => {
-      dashboardOfflineFallback = true;
+      markDashboardOffline();
       try { localStorage.setItem(pendingKey, JSON.stringify(snapshot)); } catch {}
       console.warn("Subjects saved locally; cloud sync deferred:", error);
       hint.textContent = "Saved on this device. Cloud sync will retry when connected.";
@@ -1384,7 +1389,7 @@ function setupSubjects() {
   const subjectsInitialLoadPromise = navigator.onLine
     ? window.CoolanasRefreshDashboardSubjects().catch(error => {
         console.warn("Background subject refresh failed; keeping local subjects:", error);
-        dashboardOfflineFallback = true;
+        markDashboardOffline();
       })
     : Promise.resolve();
   return Promise.resolve();
@@ -1766,7 +1771,7 @@ async function loadTasks() {
   }
   if (canSyncDashboard()) {
     void window.CoolanasRefreshDashboardTasks().catch(error => {
-      dashboardOfflineFallback = true;
+      markDashboardOffline();
       console.warn("Background task refresh failed; keeping local tasks:",error);
     });
   }
