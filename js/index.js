@@ -1,5 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
+const loginPageLoadingToken = window.CoolanasLoading?.begin("account");
 const status = document.getElementById("login-status");
 const themeToggle = document.getElementById("theme-toggle");
 const themeIcon = document.getElementById("theme-icon");
@@ -85,14 +86,18 @@ loginForm.addEventListener("submit", async event => {
   }
   setBusy(loginButton,true,"Logging in…");
   setStatus("Checking your account…","success");
+  let redirecting = false;
+  const loadingToken = window.CoolanasLoading?.begin("account");
   try {
     await finishLogin(username,password);
+    redirecting = true;
   } catch (error) {
     setStatus(/invalid login credentials/i.test(error.message || "")
       ? "Incorrect username or password."
       : error.message || "Could not log in. Try again.");
   } finally {
     setBusy(loginButton,false);
+    if (!redirecting) window.CoolanasLoading?.end(loadingToken);
   }
 });
 signupForm.addEventListener("submit", async event => {
@@ -109,6 +114,8 @@ signupForm.addEventListener("submit", async event => {
   }
   setBusy(signupButton,true,"Creating account…");
   setStatus("Creating your Coolanas account…","success");
+  let redirecting = false;
+  const loadingToken = window.CoolanasLoading?.begin("account");
   try {
     const client = await getClient();
     const {data,error} = await client.functions.invoke("coolanas-auth", {
@@ -116,11 +123,13 @@ signupForm.addEventListener("submit", async event => {
     });
     if (error || data?.error) throw new Error(data?.error || error?.message || "Signup failed.");
     await finishLogin(username,password);
+    redirecting = true;
   } catch (error) {
     const message = error.message || "Could not create your account.";
     setStatus(message);
   } finally {
     setBusy(signupButton,false);
+    if (!redirecting) window.CoolanasLoading?.end(loadingToken);
   }
 });
 modeToggle.addEventListener("change", () => {
@@ -132,6 +141,7 @@ googleButton.addEventListener("click", async () => {
   googleButton.disabled = true;
   googleButton.classList.add("is-loading");
   setStatus("");
+  const loadingToken = window.CoolanasLoading?.begin("account");
   try {
     const client = await getClient();
     const {error} = await client.auth.signInWithOAuth({
@@ -143,15 +153,22 @@ googleButton.addEventListener("click", async () => {
     setStatus(error.message || "Google sign-in could not start.");
     googleButton.disabled = false;
     googleButton.classList.remove("is-loading");
+    window.CoolanasLoading?.end(loadingToken);
   }
 });
 (async () => {
+  let redirecting = false;
   try {
     const client = await getClient();
     const {data:{session},error} = await client.auth.getSession();
     if (error) throw error;
-    if (session) location.replace("/dashboard/");
+    if (session) {
+      redirecting = true;
+      location.replace("/dashboard/");
+    }
   } catch (error) {
     setStatus(error.message || "Could not check your sign-in session.");
+  } finally {
+    if (!redirecting) window.CoolanasLoading?.end(loginPageLoadingToken);
   }
 })();
