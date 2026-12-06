@@ -732,6 +732,14 @@ function setupStudyStopwatch() {
     timeEl.textContent = format(elapsedNow());
     const running = Boolean(state.startedAt);
     const paused = !running && state.elapsed > 0;
+    const statusHint = document.getElementById("subject-selection-hint");
+    if (statusHint && paused) {
+      statusHint.textContent = "On a break";
+      statusHint.classList.add("visible");
+    } else if (statusHint && running && statusHint.textContent === "On a break") {
+      statusHint.textContent = "";
+      statusHint.classList.remove("visible");
+    }
     document.body.classList.toggle("timer-running", running);
     document.body.classList.toggle("timer-paused", paused);
     document.body.classList.toggle("timer-idle", !running && !paused);
