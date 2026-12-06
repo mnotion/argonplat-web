@@ -1179,6 +1179,8 @@ function setupStudyStopwatch() {
     dashboardOfflineFallback = false;
     void loadStopwatch().then(cloudReachable => {
       if (cloudReachable) {
+        // Reconnect the websocket only after an actual successful API response.
+        supabase.realtime.connect();
         subscribeStopwatchRealtime();
         subscribeDashboardDataRealtime();
       }
