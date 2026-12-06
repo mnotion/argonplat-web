@@ -2076,3 +2076,13 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 .profile-drawer { z-index:150; isolation:isolate; pointer-events:auto; }
 .profile-drawer-head { position:relative; z-index:1; }
 .profile-drawer .close-button { position:relative; z-index:2; flex:0 0 36px; width:36px; height:36px; display:grid; place-items:center; pointer-events:auto; cursor:pointer; }
+
+
+/* Focus mode is intentionally distraction-free: hide global navigation and
+   account/mail controls as well as dashboard content while the timer runs. */
+body.timer-running .site-topbar,
+body.timer-running .profile-backdrop,
+body.timer-running .profile-drawer,
+body.timer-running #mail-popover {
+  display:none!important;
+}
