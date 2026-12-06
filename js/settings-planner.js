@@ -59,9 +59,7 @@ function renderPlannerSaveState(message=""){
  button.disabled=plannerSaving||!hasPlannerDrafts();
  label.textContent=plannerSaving?"Saving…":"Save";
  status.className="settings-planner-save-status"+(message==="error"?" error":message==="success"?" success":"");
- if(plannerSaving)status.textContent="Sending your planner changes securely…";
- else if(message==="error")status.textContent="Save failed. Your changes are still cached on this device.";
- else if(message==="success")status.textContent="Saved to your account. Congruency and session targets are synchronised.";
+ if(message==="error")status.textContent="Save failed. Your changes are still cached on this device.";
  else status.textContent="";
 }
 function stageDailyPlan(){
@@ -468,8 +466,10 @@ async function savePlannerDraftsToCloud(){
    if(change.type==="daily")delete pendingDailyPlans[change.dateKey];
    else pendingWeeklyPlan=null;
   }
-  dailyPlan=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
-  weeklyPlan=normaliseWeekly(weeklyPlanAt(Date.now()))||weeklyPlan;
+  const savedDaily=changes.find(change=>change.type==="daily"&&change.dateKey===dateKey(selectedDate));
+  if(savedDaily)dailyPlan=normaliseDaily(savedDaily.plan)||dailyPlan;
+  else dailyPlan=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
+  weeklyPlan=normaliseWeekly(savedWeekly?.plan||latestWeeklyPlan())||weeklyPlan;
   saveCache();persistPlannerDrafts();
   renderDaily();renderWeekly();renderDuration();
   plannerSaving=false;plannerSaveController=null;
@@ -510,11 +510,11 @@ async function refreshRemotePlannerState(){
   dailyMinutes=mergeMax(dailyMinutes,data.dailyMinutes||{});
   dailyCongruencySnapshots={...dailyCongruencySnapshots,...(data.dailyCongruencySnapshots||{})};
   dailyConsistencySnapshots={...dailyConsistencySnapshots,...(data.dailyConsistencySnapshots||{})};
-  if(changed&&!hasPlannerDrafts()){
+  if(changed){
    const selectedKey=dateKey(selectedDate);
-   dailyPlan=pendingDailyPlans[selectedKey]?.plan||dailyPlanAt(selectedKey===dateKey(new Date())?Date.now():selectedDate.getTime());
-   weeklyPlan=pendingWeeklyPlan?.plan||latestWeeklyPlan();dailyPreview=null;weeklyPreview=null;
-   saveCache();renderDaily();renderWeekly();renderDuration();
+   if(!pendingDailyPlans[selectedKey])dailyPlan=dailyPlanAt(selectedKey===dateKey(new Date())?Date.now():selectedDate.getTime());
+   if(!pendingWeeklyPlan)weeklyPlan=latestWeeklyPlan();
+   dailyPreview=null;weeklyPreview=null;saveCache();renderDaily();renderWeekly();renderDuration();
   }
   localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
   localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
@@ -556,7 +556,8 @@ await load();
 setInterval(()=>{void refreshRemotePlannerState();},15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshRemotePlannerState();});
 setInterval(()=>{
- const active=normaliseDaily(dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()));
+ const selectedKey=dateKey(selectedDate);
+ const active=normaliseDaily(pendingDailyPlans[selectedKey]?.plan||dailyPlanAt(selectedKey===dateKey(new Date())?Date.now():selectedDate.getTime()));
  if(active)dailyPlan={...active,locked:dailyPlan.locked};
  if(!pendingWeeklyPlan)weeklyPlan=normaliseWeekly(latestWeeklyPlan())||weeklyPlan;
  renderDaily();renderWeekly();renderDuration();
