@@ -157,16 +157,18 @@ function readObjectCache(key) {
   try { const saved=JSON.parse(localStorage.getItem(key)||"{}");return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{}; }
   catch { return {}; }
 }
+function readArrayCache(key) {
+  try { const saved=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(saved)?saved:[]; }
+  catch { return []; }
+}
 function completedSnapshotMap(value) {
   const cutoff=periodDateKey(new Date()),source=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
   return Object.fromEntries(Object.entries(source).filter(([date])=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<cutoff));
 }
 let dailyPlan=readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan);
 let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
-let dailyPlanVersions=readObjectCache(dailyPlanVersionsKey);
-if(!Array.isArray(dailyPlanVersions))dailyPlanVersions=[];
-let weeklyPlanVersions=readObjectCache(weeklyPlanVersionsKey);
-if(!Array.isArray(weeklyPlanVersions))weeklyPlanVersions=[];
+let dailyPlanVersions=readArrayCache(dailyPlanVersionsKey);
+let weeklyPlanVersions=readArrayCache(weeklyPlanVersionsKey);
 let dailyMinutes=readObjectCache(accountKey("coolanas-study-daily-minutes-v1"));
 let dailyTimeZones=readObjectCache(accountKey("coolanas-study-daily-time-zones-v1"));
 let dailyCongruencySnapshots=readObjectCache(dailySnapshotsKey);
@@ -923,10 +925,7 @@ function renderDailyPlanGraph() {
     label.textContent=String(hour).padStart(2,"0")+":00";
   }
   const status=$("daily-plan-status");
-  if(status) {
-    status.textContent="Your hourly targets are managed in Settings → Planner. This chart is read-only.";
-    status.dataset.mode="readonly";
-  }
+  if(status)status.textContent="";
 }
 function weeklyGraphSelection(event) {
   const svg=$("weekly-sessions-chart"),rect=svg.getBoundingClientRect();
