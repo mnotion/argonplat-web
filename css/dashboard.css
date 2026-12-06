@@ -1517,8 +1517,9 @@ body.timer-running::after {
   }
 }
 
-body.timer-running main > *:not(.study-stopwatch),
-    body.timer-running > *:not(main) {
+/* Focus mode hides dashboard content, but keeps the global header,
+   profile drawer, mail popover and other body-level controls usable. */
+body.timer-running main > *:not(.study-stopwatch) {
   visibility:hidden!important;
   opacity:0!important;
   pointer-events:none!important;
