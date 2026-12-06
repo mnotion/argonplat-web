@@ -142,7 +142,7 @@ async function migrateLegacyPlans(data){
  const today=localMidnight(new Date()),todayKey=dateKey(today);
  if(!dailyPlanVersions.length){
   const legacyDates=readJSON(dailyDatePlansKey,{});
-  const legacyDaily=normaliseDaily(data.dailyPlan)||normaliseDaily(readJSON(dailyPlanKey,null));
+  const legacyDaily=normaliseDaily(data.dailyPlan)||normaliseDaily(legacyDates[todayKey])||normaliseDaily(readJSON(dailyPlanKey,null));
   await seedLegacyCongruencySnapshots(legacyDates,legacyDaily,data.daily||{});
   const baseline=normaliseDaily(legacyDates[todayKey])||legacyDaily;
   if(baseline&&(baseline.locked||baseline.values.some(v=>v>0))){
