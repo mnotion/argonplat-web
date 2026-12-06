@@ -2615,3 +2615,39 @@ body.timer-focus .study-stopwatch-time {
   justify-content:center!important;
   transform:none!important;
 }
+
+
+/* Gentle, controlled inflation when entering fullscreen focus mode. */
+.study-stopwatch-time {
+  transition:font-size .58s cubic-bezier(.2,.72,.25,1);
+  transform-origin:center center;
+}
+.study-stopwatch-time.timer-inflate {
+  animation:stopwatch-gentle-inflate .58s cubic-bezier(.2,.72,.25,1) both;
+}
+@keyframes stopwatch-gentle-inflate {
+  0% {transform:scale(.88);opacity:.88}
+  65% {transform:scale(1.015);opacity:1}
+  100% {transform:scale(1);opacity:1}
+}
+body.timer-paused,body.timer-paused:has(main) {
+  background:#b39b49!important;
+  color:#fff!important;
+}
+body.timer-paused .study-stopwatch,
+body.timer-paused .study-stopwatch-time {
+  color:#fff!important;
+}
+.study-stopwatch-reset-option:hover,
+.study-stopwatch-reset-option:focus-visible {
+  background:#fff!important;
+  color:#111!important;
+  border-color:#fff!important;
+}
+.study-stopwatch-reset-option:hover {
+  box-shadow:0 5px 16px rgba(0,0,0,.18);
+}
+@media(prefers-reduced-motion:reduce) {
+  .study-stopwatch-time {transition:none!important}
+  .study-stopwatch-time.timer-inflate {animation:none!important}
+}
