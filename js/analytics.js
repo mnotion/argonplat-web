@@ -1722,10 +1722,14 @@ function renderSelectedDayOverview(dateKey,total,subjects) {
   const dayHours=allHours[dateKey]&&typeof allHours[dateKey]==="object"?allHours[dateKey]:{};
   for(let hour=0;hour<24;hour++){
     const ms=Math.max(0,Number(dayHours[hour])||0);
-    const level=ms<60*1000?0:Math.min(5,Math.floor(ms/(15*60*1000))+1);
     const cell=document.createElement("div");
     cell.className="daily-heat-hour";
-    cell.dataset.level=String(level);
+    // The chart's yellow activity strip is driven by recorded study time,
+    // not the planned-session bars. Any positive duration must be visible.
+    if(ms>0){
+      cell.classList.add("active");
+      cell.style.setProperty("--hour-intensity",String(Math.max(0,Math.min(1,ms/3600000))));
+    }
     cell.title=String(hour).padStart(2,"0")+":00 · "+formatSubjectTime(ms);
     heat.append(cell);
   }
