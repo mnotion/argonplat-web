@@ -114,3 +114,15 @@ html[data-theme="dark"] .theme-toggle { background:#292a2d; border-color:#777; c
   .coolanas-auth-front,.coolanas-auth-back { padding:20px 16px; }
   .theme-toggle { top:12px; right:12px; }
 }
+
+
+/* Google OAuth icon-only loading state */
+.coolanas-auth-legacy button { position:relative; }
+.coolanas-auth-legacy button.is-loading { cursor:wait; }
+.coolanas-auth-legacy button.is-loading img { opacity:0; }
+.coolanas-auth-legacy button.is-loading::after {
+  content:""; position:absolute; width:17px; height:17px; border:2px solid #d5d5d5;
+  border-top-color:#222; border-radius:50%; animation:google-auth-spin .7s linear infinite;
+}
+@keyframes google-auth-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .coolanas-auth-legacy button.is-loading::after { animation:none; } }
