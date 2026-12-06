@@ -469,6 +469,7 @@ function setupStudyStopwatch() {
   }
   let serverClockOffsetMs = 0;
   let sharedStopwatchChannel = null, stopwatchReady = true, stopwatchActionRevision = 0;
+  let sharedStopwatchCloudReady = false;
   const analyticsCheckpointKey="coolanas-study-analytics-checkpoint-v1:"+activeAccountId;
   let analyticsCheckpointAt=Number(localStorage.getItem(analyticsCheckpointKey))||0;
   function persistAnalyticsCheckpoint(value){
@@ -982,6 +983,7 @@ function setupStudyStopwatch() {
     if (!row) throw new Error("The stopwatch terminal returned no state.");
     if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
     stopwatchReady = true;
+    sharedStopwatchCloudReady = true;
     render();
     return true;
   }
@@ -1007,7 +1009,7 @@ function setupStudyStopwatch() {
     const previousStartedAt = state.startedAt;
     const previousCheckpointAt = analyticsCheckpointAt;
     const storedCheckpointAt = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
-    const useLocalTimer = localOnlyStopwatch || !canSyncDashboard();
+    const useLocalTimer = localOnlyStopwatch || !sharedStopwatchCloudReady || !canSyncDashboard();
     try {
       // Stop the local clock before any analytics or network work. A logging
       // failure must never prevent the user from pausing/resetting the timer.
@@ -1050,8 +1052,12 @@ function setupStudyStopwatch() {
         try { await checkpointRunningSession({flush:false}); }
         catch(error) { console.warn("Study time checkpoint failed; continuing stopwatch action:",error); }
       }
-      const {data, error} = await supabase.rpc(
-          "coolanas_account_stopwatch_action", {p_action:action});
+      const response = await Promise.race([
+        supabase.rpc("coolanas_account_stopwatch_action", {p_action:action}),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error("Stopwatch action timed out; saving this session locally.")), 3500))
+      ]);
+      const {data, error} = response;
       if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data;
       if (!row) throw new Error("The stopwatch terminal returned no state.");
@@ -1069,6 +1075,7 @@ function setupStudyStopwatch() {
     } catch (error) {
       console.warn("Shared stopwatch unavailable; preserving this action locally:", error);
       markDashboardOffline();
+      sharedStopwatchCloudReady = false;
       localOnlyStopwatch = true;
       try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
       if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
@@ -1170,6 +1177,7 @@ function setupStudyStopwatch() {
   });
   window.addEventListener("pagehide", () => checkpointAndSync({keepalive:true}));
   window.addEventListener("offline", () => {
+    sharedStopwatchCloudReady = false;
     supabase.realtime.disconnect();
     if (!state.startedAt) return;
     localOnlyStopwatch = true;
