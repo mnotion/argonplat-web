@@ -80,3 +80,25 @@
     animation: none !important;
   }
 }
+
+/* Staggered content reveal after each page's initial sync completes. */
+.coolanas-reveal-pending {
+  opacity: 0;
+  transform: translate3d(0, 13px, 0);
+}
+.coolanas-reveal-pending.coolanas-reveal-in {
+  animation: coolanas-element-reveal .48s cubic-bezier(.2,.72,.25,1) both;
+  animation-delay: var(--coolanas-reveal-delay, 0ms);
+}
+@keyframes coolanas-element-reveal {
+  from { opacity: 0; transform: translate3d(0, 13px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coolanas-reveal-pending,
+  .coolanas-reveal-pending.coolanas-reveal-in {
+    opacity: 1;
+    transform: none;
+    animation: none !important;
+  }
+}
