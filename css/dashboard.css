@@ -2222,3 +2222,50 @@ html.dark-mode body.timer-paused .study-stopwatch {
   .study-stopwatch {height:1.2em}
   .study-stopwatch-reset-option {top:calc(100% + 18px)}
 }
+
+
+/* Ensure the large timer digits are always the topmost clickable control. */
+.study-stopwatch {
+  z-index:999!important;
+  pointer-events:auto!important;
+}
+.study-stopwatch-time {
+  z-index:10!important;
+  pointer-events:auto!important;
+  cursor:pointer!important;
+  color:inherit;
+  transition:transform .16s ease, text-shadow .16s ease, opacity .16s ease;
+  transform-origin:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.study-stopwatch-time:hover {
+  transform:scale(1.035);
+  text-shadow:0 8px 26px rgba(0,0,0,.16);
+}
+.study-stopwatch-time:active {
+  transform:scale(.985);
+  opacity:.82;
+}
+body.timer-focus .study-stopwatch,
+body.timer-focus .study-stopwatch-time {
+  color:#fff!important;
+}
+body.timer-focus .study-stopwatch-time:hover {
+  text-shadow:0 8px 30px rgba(255,255,255,.22);
+}
+.study-stopwatch-reset-option {
+  transition:background .16s ease,color .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease;
+}
+.study-stopwatch-reset-option:hover {
+  background:currentColor;
+  color:var(--theme-background,#fff);
+  border-color:currentColor;
+  transform:translateX(-50%) translateY(-2px);
+  box-shadow:0 5px 16px rgba(0,0,0,.12);
+}
+.study-stopwatch-reset-option:active {
+  transform:translateX(-50%) scale(.97);
+}
+@media(prefers-reduced-motion:reduce) {
+  .study-stopwatch-time,.study-stopwatch-reset-option {transition:none}
+}
