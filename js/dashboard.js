@@ -59,6 +59,44 @@ async function getCallbackSession() {
   if (error) throw error;
   return session;
 }
+function readCachedAuthSession() {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem("sb-nacwftrsdpglzrhasmit-auth-token") || "null");
+    const session = stored?.currentSession || stored?.session || stored;
+    return session?.user?.id ? session : null;
+  } catch {
+    return null;
+  }
+}
+async function getDashboardSession() {
+  const cached = readCachedAuthSession();
+  if (!navigator.onLine) {
+    if (cached) markDashboardOffline();
+    return cached;
+  }
+  let timeoutId;
+  try {
+    const result = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(
+          new Error("Session refresh timed out; using the locally saved account.")), 2500);
+      })
+    ]);
+    if (result.error) throw result.error;
+    return result.data.session || cached;
+  } catch (error) {
+    if (cached) {
+      markDashboardOffline();
+      console.warn("Using the locally saved account session:", error.message);
+      return cached;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 function validateUsername(value) {
   const length = [...value].length;
   if (length < 4 || length > 100) return "Username must be 4–100 characters.";
@@ -1979,9 +2017,7 @@ try {
     if (hasDashboardCache) initialDashboardLoads.finally(function(){ window.CoolanasLoading?.end(dashboardLoadingToken); });
     else { await initialDashboardLoads; window.CoolanasLoading?.end(dashboardLoadingToken); }
   } else {
-    const {data: {session: storedSession}, error} = await supabase.auth.getSession();
-    if (error) throw error;
-    session = storedSession;
+    session = await getDashboardSession();
     startCoolanasPresence(session);
     if (session) void window.CoolanasTheme?.loadForSession(session).catch(error =>
       console.warn("Remote appearance settings deferred:", error));
