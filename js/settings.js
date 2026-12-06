@@ -11,7 +11,7 @@ $("settings-signout").addEventListener("click", async () => {
   try {
     const {error} = await supabase.auth.signOut({scope: "local"});
     if (error) throw error;
-    location.replace("/index.html");
+    location.replace("/");
   } catch (error) {
     button.disabled = false;
     button.textContent = "Sign out";
@@ -158,7 +158,7 @@ $("username-form").addEventListener("submit", async (event) => {
 });
 const {data: {session}, error: sessionError} = await supabase.auth.getSession();
 if (sessionError || !session?.user) {
-  location.replace("/index.html");
+  location.replace("/");
   throw new Error("Sign in required.");
 }
 await window.CoolanasTheme?.loadForSession(session);
