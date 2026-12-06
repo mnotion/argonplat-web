@@ -2088,12 +2088,12 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
     shared: sharedBucketRecords, sharedByYou: sharedByYouRecords
   });
   writeWorkspaceCache();
-  if (previousSignature !== nextSignature || !silent) {
-    document.getElementById("bucket-title").textContent =
-        "Bucket • " + formatStorage(exhibitionTotalBytes);
-    document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
-    if (!activeSharedBucket && previousSignature !== nextSignature) renderItems();
-  }
+  // Always resolve the storage heading, even when a silent refresh returns
+  // the same empty result as the initial state.
+  document.getElementById("bucket-title").textContent =
+      "Bucket • " + formatStorage(exhibitionTotalBytes);
+  document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
+  if (previousSignature !== nextSignature && !activeSharedBucket) renderItems();
 }
 document.getElementById("exhibition-create-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -2645,9 +2645,19 @@ if (!exhibitionRootId) {
     console.warn("Your account folders could not be prepared:", error.message);
   }
 }
-if (!hasWorkspaceCache) {
-  await loadItems();
-  if (exhibitionRootId) await refreshExhibitions({force: true});
+if (!hasWorkspaceCache) await loadItems();
+// Revalidate storage on every page load; cached content is painted first, but
+// the title must not remain on its initial "Calculating storage…" placeholder.
+if (exhibitionRootId) {
+  try {
+    await refreshExhibitions({force: true});
+  } catch (error) {
+    console.warn("Bucket storage total could not be refreshed:", error.message);
+    document.getElementById("bucket-title").textContent =
+        "Bucket • " + formatStorage(exhibitionTotalBytes);
+  }
+} else {
+  document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
 }
 flushPendingMutations();
 
