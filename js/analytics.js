@@ -2616,6 +2616,32 @@ setInterval(() => {
   void loadCloudAnalytics();
 }, 30000);
 setInterval(loadBuckets, 60000);
+async function refreshAnalyticsStopwatch(){
+  try{
+    const {data,error}=await supabase.rpc("coolanas_account_stopwatch_action",{p_action:"get"});
+    if(error)throw error;
+    const row=Array.isArray(data)?data[0]:data;
+    if(!row)return;
+    const startedAt=row.started_at?Date.parse(row.started_at):null;
+    localStorage.setItem(accountKey("coolanas-study-stopwatch-v1"),JSON.stringify({
+      elapsed:Math.max(0,Number(row.elapsed_ms)||0),
+      startedAt:Number.isFinite(startedAt)?startedAt:null,
+      version:Math.max(0,Number(row.version)||0)
+    }));
+    renderTimer();renderMonthlyChart();renderPeriodSections();
+  }catch(error){console.warn("Could not refresh the shared stopwatch:",error);}
+}
+supabase.channel("coolanas-analytics-stopwatch-" + session.user.id)
+  .on("postgres_changes",{
+    event:"*",schema:"public",table:"coolanas_account_stopwatches",
+    filter:"user_id=eq." + session.user.id
+  },()=>{void refreshAnalyticsStopwatch();})
+  .subscribe(status=>{
+    if(status==="SUBSCRIBED")void refreshAnalyticsStopwatch();
+    else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
+      console.warn("Analytics stopwatch Realtime status:",status);
+  });
+setInterval(()=>{if(document.visibilityState==="visible")void refreshAnalyticsStopwatch();},30000);
 supabase.channel("coolanas-analytics-data-" + session.user.id)
   .on("postgres_changes", {
     event:"UPDATE",schema:"public",table:"coolanas_dashboard_data",
