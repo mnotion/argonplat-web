@@ -2067,3 +2067,11 @@ html.dark-mode .task-day-lock.is-locked .task-lock-body {fill:#258765;stroke:#25
 @media(prefers-reduced-motion:reduce) {
   .task-day-lock,.task-lock-shackle,.task-lock-body {transition:none!important}
 }
+
+
+/* Keep the active stopwatch and its controls above the focus-mode backdrop. */
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch {z-index:40;pointer-events:auto!important}
+.study-stopwatch-actions,
+.study-stopwatch-actions button {pointer-events:auto!important}
+.study-stopwatch-actions {z-index:2}
