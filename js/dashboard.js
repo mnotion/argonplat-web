@@ -2033,6 +2033,8 @@ try {
       // Use the locally authenticated account immediately. Subjects, tasks,
       // stopwatch state, and the contribution graph all hydrate from local
       // storage synchronously; cloud reconciliation must not block first paint.
+      void requireUsername(session).catch(error =>
+        console.warn("Username verification deferred:", error));
       activeSession = session;
       activeAccountId = session.user.id;
       const initialDashboardLoads = Promise.allSettled([
