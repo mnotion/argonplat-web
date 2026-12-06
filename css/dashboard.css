@@ -2161,3 +2161,15 @@ html.dark-mode .username-dialog { background:var(--theme-surface, #202020); colo
   body.timer-focus .study-stopwatch-actions button:not(.primary) {width:64px;height:64px}
   body.timer-focus .study-stopwatch-actions .primary {width:80px;height:80px}
 }
+
+/* Naked stopwatch: remove the pill behind the time and controls. */
+.study-stopwatch,
+body.timer-running .study-stopwatch,
+body.timer-paused .study-stopwatch,
+body.timer-focus .study-stopwatch,
+html.dark-mode .study-stopwatch,
+html.dark-mode body.timer-paused .study-stopwatch {
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
