@@ -2554,3 +2554,49 @@ body.timer-focus .study-stopwatch-reset-option {
   70% {opacity:1;transform:translate(-50%,-2px) scale(1.03)}
   100% {opacity:1;transform:translate(-50%,0) scale(1)}
 }
+
+
+/* Give every digit its full glyph width; never crop the left/right edges. */
+.study-stopwatch-time {
+  overflow:visible!important;
+  padding-inline:.12em!important;
+  box-sizing:content-box!important;
+}
+.stopwatch-digit {
+  flex:0 0 .66em!important;
+  width:.66em!important;
+  min-width:.66em!important;
+  overflow:visible!important;
+  text-align:center;
+  line-height:1!important;
+}
+.stopwatch-digit-face {
+  width:100%;
+  min-width:0!important;
+  overflow:visible;
+  text-align:center;
+  line-height:1!important;
+}
+.stopwatch-digit.is-rolling .stopwatch-digit-face {
+  animation:stopwatch-digit-roll-up .18s ease-out both!important;
+}
+@keyframes stopwatch-digit-roll-up {
+  from {transform:translateY(38%);opacity:.45}
+  to {transform:translateY(0);opacity:1}
+}
+.stopwatch-separator {
+  position:relative;
+  top:-.09em;
+  opacity:.2;
+  padding-inline:.035em;
+}
+/* Keep the time stationary when starting, pausing or resuming. */
+.study-stopwatch-time.timer-action-move {
+  animation:none!important;
+}
+.study-stopwatch-reset-option:not([hidden]) {
+  animation-duration:.2s;
+}
+/* Nudge subject chips upward slightly without changing their spacing. */
+.study-subjects {top:calc(50% + 127px)!important}
+body.timer-paused #study-subjects {top:calc(50% + 162px)!important}
