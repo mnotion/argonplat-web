@@ -2005,6 +2005,11 @@ try {
     history.replaceState(null, document.title, location.pathname);
     void window.CoolanasTheme?.loadForSession(session).catch(error =>
       console.warn("Remote appearance settings deferred:", error));
+    // New OAuth users may need to choose a username. Reveal the page before
+    // waiting for that interaction, otherwise the loading overlay covers the
+    // form and makes first-time registration impossible to complete.
+    window.CoolanasLoading?.end(dashboardLoadingToken);
+    dashboardLoadingToken = null;
     await requireUsername(session);
     activeSession = session;
     activeAccountId = session.user.id;
