@@ -1123,61 +1123,18 @@ function setupStudyStopwatch() {
     }
   }
   // The timer digits are the sole start/pause/resume control.
-  // Animate the timer panel between its dashboard position and fullscreen
-  // position using its measured before/after bounds (FLIP), not a delayed jump.
-  let stopwatchLayoutBeforeChange = null;
-  let stopwatchLayoutAnimation = null;
-  function rememberStopwatchPosition() {
-    stopwatchLayoutBeforeChange = stopwatchPanel.getBoundingClientRect();
-  }
-  function animateStopwatchPosition() {
-    const before = stopwatchLayoutBeforeChange;
-    stopwatchLayoutBeforeChange = null;
-    if (!before || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const after = stopwatchPanel.getBoundingClientRect();
-      if (!after.width || !after.height) return;
-      const dx = before.left + before.width / 2 - (after.left + after.width / 2);
-      const dy = before.top + before.height / 2 - (after.top + after.height / 2);
-      const sx = before.width / after.width;
-      const sy = before.height / after.height;
-      if (stopwatchLayoutAnimation) stopwatchLayoutAnimation.cancel();
-      stopwatchLayoutAnimation = stopwatchPanel.animate([
-        { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(${sx},${sy})` },
-        { transform: "translate(-50%,-50%) translate(0,0) scale(1,1)" }
-      ], {
-        duration: 720,
-        easing: "cubic-bezier(.22,.75,.2,1)",
-        fill: "both"
-      });
-      stopwatchLayoutAnimation.onfinish = () => {
-        stopwatchLayoutAnimation?.cancel();
-        stopwatchLayoutAnimation = null;
-      };
-    }));
-  }
-  document.addEventListener("fullscreenchange", animateStopwatchPosition);
-
   function enterStopwatchFullscreen() {
     if (document.fullscreenElement) return;
     const root = document.documentElement;
     if (root.requestFullscreen) {
-      rememberStopwatchPosition();
       const request = root.requestFullscreen();
-      if (request?.catch) request.catch(error => {
-        stopwatchLayoutBeforeChange = null;
-        console.warn("Fullscreen unavailable:", error);
-      });
+      if (request?.catch) request.catch(error => console.warn("Fullscreen unavailable:", error));
     }
   }
   function exitStopwatchFullscreen() {
     if (document.fullscreenElement && document.exitFullscreen) {
-      rememberStopwatchPosition();
       const request = document.exitFullscreen();
-      if (request?.catch) request.catch(error => {
-        stopwatchLayoutBeforeChange = null;
-        console.warn("Could not exit fullscreen:", error);
-      });
+      if (request?.catch) request.catch(error => console.warn("Could not exit fullscreen:", error));
     }
   }
   async function activateStopwatch() {
