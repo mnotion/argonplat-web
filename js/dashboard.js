@@ -817,9 +817,14 @@ function setupStudyStopwatch() {
     }
   }
   toggleButton.addEventListener("click", async () => {
+    // Pausing an active timer must never depend on the subjects panel loading.
+    if (state.startedAt) {
+      await accountStopwatchAction("pause");
+      return;
+    }
     const subjectState = window.coolanasSubjectState;
     if (!subjectState?.ready) return;
-    if (!state.startedAt && !subjectState.selected) {
+    if (!subjectState.selected) {
       document.body.classList.add("subject-pick-mode");
       const hint = document.getElementById("subject-selection-hint");
       if (hint) {
@@ -828,7 +833,7 @@ function setupStudyStopwatch() {
       }
       return;
     }
-    await accountStopwatchAction(state.startedAt ? "pause" : "start");
+    await accountStopwatchAction("start");
   });
   resetButton.addEventListener("click", () => void accountStopwatchAction("reset"));
   void loadStopwatch().catch(error => {
