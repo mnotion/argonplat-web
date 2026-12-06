@@ -2634,53 +2634,61 @@ if (hasWorkspaceCache) {
   void refreshSharedBuckets({cacheOnly: true, silent: true});
 }
 const migrationKey = "coolanas-prefix-migrated:" + user.id;
-if (localStorage.getItem(migrationKey) !== "1") {
-  try {
-    await filesAction("migrate_prefix");
-    localStorage.setItem(migrationKey, "1");
-  } catch (error) {
-    console.warn("Existing file prefix migration could not finish:", error.message);
-  }
-}
-// A cached root is immediately usable. Only a first visit needs to resolve
-// the account structure before the initial list can be rendered.
-if (!hasWorkspaceCache) {
-  try {
-    const accountStructure = await filesAction("ensure_structure");
-    if (accountStructure?.exhibitionsId) {
-      exhibitionRootId = accountStructure.exhibitionsId;
-      currentFolderId = exhibitionRootId;
+async function reconcileBucketWorkspace() {
+  if (localStorage.getItem(migrationKey) !== "1") {
+    try {
+      await filesAction("migrate_prefix");
+      localStorage.setItem(migrationKey, "1");
+    } catch (error) {
+      console.warn("Existing file prefix migration could not finish:", error.message);
     }
-  } catch (error) {
-    console.warn("Your account folders could not be prepared:", error.message);
   }
-}
-try {
-  await loadItems({force: !hasWorkspaceCache});
-  document.getElementById("exhibition-error").textContent = "";
-} catch (error) {
-  console.error("Could not load the current bucket list:", error);
-  document.getElementById("exhibition-error").textContent =
-      "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
+  // With a startup cache, loadItems only applies queued local mutations and
+  // paints the cached tree. The authoritative list check remains background.
+  if (!hasWorkspaceCache) {
+    try {
+      const accountStructure = await filesAction("ensure_structure");
+      if (accountStructure?.exhibitionsId) {
+        exhibitionRootId = accountStructure.exhibitionsId;
+        currentFolderId = exhibitionRootId;
+      }
+    } catch (error) {
+      console.warn("Your account folders could not be prepared:", error.message);
+    }
+  }
+  try {
+    await loadItems({force: !hasWorkspaceCache});
+    document.getElementById("exhibition-error").textContent = "";
+  } catch (error) {
+    console.error("Could not load the current bucket list:", error);
+    document.getElementById("exhibition-error").textContent =
+        "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
+  }
+  if (hasWorkspaceCache) {
+    await checkForWorkspaceChanges();
+  } else if (exhibitionRootId) {
+    try {
+      await refreshExhibitions({force: true});
+    } catch (error) {
+      console.warn("Bucket storage total could not be refreshed:", error.message);
+      document.getElementById("bucket-title").textContent =
+          "Bucket • " + formatStorage(exhibitionTotalBytes);
+    }
+  } else {
+    document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
+  }
+  await flushPendingMutations().catch(error =>
+    console.warn("Pending bucket changes could not be synced during startup:", error.message));
 }
 if (hasWorkspaceCache) {
-  // Reconcile the cached workspace and metadata before revealing the page.
-  // checkForWorkspaceChanges also refreshes exhibition and shared-bucket data.
-  await checkForWorkspaceChanges();
-} else if (exhibitionRootId) {
-  try {
-    await refreshExhibitions({force: true});
-  } catch (error) {
-    console.warn("Bucket storage total could not be refreshed:", error.message);
-    document.getElementById("bucket-title").textContent =
-        "Bucket • " + formatStorage(exhibitionTotalBytes);
-  }
+  // A verified, account-scoped cache is already on screen. Never keep the
+  // navigation overlay up while migrations or background freshness checks run.
+  window.CoolanasLoading?.end(bucketsLoadingToken);
+  void reconcileBucketWorkspace();
 } else {
-  document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
+  await reconcileBucketWorkspace();
+  window.CoolanasLoading?.end(bucketsLoadingToken);
 }
-await flushPendingMutations().catch(error =>
-  console.warn("Pending bucket changes could not be synced during startup:", error.message));
-window.CoolanasLoading?.end(bucketsLoadingToken);
 
 async function checkForWorkspaceChanges() {
   if (document.visibilityState !== "visible" || !exhibitionRootId) return;
