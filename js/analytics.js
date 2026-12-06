@@ -2053,6 +2053,7 @@ function renderBucketTreeNode(item,childrenByParent,depth=0){
   return descendants;
 }
 function renderBucketStructure(){
+  saveAnalyticsBucketCache();
   const tree=$("bucket-tree");
   tree.replaceChildren();
   const buckets=analyticsBucketItems.filter(item=>item.item_type==="folder"&&item.parent_id===analyticsBucketRootId);
