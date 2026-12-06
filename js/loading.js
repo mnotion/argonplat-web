@@ -36,7 +36,7 @@
   }
 
   function revealPageElements() {
-    const path = location.pathname.replace(/\/$/, "");
+    const path = location.pathname.replace(/\\/$/, "");
     const selectors = path === "/dashboard"
       ? [
           'main[aria-label="Dashboard"] > .contribution-card',
@@ -44,13 +44,14 @@
           'main[aria-label="Dashboard"] > .subject-selection-hint',
           'main[aria-label="Dashboard"] > .study-subjects',
           'main[aria-label="Dashboard"] > .task-list-card',
-          '#study-subjects > button, #study-subjects > input',
-          '.task-list-card > .task-list-head, .task-list-card > .task-add-row, .task-list-card > .task-items'
+          '#study-subjects > *',
+          '.task-list-card > *',
+          '.task-list-card .task-items > *'
         ]
       : path === "/analytics"
       ? [
+          '.site-navigation > *',
           '.layout > .sidebar > *',
-          '.layout > .content > .section.active',
           '.layout > .content > .section.active > *',
           '.section.active .time-card > *',
           '.section.active .study-insights-row > *',
@@ -58,12 +59,13 @@
           '.section.active .period-summary > *',
           '.section.active .period-panel',
           '.section.active .bucket-summary > *',
-          '.section.active > .tree-container, .section.active > .bucket-list',
+          '.section.active > .tree-container',
           '.section.active .tree-container > *',
           '.section.active .bucket-list > *'
         ]
       : path === "/exhibitions"
       ? [
+          '.site-navigation > *',
           'main[aria-label="Bucket"] > .exhibitions-header',
           'main[aria-label="Bucket"] > .files-toolbar:not([hidden])',
           'main[aria-label="Bucket"] > .files-list > *',
@@ -72,6 +74,7 @@
         ]
       : [];
     if (!selectors.length) return;
+
     const targets = [...new Set(selectors.flatMap(selector =>
       [...document.querySelectorAll(selector)]))]
       .filter(element => !element.hidden &&
@@ -79,22 +82,27 @@
         element.getClientRects().length > 0);
     if (!targets.length) return;
 
-    targets.forEach((element, index) => {
-      element.classList.add("coolanas-reveal-pending");
-      element.style.setProperty("--coolanas-reveal-delay", Math.min(index * 65, 900) + "ms");
-    });
-    // Establish the hidden starting state before starting the staggered
-    // animation, so no element flashes in fully rendered.
-    void targets[0].offsetHeight;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    // Start after the overlay has been hidden. Web Animations avoids CSS
+    // specificity/transform rules on the individual dashboard components.
     requestAnimationFrame(() => {
-      targets.forEach(element => element.classList.add("coolanas-reveal-in"));
-    });
-    window.setTimeout(() => {
-      targets.forEach(element => {
-        element.classList.remove("coolanas-reveal-pending", "coolanas-reveal-in");
-        element.style.removeProperty("--coolanas-reveal-delay");
+      targets.forEach((element, index) => {
+        element.animate(
+          [
+            { opacity: 0, transform: "translate3d(0, 16px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" }
+          ],
+          {
+            duration: 520,
+            delay: Math.min(index * 75, 1100),
+            easing: "cubic-bezier(.2,.72,.25,1)",
+            fill: "both"
+          }
+        );
       });
-    }, 1550);
+    });
   }
 
   function end(token) {
