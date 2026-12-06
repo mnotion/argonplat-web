@@ -160,7 +160,7 @@ function readObjectCache(key) {
 }
 function completedSnapshotMap(value) {
   const cutoff=periodDateKey(new Date()),source=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
-  return Object.fromEntries(Object.entries(source).filter(([date])=>/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date<cutoff));
+  return Object.fromEntries(Object.entries(source).filter(([date])=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<cutoff));
 }
 let dailyPlan=readPlanCache(dailyPlanCacheKey,normaliseDailyPlan,defaultDailyPlan);
 let weeklyPlan=readPlanCache(weeklyPlanCacheKey,normaliseWeeklyPlan,defaultWeeklyPlan);
