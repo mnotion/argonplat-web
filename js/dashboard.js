@@ -375,7 +375,7 @@ function setupStudyStopwatch() {
     console.warn("Could not restore stopwatch display cache:", error);
   }
   let serverClockOffsetMs = 0;
-  let sharedStopwatchChannel = null, sharedStopwatchSyncing = false, stopwatchReady = false;
+  let sharedStopwatchChannel = null, stopwatchReady = true, stopwatchActionRevision = 0;
   const analyticsCheckpointKey="coolanas-study-analytics-checkpoint-v1:"+activeAccountId;
   let analyticsCheckpointAt=Number(localStorage.getItem(analyticsCheckpointKey))||0;
   function persistAnalyticsCheckpoint(value){
@@ -733,9 +733,9 @@ function setupStudyStopwatch() {
         "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5h4v14H6zM14 5h4v14h-4z\"/></svg>" :
         "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2l-11 7.1c-.7.4-1.6-.1-1.6-.9z\"/></svg>";
   }
-  toggleButton.disabled = true;
-  resetButton.disabled = true;
-  toggleButton.title = "Loading your stopwatch…";
+  toggleButton.disabled = false;
+  resetButton.disabled = false;
+  toggleButton.title = state.startedAt ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
   async function applyStopwatchRow(row) {
     if (!row) return;
     const serverNow = row.server_now ? Date.parse(row.server_now) : NaN;
@@ -756,24 +756,37 @@ function setupStudyStopwatch() {
     render();
   }
   async function loadStopwatch() {
+    const revisionAtStart = stopwatchActionRevision;
     const {data, error} = await supabase.rpc(
         "coolanas_account_stopwatch_action", {p_action:"get"});
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) throw new Error("The stopwatch terminal returned no state.");
-    await applyStopwatchRow(row);
+    if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
     stopwatchReady = true;
     toggleButton.disabled = false;
     resetButton.disabled = false;
   }
   async function accountStopwatchAction(action) {
-    if (!stopwatchReady || sharedStopwatchSyncing) return;
-    sharedStopwatchSyncing = true;
-    toggleButton.disabled = true;
-    resetButton.disabled = true;
+    if (!stopwatchReady) return;
+    const revision = ++stopwatchActionRevision;
     try {
       if((action==="pause"||action==="reset")&&state.startedAt)
         await checkpointRunningSession({flush:false});
+      // Update the visible stopwatch immediately. Cloud sync must never lock
+      // the controls or leave a running local timer impossible to pause/reset.
+      if(action==="pause" && state.startedAt){
+        state.elapsed = elapsedNow();
+        state.startedAt = null;
+      }else if(action==="reset"){
+        state.elapsed = 0;
+        state.startedAt = null;
+        persistAnalyticsCheckpoint(0);
+      }else if(action==="start" && !state.startedAt){
+        state.startedAt = Date.now() + serverClockOffsetMs;
+      }
+      save();
+      render();
       const {data, error} = await supabase.rpc(
           "coolanas_account_stopwatch_action", {p_action:action});
       if (error) throw error;
@@ -786,7 +799,7 @@ function setupStudyStopwatch() {
         if (Number.isFinite(tailStart) && Number.isFinite(intervalEnd) && intervalEnd > tailStart)
           addIntervalToMonthly(tailStart,intervalEnd,{flush:false,eventPrefix:"live-"+Math.floor(intervalStart)});
       }
-      await applyStopwatchRow(row);
+      if (revision === stopwatchActionRevision) await applyStopwatchRow(row);
       void flushPendingAnalytics();
       const hint = document.getElementById("subject-selection-hint");
       if (hint) hint.classList.remove("visible");
@@ -798,9 +811,8 @@ function setupStudyStopwatch() {
         hint.classList.add("visible");
       }
     } finally {
-      sharedStopwatchSyncing = false;
-      toggleButton.disabled = !stopwatchReady;
-      resetButton.disabled = !stopwatchReady;
+      toggleButton.disabled = false;
+      resetButton.disabled = false;
       render();
     }
   }
