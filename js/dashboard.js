@@ -1762,12 +1762,11 @@ try {
     await requireUsername(session);
     activeSession = session;
     activeAccountId = session.user.id;
-    const dashboardLoadingToken = window.CoolanasLoading?.begin("dashboard");
-    try {
-      await Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
-    } finally {
-      window.CoolanasLoading?.end(dashboardLoadingToken);
-    }
+    const hasDashboardCache = ["coolanas-dashboard-subjects-cache-v1:","coolanas-dashboard-tasks-cache-v1:","coolanas-study-stopwatch-v1:","coolanas-study-monthly-time-v1:"].every(key => localStorage.getItem(key + activeAccountId) !== null);
+    const dashboardLoadingToken = hasDashboardCache ? null : window.CoolanasLoading?.begin("dashboard");
+    const initialDashboardLoads = Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
+    if (hasDashboardCache) initialDashboardLoads.finally(function(){ window.CoolanasLoading?.end(dashboardLoadingToken); });
+    else { await initialDashboardLoads; window.CoolanasLoading?.end(dashboardLoadingToken); }
   } else {
     const {data: {session: storedSession}, error} = await supabase.auth.getSession();
     if (error) throw error;
@@ -1781,12 +1780,11 @@ try {
       await requireUsername(session);
       activeSession = session;
       activeAccountId = session.user.id;
-      const dashboardLoadingToken = window.CoolanasLoading?.begin("dashboard");
-      try {
-        await Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
-      } finally {
-        window.CoolanasLoading?.end(dashboardLoadingToken);
-      }
+      const hasDashboardCache = ["coolanas-dashboard-subjects-cache-v1:","coolanas-dashboard-tasks-cache-v1:","coolanas-study-stopwatch-v1:","coolanas-study-monthly-time-v1:"].every(key => localStorage.getItem(key + activeAccountId) !== null);
+      const dashboardLoadingToken = hasDashboardCache ? null : window.CoolanasLoading?.begin("dashboard");
+      const initialDashboardLoads = Promise.allSettled([setupSubjects(), setupStudyStopwatch(), initialiseProfile(session)]);
+      if (hasDashboardCache) initialDashboardLoads.finally(function(){ window.CoolanasLoading?.end(dashboardLoadingToken); });
+      else { await initialDashboardLoads; window.CoolanasLoading?.end(dashboardLoadingToken); }
     }
   }
 } catch (authError) {
