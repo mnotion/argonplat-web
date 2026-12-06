@@ -38,6 +38,11 @@ function validUsername(value: unknown): value is string {
   if(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20E3]/u.test(value)) return false;
   return true;
 }
+async function usernameAuthEmail(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return "u-" + hex + "@auth.coolanas.com";
+}
 function copySource(bucket: string, key: string) {
   return "/" + bucket + "/" + key.split("/").map(encodeURIComponent).join("/");
 }
@@ -869,6 +874,13 @@ Deno.serve(async (req) => {
 
       const copiedKeys: string[] = [];
       let databaseUpdated = false;
+      let authEmailUpdated = false;
+      const usernameAuthAccount = user.user_metadata?.account_type === "coolanas_username";
+      const oldAuthEmail = user.email ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const admin = usernameAuthAccount && serviceKey ? createClient(supabaseUrl, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      }) : null;
       try {
         for (const oldKey of oldObjects) {
           const newKey = newPrefix + oldKey.slice(prefix.length);
@@ -887,8 +899,28 @@ Deno.serve(async (req) => {
         });
         if (prefixError) throw prefixError;
         databaseUpdated = true;
+
+        // Username-password accounts use a deterministic synthetic Auth email.
+        // Move it with the public username so the new username remains the login.
+        if (usernameAuthAccount) {
+          if (!admin) throw new Error("Username login is not configured for this account.");
+          const { error: authUpdateError } = await admin.auth.admin.updateUserById(userId, {
+            email: await usernameAuthEmail(newUsername),
+            email_confirm: true,
+            user_metadata: { ...user.user_metadata, username: newUsername },
+          });
+          if (authUpdateError) throw authUpdateError;
+          authEmailUpdated = true;
+        }
       } catch (error) {
-        // Restore database paths and the original username before removing copied objects.
+        // Restore Auth identity, database paths, and username before removing copied objects.
+        if (authEmailUpdated && admin) {
+          await admin.auth.admin.updateUserById(userId, {
+            email: oldAuthEmail,
+            email_confirm: true,
+            user_metadata: user.user_metadata,
+          });
+        }
         if (databaseUpdated) {
           await supabase.rpc("coolanas_update_storage_prefix", {
             p_old_prefix: newPrefix, p_new_prefix: prefix,
