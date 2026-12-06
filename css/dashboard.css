@@ -2118,3 +2118,46 @@ body.timer-running #mail-popover {
 }
 .username-submit:disabled { opacity:.55; cursor:wait; }
 html.dark-mode .username-dialog { background:var(--theme-surface, #202020); color:var(--theme-text, #fff); }
+
+
+/* Larger desktop stopwatch: make the primary timer readable at a glance. */
+@media(min-width:621px) {
+  .study-stopwatch,
+  body.timer-paused .study-stopwatch {
+    width:min(640px,calc(100vw - 220px));
+    min-width:420px;
+    padding:20px 22px;
+    border-radius:22px;
+  }
+  .study-stopwatch-time,
+  body.timer-paused .study-stopwatch-time {
+    font-size:clamp(54px,5vw,68px);
+    font-weight:700;
+    letter-spacing:-.06em;
+  }
+  .study-stopwatch-actions,
+  body.timer-paused .study-stopwatch-actions {
+    min-height:68px;
+  }
+  .study-stopwatch-actions button,
+  body.timer-paused .study-stopwatch-actions button:not(.primary) {
+    width:54px;
+    height:54px;
+  }
+  .study-stopwatch-actions .primary,
+  body.timer-paused .study-stopwatch-actions .primary {
+    width:68px;
+    height:68px;
+  }
+  .study-stopwatch-actions button svg {width:23px;height:23px}
+  .study-stopwatch-actions .primary svg {width:27px;height:27px}
+
+  body.timer-focus .study-stopwatch {
+    width:min(760px,calc(100vw - 180px));
+    padding:24px 28px;
+  }
+  body.timer-focus .study-stopwatch-time {font-size:clamp(68px,6vw,84px)}
+  body.timer-focus .study-stopwatch-actions {min-height:82px}
+  body.timer-focus .study-stopwatch-actions button:not(.primary) {width:64px;height:64px}
+  body.timer-focus .study-stopwatch-actions .primary {width:80px;height:80px}
+}
