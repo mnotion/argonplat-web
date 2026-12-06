@@ -549,3 +549,16 @@ html.dark-mode .settings-planner-save-status.error {color:#ff9a9a}
 .daily-hour-label {font-size:10px}
 @media(max-width:700px) {.settings-planner-chart-wrap svg .daily-hour-label {font-size:9px}}
 html.dark-mode .settings-planner-save-area {background:transparent;border:0;box-shadow:none}
+
+
+/* Compact, quiet planner save control. */
+.settings-planner-save-area {justify-content:flex-end;margin-top:18px;padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
+.settings-planner-save-button {min-width:112px;min-height:42px;padding:9px 16px;border-radius:9px;box-shadow:none;font-size:13px;font-weight:700;text-shadow:none;transition:background .15s ease,border-color .15s ease,opacity .15s ease}
+.settings-planner-save-button::before {display:none;animation:none}
+.settings-planner-save-button[data-state="dirty"] {animation:none}
+.settings-planner-save-button:hover:not(:disabled) {transform:none;box-shadow:none;filter:brightness(1.04)}
+.settings-planner-save-button:active:not(:disabled) {transform:none}
+.settings-planner-save-button:disabled {opacity:1}
+.settings-planner-save-button[data-state="saved"] {background:#eef7f1;border-color:#c9e5d3;color:#18794e}
+html.dark-mode .settings-planner-save-area {background:transparent;border:0;box-shadow:none}
+html.dark-mode .settings-planner-save-button[data-state="saved"] {background:#20372b;border-color:#315a41;color:#8de0ad}
