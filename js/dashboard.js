@@ -1025,11 +1025,14 @@ function setupSubjects() {
             subjects.push({name: value.slice(0, 32), color: 0});
             selected = subjects.length - 1;
             window.coolanasSubjectState.selected = subjects[selected].name;
+            localStorage.setItem(activeSubjectKey, subjects[selected].name);
           }
         } else {
           subjects[editingIndex].name = value.slice(0, 32);
-          if (selected === editingIndex)
+          if (selected === editingIndex) {
             window.coolanasSubjectState.selected = subjects[selected].name;
+            localStorage.setItem(activeSubjectKey, subjects[selected].name);
+          }
         }
         persist();
       }
