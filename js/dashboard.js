@@ -66,7 +66,9 @@ async function requireUsername(session) {
   const usernameCacheKey = "coolanas-profile-username-v1:" + session.user.id;
   const cachedUsername = localStorage.getItem(usernameCacheKey) ||
       session.user.user_metadata?.username || "";
-  if (!navigator.onLine && cachedUsername) return;
+  // A previously authenticated, locally cached session is sufficient to open
+  // the dashboard offline; username verification can resume on reconnect.
+  if (!navigator.onLine) return;
   let profile = null;
   try {
     const result = await supabase.from("profiles").select("username")
