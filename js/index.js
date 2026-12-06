@@ -10,6 +10,8 @@ const signupForm = document.getElementById("signup-form");
 const loginButton = document.getElementById("login-submit");
 const signupButton = document.getElementById("signup-submit");
 const googleButton = document.getElementById("google-login");
+const discordButton = document.getElementById("discord-login");
+const linkedinButton = document.getElementById("linkedin-login");
 const initialTheme = window.CoolanasTheme?.get() || "light";
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -137,25 +139,35 @@ modeToggle.addEventListener("change", () => {
   const active = modeToggle.checked;
   document.getElementById(active ? "signup-username" : "login-username").focus();
 });
-googleButton.addEventListener("click", async () => {
-  googleButton.disabled = true;
-  googleButton.classList.add("is-loading");
+const socialLoginButtons = [googleButton,discordButton,linkedinButton];
+
+async function startSocialLogin(button, provider, providerName) {
+  socialLoginButtons.forEach(item => { item.disabled = true; });
+  button.classList.add("is-loading");
+  button.setAttribute("aria-busy","true");
   setStatus("");
   const loadingToken = window.CoolanasLoading?.begin("account");
   try {
     const client = await getClient();
-    const {error} = await client.auth.signInWithOAuth({
-      provider:"google",
-      options:{redirectTo:"https://argonplat.com/dashboard/",queryParams:{prompt:"select_account"}}
-    });
+    const options = {redirectTo:"https://argonplat.com/dashboard/"};
+    if (provider === "google") options.queryParams = {prompt:"select_account"};
+    const {error} = await client.auth.signInWithOAuth({provider,options});
     if (error) throw error;
   } catch (error) {
-    setStatus(error.message || "Google sign-in could not start.");
-    googleButton.disabled = false;
-    googleButton.classList.remove("is-loading");
+    setStatus(error.message || providerName + " sign-in could not start.");
+    socialLoginButtons.forEach(item => {
+      item.disabled = false;
+      item.classList.remove("is-loading");
+      item.removeAttribute("aria-busy");
+    });
     window.CoolanasLoading?.end(loadingToken);
   }
-});
+}
+
+googleButton.addEventListener("click",() => startSocialLogin(googleButton,"google","Google"));
+discordButton.addEventListener("click",() => startSocialLogin(discordButton,"discord","Discord"));
+linkedinButton.addEventListener("click",() => startSocialLogin(linkedinButton,"linkedin_oidc","LinkedIn"));
+
 (async () => {
   let redirecting = false;
   try {
