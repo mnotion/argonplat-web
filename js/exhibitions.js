@@ -206,7 +206,6 @@ document.querySelectorAll("[data-shop-filter]").forEach(button => {
 const publishOverlay = document.getElementById("publish-overlay");
 const publishBucketGrid = document.getElementById("publish-bucket-grid");
 const publishTitle = document.getElementById("publish-title");
-const publishDescription = document.getElementById("publish-step-description");
 const publishNext = document.getElementById("publish-next");
 const publishBack = document.getElementById("publish-back");
 const publishFinish = document.getElementById("publish-finish");
@@ -218,12 +217,6 @@ const publishStepTitles = [
   "Set up access and discovery",
   "Choose permissions and licensing",
   "Customise your bucket"
-];
-const publishStepDescriptions = [
-  "Choose one of your buckets to continue.",
-  "Choose who can find and access this bucket.",
-  "Decide what people can do and choose a draft licensing preference.",
-  "Choose an appearance for the bucket preview."
 ];
 function publishBucketName(bucket) {
   return bucket?.name || bucket?.title || "Untitled bucket";
@@ -248,7 +241,7 @@ function renderPublishBuckets() {
     tile.dataset.bucketId = bucket.id;
     tile.setAttribute("aria-pressed", String(bucket.id === selectedPublishBucket));
     tile.classList.toggle("is-selected", bucket.id === selectedPublishBucket);
-    tile.innerHTML = bucketSvg + "<span></span><small>Bucket</small>";
+    tile.innerHTML = bucketSvg + "<span></span>";
     tile.querySelector("span").textContent = publishBucketName(bucket);
     tile.addEventListener("click", () => {
       selectedPublishBucket = bucket.id;
@@ -265,7 +258,6 @@ function renderPublishBuckets() {
 }
 function renderPublishWizard() {
   publishTitle.textContent = publishStepTitles[publishStep];
-  publishDescription.textContent = publishStepDescriptions[publishStep];
   document.querySelectorAll("[data-publish-step]").forEach(section => {
     section.hidden = Number(section.dataset.publishStep) !== publishStep;
   });
