@@ -216,7 +216,6 @@ let selectedPublishColour = "#d7ad22";
 const publishStepTitles = [
   "Select a bucket to publish",
   "Set up access and discovery",
-  "Choose permissions and licensing",
   "Customise your bucket"
 ];
 function publishBucketName(bucket) {
@@ -336,8 +335,8 @@ function renderPublishWizard({animate = false, direction = 1} = {}) {
 
   publishTitle.textContent = publishStepTitles[publishStep];
   publishBack.hidden = publishStep === 0;
-  publishNext.hidden = publishStep === 3;
-  publishFinish.hidden = publishStep !== 3;
+  publishNext.hidden = publishStep === 2;
+  publishFinish.hidden = publishStep !== 2;
   publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
 }
 function openPublishWizard() {
@@ -349,10 +348,6 @@ function openPublishWizard() {
   document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
   document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
-  document.querySelector('input[name="publish-permission"][value="view"]').checked = true;
-  document.querySelector('input[name="publish-license"][value="all-rights"]').checked = true;
-  document.getElementById("publish-filters").value = "";
-  document.querySelectorAll("[data-publish-category]").forEach(button => button.classList.toggle("is-selected",button.dataset.publishCategory==="1"));
   selectedPublishColour = "#d7ad22";
   document.querySelectorAll("[data-publish-colour]").forEach(button => button.classList.toggle("is-selected",button.dataset.publishColour===selectedPublishColour));
   document.getElementById("publish-preview-card").style.setProperty("--publish-preview-colour",selectedPublishColour);
@@ -378,7 +373,7 @@ publishBack.addEventListener("click", () => {
 });
 publishNext.addEventListener("click", () => {
   if (publishStep === 0 && !selectedPublishBucket) return;
-  if (publishStep < 3) { publishStep++; renderPublishWizard({animate:true,direction:1}); }
+  if (publishStep < 2) { publishStep++; renderPublishWizard({animate:true,direction:1}); }
 });
 publishFinish.addEventListener("click", () => {
   publishFinish.textContent = "Not connected yet";
@@ -388,11 +383,6 @@ document.addEventListener("change", event => {
   if (event.target.name === "publish-visibility") {
     document.getElementById("publish-private-options").hidden = event.target.value !== "private";
   }
-});
-document.querySelectorAll("[data-publish-category]").forEach(button => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll("[data-publish-category]").forEach(option => option.classList.toggle("is-selected",option===button));
-  });
 });
 document.querySelectorAll("[data-publish-colour]").forEach(button => {
   button.addEventListener("click", () => {
