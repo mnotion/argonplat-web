@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=bucket-nav-4">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-wizard-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -146,12 +146,14 @@
       <div class="shop-toolbar">
         <label class="visually-hidden" for="shop-search">Search buckets</label>
         <input id="shop-search" type="search" placeholder="Search buckets…" autocomplete="off">
-        <button id="shop-code-button" type="button">Code</button>
+        <button id="shop-publish-button" class="shop-publish-button" type="button" aria-label="Publish a bucket" title="Publish a bucket">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path><path d="M4 15.5v4A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-4"></path></svg>
+        </button>
       </div>
-      <p class="shop-code-notice" id="shop-code-notice" hidden>Code redemption will be available here.</p>
+      
       <div class="shop-listings" id="shop-listings" role="region" aria-live="polite">
         <div class="shop-empty-state">
-          <div class="shop-empty-icon" aria-hidden="true">▱</div>
+          <div class="shop-empty-icon" aria-hidden="true"><img src="/assets/images/bucket-photo.png?v=1" alt=""></div>
           <h2 id="shop-empty-title">Nothing listed yet</h2>
           <p id="shop-empty-description">Buckets will appear here when they are available in the shop.</p>
         </div>
@@ -212,6 +214,92 @@
       <div class="settings-footer"><button class="confirm-button" id="card-settings-cancel" type="button">Done</button></div>
     </section>
   </div>
+  <div class="publish-overlay" id="publish-overlay" hidden>
+    <section class="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-title" aria-describedby="publish-step-description">
+      <header class="publish-modal-header">
+        <div><p class="publish-eyebrow">BUCKET PUBLISHING</p><h2 id="publish-title">Select a bucket to publish</h2></div>
+        <button class="publish-close" id="publish-close" type="button" aria-label="Close publishing">×</button>
+      </header>
+      <div class="publish-progress" aria-label="Publishing steps">
+        <span class="is-active" data-publish-progress="0"></span><span data-publish-progress="1"></span><span data-publish-progress="2"></span><span data-publish-progress="3"></span>
+      </div>
+      <p class="publish-step-description" id="publish-step-description">Choose one of your buckets to continue.</p>
+      <div class="publish-step" data-publish-step="0">
+        <div class="publish-bucket-grid" id="publish-bucket-grid"></div>
+      </div>
+      <div class="publish-step" data-publish-step="1" hidden>
+        <div class="publish-field">
+          <h3>Who can access this bucket?</h3>
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-visibility" value="public" checked><span><strong>Public</strong><small>Anyone can discover and access it</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Private / Code</strong><small>Keep it private or allow access with a code</small></span></label>
+          </div>
+        </div>
+        <div class="publish-field" id="publish-private-options" hidden>
+          <h3>Private access</h3>
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="only-me" checked><span><strong>Only me</strong><small>Only you can access this bucket</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
+          </div>
+        </div>
+        <div class="publish-field">
+          <h3>Category</h3>
+          <div class="publish-number-options" id="publish-category-options">
+            <button type="button" class="is-selected" data-publish-category="1">1</button><button type="button" data-publish-category="2">2</button><button type="button" data-publish-category="3">3</button><button type="button" data-publish-category="4">4</button><button type="button" data-publish-category="5">5</button>
+          </div>
+        </div>
+        <div class="publish-field">
+          <label for="publish-filters"><h3>Filters</h3></label>
+          <input class="publish-text-input" id="publish-filters" type="text" placeholder="Add filters, separated by commas">
+          <p class="publish-hint">Optional labels to help people find this bucket.</p>
+        </div>
+      </div>
+      <div class="publish-step" data-publish-step="2" hidden>
+        <div class="publish-field">
+          <h3>Users with the bucket can</h3>
+          <div class="publish-choice-stack">
+            <label class="publish-choice"><input type="radio" name="publish-permission" value="view" checked><span><strong>View</strong><small>Open and view bucket contents</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-permission" value="view-download"><span><strong>View and download</strong><small>View and save files</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-permission" value="modify"><span><strong>View, download and modify</strong><small>View, save, add, edit and remove content</small></span></label>
+          </div>
+        </div>
+        <div class="publish-field">
+          <h3>Licensing preference</h3>
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-license" value="all-rights" checked><span><strong>All rights reserved</strong><small>Default draft preference</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-license" value="attribution"><span><strong>Attribution</strong><small>Credit the original creator</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-license" value="non-commercial"><span><strong>Non-commercial use</strong><small>Non-commercial use preference</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-license" value="custom"><span><strong>Custom terms</strong><small>Define terms later</small></span></label>
+          </div>
+          <p class="publish-legal-note">These are draft display preferences only. No licence is applied and no legal terms are being agreed to.</p>
+        </div>
+      </div>
+      <div class="publish-step" data-publish-step="3" hidden>
+        <div class="publish-field">
+          <h3>Choose a colour</h3>
+          <div class="publish-colour-options" id="publish-colour-options">
+            <button type="button" class="is-selected" data-publish-colour="#d7ad22" style="--publish-swatch:#d7ad22" aria-label="Gold"></button>
+            <button type="button" data-publish-colour="#4b83c4" style="--publish-swatch:#4b83c4" aria-label="Blue"></button>
+            <button type="button" data-publish-colour="#56a58a" style="--publish-swatch:#56a58a" aria-label="Green"></button>
+            <button type="button" data-publish-colour="#9876c9" style="--publish-swatch:#9876c9" aria-label="Purple"></button>
+            <button type="button" data-publish-colour="#d77c72" style="--publish-swatch:#d77c72" aria-label="Coral"></button>
+            <button type="button" data-publish-colour="#7c858d" style="--publish-swatch:#7c858d" aria-label="Slate"></button>
+          </div>
+        </div>
+        <div class="publish-preview-wrap">
+          <p class="publish-hint">Preview</p>
+          <div class="publish-preview-card" id="publish-preview-card"><span class="publish-preview-bucket" id="publish-preview-bucket">▱</span><strong id="publish-preview-name">Your bucket</strong><small>Bucket appearance</small></div>
+        </div>
+        <p class="publish-legal-note">Customisation is a preview only. Publishing and saving these settings are not connected yet.</p>
+      </div>
+      <footer class="publish-modal-footer">
+        <button class="publish-back" id="publish-back" type="button" hidden>Back</button>
+        <span class="publish-footer-spacer"></span>
+        <button class="publish-next" id="publish-next" type="button" disabled>Next</button>
+        <button class="publish-finish" id="publish-finish" type="button" hidden>Publish</button>
+      </footer>
+    </section>
+  </div>
   <div class="confirm-overlay" id="confirm-overlay" hidden><section class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"><h2 class="confirm-title" id="confirm-title">Delete item?</h2><p class="confirm-message" id="confirm-message"></p><div class="confirm-actions"><button class="confirm-button" id="confirm-cancel" type="button">Cancel</button><button class="confirm-button danger" id="confirm-delete" type="button">Delete</button></div></section></div>
   <aside class="bucket-share-panel" id="bucket-share-panel" aria-label="Share bucket" hidden>
     <div class="share-panel-head"><h2 id="bucket-share-title">Share bucket</h2><button class="close-button" id="bucket-share-close" type="button" aria-label="Close">×</button></div>
@@ -237,6 +325,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=bucket-nav-4"></script>
+  <script type="module" src="/js/exhibitions.js?v=publish-wizard-1"></script>
 </body>
 </html>
