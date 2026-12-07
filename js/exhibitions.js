@@ -487,8 +487,6 @@ document.getElementById("profile-settings")
     .addEventListener("click", () => location.assign("/settings/"));
 document.getElementById("profile-signout")
     .addEventListener("click", () => leaveAccount().catch(error => alert(error.message)));
-document.getElementById("change-account")
-    .addEventListener("click", () => leaveAccount().catch(error => alert(error.message)));
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeProfileDrawer();
 });
