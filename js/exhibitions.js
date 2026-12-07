@@ -206,6 +206,7 @@ document.querySelectorAll("[data-shop-filter]").forEach(button => {
 const publishOverlay = document.getElementById("publish-overlay");
 const publishBucketGrid = document.getElementById("publish-bucket-grid");
 const publishTitle = document.getElementById("publish-title");
+const publishStepsViewport = document.getElementById("publish-steps-viewport");
 const publishNext = document.getElementById("publish-next");
 const publishBack = document.getElementById("publish-back");
 const publishFinish = document.getElementById("publish-finish");
@@ -262,11 +263,43 @@ function renderPublishBuckets() {
     publishBucketGrid.append(tile);
   }
 }
-function renderPublishWizard() {
+function renderPublishWizard({animate = false, direction = 1} = {}) {
+  const sections = [...document.querySelectorAll("[data-publish-step]")];
+  const previousStep = Number(publishStepsViewport.dataset.activeStep ?? publishStep);
+  const previous = sections.find(section => Number(section.dataset.publishStep) === previousStep);
+  const current = sections.find(section => Number(section.dataset.publishStep) === publishStep);
+  if (animate && previous && current && previous !== current) {
+    const startHeight = publishStepsViewport.getBoundingClientRect().height;
+    publishStepsViewport.style.height = startHeight + "px";
+    current.hidden = false;
+    current.classList.remove("is-active","is-entering","is-entering-back","is-leaving","is-leaving-back");
+    previous.classList.remove("is-active","is-entering","is-entering-back","is-leaving","is-leaving-back");
+    current.classList.add(direction > 0 ? "is-entering" : "is-entering-back");
+    previous.classList.add(direction > 0 ? "is-leaving" : "is-leaving-back");
+    publishStepsViewport.offsetHeight;
+    requestAnimationFrame(() => {
+      current.classList.remove("is-entering","is-entering-back");
+      current.classList.add("is-active");
+      const targetHeight = Math.min(current.scrollHeight, Math.max(220, window.innerHeight - 210));
+      publishStepsViewport.style.height = targetHeight + "px";
+    });
+    window.setTimeout(() => {
+      previous.hidden = true;
+      previous.classList.remove("is-leaving","is-leaving-back");
+      publishStepsViewport.style.height = "auto";
+      publishStepsViewport.dataset.activeStep = String(publishStep);
+    }, 280);
+  } else {
+    sections.forEach(section => {
+      const active = Number(section.dataset.publishStep) === publishStep;
+      section.hidden = !active;
+      section.classList.toggle("is-active",active);
+      section.classList.remove("is-entering","is-entering-back","is-leaving","is-leaving-back");
+    });
+    publishStepsViewport.style.height = "auto";
+    publishStepsViewport.dataset.activeStep = String(publishStep);
+  }
   publishTitle.textContent = publishStepTitles[publishStep];
-  document.querySelectorAll("[data-publish-step]").forEach(section => {
-    section.hidden = Number(section.dataset.publishStep) !== publishStep;
-  });
   publishBack.hidden = publishStep === 0;
   publishNext.hidden = publishStep === 3;
   publishFinish.hidden = publishStep !== 3;
@@ -306,11 +339,11 @@ publishOverlay.addEventListener("click", event => {
   if (event.target === publishOverlay) closePublishWizard();
 });
 publishBack.addEventListener("click", () => {
-  if (publishStep > 0) { publishStep--; renderPublishWizard(); }
+  if (publishStep > 0) { publishStep--; renderPublishWizard({animate:true,direction:-1}); }
 });
 publishNext.addEventListener("click", () => {
   if (publishStep === 0 && !selectedPublishBucket) return;
-  if (publishStep < 3) { publishStep++; renderPublishWizard(); }
+  if (publishStep < 3) { publishStep++; renderPublishWizard({animate:true,direction:1}); }
 });
 publishFinish.addEventListener("click", () => {
   publishFinish.textContent = "Not connected yet";
