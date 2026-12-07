@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-layout-3">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-thumbnail-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -226,7 +226,6 @@
       </div>
       <div class="publish-step" data-publish-step="1" hidden>
         <div class="publish-field">
-          <h3>Who can access this bucket?</h3>
           <div class="publish-choice-grid">
             <label class="publish-choice"><input type="radio" name="publish-visibility" value="public" checked><span><strong>Public</strong><small>Anyone can discover and access it</small></span></label>
             <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Private / Code</strong><small>Keep it private or allow access with a code</small></span></label>
@@ -241,24 +240,18 @@
         </div>
       </div>
       <div class="publish-step" data-publish-step="2" hidden>
-        <div class="publish-field">
-          <h3>Choose a colour</h3>
-          <div class="publish-colour-options" id="publish-colour-options">
-            <button type="button" class="is-selected" data-publish-colour="#d7ad22" style="--publish-swatch:#d7ad22" aria-label="Gold"></button>
-            <button type="button" data-publish-colour="#4b83c4" style="--publish-swatch:#4b83c4" aria-label="Blue"></button>
-            <button type="button" data-publish-colour="#56a58a" style="--publish-swatch:#56a58a" aria-label="Green"></button>
-            <button type="button" data-publish-colour="#9876c9" style="--publish-swatch:#9876c9" aria-label="Purple"></button>
-            <button type="button" data-publish-colour="#d77c72" style="--publish-swatch:#d77c72" aria-label="Coral"></button>
-            <button type="button" data-publish-colour="#7c858d" style="--publish-swatch:#7c858d" aria-label="Slate"></button>
-          </div>
+        <div class="publish-field publish-thumbnail-field">
+          <h3>Pick a thumbnail</h3>
+          <p class="publish-thumbnail-help">Choose an image to represent this bucket in the public.</p>
+          <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/*">
+          <label class="publish-thumbnail-picker" for="publish-thumbnail-input" id="publish-thumbnail-picker">
+            <span class="publish-thumbnail-placeholder" id="publish-thumbnail-placeholder">＋</span>
+            <img id="publish-thumbnail-image" alt="Selected bucket thumbnail" hidden>
+            <span class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy">Choose an image</span>
+          </label>
+          <p class="publish-thumbnail-filename" id="publish-thumbnail-filename" aria-live="polite">No thumbnail selected</p>
         </div>
-        <div class="publish-preview-wrap">
-          <p class="publish-hint">Preview</p>
-          <div class="publish-preview-card" id="publish-preview-card"><span class="publish-preview-bucket" id="publish-preview-bucket">▱</span><strong id="publish-preview-name">Your bucket</strong><small>Bucket appearance</small></div>
-        </div>
-        <p class="publish-legal-note">Customisation is a preview only. Publishing and saving these settings are not connected yet.</p>
-      </div>
-      </div>
+      </div>      </div>
       <footer class="publish-modal-footer">
         <button class="publish-back" id="publish-back" type="button" hidden>Back</button>
         <span class="publish-footer-spacer"></span>
@@ -292,6 +285,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=publish-layout-4"></script>
+  <script type="module" src="/js/exhibitions.js?v=publish-thumbnail-1"></script>
 </body>
 </html>
