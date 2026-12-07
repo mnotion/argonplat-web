@@ -261,10 +261,6 @@ function renderPublishWizard() {
   document.querySelectorAll("[data-publish-step]").forEach(section => {
     section.hidden = Number(section.dataset.publishStep) !== publishStep;
   });
-  document.querySelectorAll("[data-publish-progress]").forEach((step,index) => {
-    step.classList.toggle("is-active", index === publishStep);
-    step.classList.toggle("is-complete", index < publishStep);
-  });
   publishBack.hidden = publishStep === 0;
   publishNext.hidden = publishStep === 3;
   publishFinish.hidden = publishStep !== 3;
