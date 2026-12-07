@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=bucket-nav-2">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=bucket-nav-3">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -77,7 +77,12 @@
     <button class="bucket-nav-link" type="button" data-bucket-view="shop">Shop</button>
     <button class="bucket-nav-link" type="button" data-bucket-view="pairs">Pairs</button>
   </nav>
-  <span class="bucket-topbar-spacer" aria-hidden="true"></span>
+  <nav class="bucket-global-navigation" aria-label="Main navigation">
+    <a href="/dashboard/" data-nav="home">Home</a>
+    <a href="/exhibitions/" data-nav="bucket" aria-current="page">Bucket</a>
+    <a href="/analytics/" data-nav="analytics">Analytics</a>
+  </nav>
+
   <nav class="bucket-nav bucket-nav-right" aria-label="Your space">
     <button class="bucket-nav-link is-active" type="button" data-bucket-view="my-stuff" aria-current="page">My Stuff</button>
     <button class="bucket-nav-link" type="button" data-bucket-view="get-edge">Get Edge</button>
@@ -232,6 +237,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=bucket-nav-2"></script>
+  <script type="module" src="/js/exhibitions.js?v=bucket-nav-3"></script>
 </body>
 </html>
