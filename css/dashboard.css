@@ -3066,3 +3066,12 @@ body.timer-paused .study-stopwatch-time {
     top: calc(55% + 10px) !important;
   }
 }
+
+/* Slightly reduce subject chips on phones without shrinking the add control. */
+@media (max-width: 620px) {
+  .study-subject {
+    font-size: 12px !important;
+    padding: 7px 11px !important;
+    line-height: 1.2 !important;
+  }
+}
