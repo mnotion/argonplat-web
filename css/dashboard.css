@@ -2927,3 +2927,89 @@ body.timer-paused .study-stopwatch-time {
     top: 55% !important;
   }
 }
+
+/* Hard override for the mobile account drawer: the shared site-navigation
+   stylesheet also positions the topbar navigation as a fixed dropdown.
+   Inside the drawer it must instead participate in normal document flow. */
+@media (max-width:640px) {
+  .site-topbar > .site-navigation {
+    display:none !important;
+  }
+
+  .profile-drawer {
+    display:block !important;
+    box-sizing:border-box !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+  }
+
+  .profile-drawer .profile-drawer-head {
+    position:relative !important;
+    display:flex !important;
+    width:100% !important;
+    min-height:0 !important;
+    height:auto !important;
+    align-items:center !important;
+    box-sizing:border-box !important;
+    padding:10px 0 20px !important;
+    margin:0 !important;
+  }
+
+  .profile-drawer .profile-identity {
+    flex:1 1 auto !important;
+    width:calc(100% - 52px) !important;
+    min-width:0 !important;
+  }
+
+  .profile-drawer .profile-identity > div {
+    flex:1 1 auto !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+  }
+
+  .profile-drawer #profile-email {
+    display:block !important;
+    max-width:100% !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+    white-space:nowrap !important;
+  }
+
+  .profile-drawer .profile-drawer-navigation {
+    position:relative !important;
+    inset:auto !important;
+    top:auto !important;
+    right:auto !important;
+    bottom:auto !important;
+    left:auto !important;
+    display:grid !important;
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    width:100% !important;
+    max-width:none !important;
+    box-sizing:border-box !important;
+    margin:20px 0 0 !important;
+    padding:0 !important;
+    gap:8px !important;
+    transform:translateY(-10px) !important;
+    z-index:1 !important;
+  }
+
+  .profile-drawer.open .profile-drawer-navigation {
+    transform:translateY(0) !important;
+  }
+
+  .profile-drawer .profile-drawer-navigation a {
+    min-width:0 !important;
+    min-height:48px !important;
+    padding:0 5px !important;
+    font-size:12px !important;
+    white-space:nowrap !important;
+  }
+
+  .profile-drawer .profile-actions {
+    position:relative !important;
+    margin-top:18px !important;
+    padding-top:14px !important;
+  }
+}
