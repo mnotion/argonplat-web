@@ -2055,10 +2055,6 @@ document.getElementById("profile-signout").addEventListener("click", async () =>
     alert(error.message);
   }
 });
-} catch (error) {
-    alert(error.message);
-  }
-});
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeProfileDrawer();
 });
