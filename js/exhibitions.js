@@ -212,7 +212,6 @@ const publishBack = document.getElementById("publish-back");
 const publishFinish = document.getElementById("publish-finish");
 let publishStep = 0;
 let selectedPublishBucket = null;
-let selectedPublishColour = "#d7ad22";
 const publishStepTitles = [
   "Select a bucket to publish",
   "Set up access and discovery",
@@ -256,7 +255,6 @@ function renderPublishBuckets() {
         option.classList.toggle("is-selected", active);
         option.setAttribute("aria-pressed", String(active));
       });
-      document.getElementById("publish-preview-name").textContent = publishBucketName(bucket);
       publishNext.disabled = false;
     });
     publishBucketGrid.append(tile);
@@ -355,13 +353,9 @@ function openPublishWizard() {
   publishFinish.disabled = false;
   publishStep = 0;
   selectedPublishBucket = null;
-  document.getElementById("publish-preview-name").textContent = "Your bucket";
   document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
   document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
-  selectedPublishColour = "#d7ad22";
-  document.querySelectorAll("[data-publish-colour]").forEach(button => button.classList.toggle("is-selected",button.dataset.publishColour===selectedPublishColour));
-  document.getElementById("publish-preview-card").style.setProperty("--publish-preview-colour",selectedPublishColour);
   renderPublishBuckets();
   renderPublishWizard();
   publishOverlay.hidden = false;
@@ -395,12 +389,25 @@ document.addEventListener("change", event => {
     document.getElementById("publish-private-options").hidden = event.target.value !== "private";
   }
 });
-document.querySelectorAll("[data-publish-colour]").forEach(button => {
-  button.addEventListener("click", () => {
-    selectedPublishColour = button.dataset.publishColour;
-    document.querySelectorAll("[data-publish-colour]").forEach(option => option.classList.toggle("is-selected",option===button));
-    document.getElementById("publish-preview-card").style.setProperty("--publish-preview-colour",selectedPublishColour);
-  });
+let selectedPublishThumbnailFile = null;
+let selectedPublishThumbnailUrl = null;
+const publishThumbnailInput = document.getElementById("publish-thumbnail-input");
+publishThumbnailInput.addEventListener("change", () => {
+  const file = publishThumbnailInput.files?.[0] || null;
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    publishThumbnailInput.value = "";
+    return;
+  }
+  selectedPublishThumbnailFile = file;
+  if (selectedPublishThumbnailUrl) URL.revokeObjectURL(selectedPublishThumbnailUrl);
+  selectedPublishThumbnailUrl = URL.createObjectURL(file);
+  const image = document.getElementById("publish-thumbnail-image");
+  image.src = selectedPublishThumbnailUrl;
+  image.hidden = false;
+  document.getElementById("publish-thumbnail-placeholder").hidden = true;
+  document.getElementById("publish-thumbnail-copy").textContent = "Change image";
+  document.getElementById("publish-thumbnail-filename").textContent = file.name;
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !publishOverlay.hidden) closePublishWizard();
