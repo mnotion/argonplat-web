@@ -2785,3 +2785,37 @@ body.timer-paused .study-stopwatch-time {
   }
 }
 
+/* Refine the mobile composition: centre the timer in the open workspace and
+   move the task launcher out of the middle of the screen. */
+@media (max-width: 620px) {
+  body:not(.timer-focus) .study-stopwatch {
+    top: 59% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    transform: translate(-50%, -50%) !important;
+  }
+
+  body:not(.timer-focus) .study-stopwatch-time {
+    font-size: clamp(34px, 9vw, 42px) !important;
+  }
+
+  .task-list-card,
+  .task-list-card.is-collapsed {
+    top: auto !important;
+    right: auto !important;
+    bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+    left: 16px !important;
+    transform: none !important;
+  }
+
+  .task-list-card.is-expanded {
+    top: 50% !important;
+    right: 14px !important;
+    bottom: auto !important;
+    left: 14px !important;
+    transform: translateY(-50%) !important;
+  }
+}
