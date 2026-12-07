@@ -2553,6 +2553,8 @@ async function openFile(item) {
     if (!previewUrl) throw new Error("Backblaze did not return a preview URL.");
     if (downloadResult?.downloadUrl) {
       viewerDownload.href = downloadResult.downloadUrl;
+      viewerDownload.target = "_blank";
+      viewerDownload.rel = "noopener";
       viewerDownload.removeAttribute("download");
       viewerDownload.hidden = false;
     }
