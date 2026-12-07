@@ -3830,3 +3830,56 @@ html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
   .publish-step[data-publish-step="2"] { padding:16px 16px 20px !important; }
   .publish-thumbnail-picker { min-height:140px; }
 }
+
+
+/* Keep upload type visibly grouped with the access choices. */
+.publish-step[data-publish-step="1"] > .publish-upload-mode-field {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:relative !important;
+  width:min(100%,680px) !important;
+  max-width:680px;
+  margin:18px auto 0 !important;
+  flex:0 0 auto !important;
+}
+.publish-step[data-publish-step="1"] .publish-upload-mode-field h3 {
+  display:block !important;
+  margin:0 0 10px !important;
+  text-align:center !important;
+}
+.publish-step[data-publish-step="1"] .publish-upload-mode-field .publish-choice-grid {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  align-items:stretch;
+  gap:12px !important;
+}
+.publish-step[data-publish-step="1"] .publish-upload-mode-field .publish-choice {
+  display:flex !important;
+  width:auto !important;
+  max-width:none !important;
+  min-height:100px;
+  padding:15px 16px !important;
+  align-items:center;
+  justify-content:center;
+}
+.publish-step[data-publish-step="1"] .publish-upload-mode-field .publish-choice > span {
+  display:flex !important;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  text-align:center !important;
+}
+.publish-step[data-publish-step="1"] .publish-upload-mode-field .publish-choice small {
+  display:block !important;
+  white-space:normal;
+  line-height:1.45;
+}
+@media (max-width:640px) {
+  .publish-step[data-publish-step="1"] .publish-upload-mode-field .publish-choice-grid {
+    grid-template-columns:1fr !important;
+  }
+  .publish-step[data-publish-step="1"] .publish-upload-mode-field .publish-choice {
+    min-height:78px;
+  }
+}
