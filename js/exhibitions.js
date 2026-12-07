@@ -279,6 +279,8 @@ function renderPublishWizard() {
   publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
 }
 function openPublishWizard() {
+  publishFinish.textContent = "Publish";
+  publishFinish.disabled = false;
   publishStep = 0;
   selectedPublishBucket = null;
   document.getElementById("publish-preview-name").textContent = "Your bucket";
