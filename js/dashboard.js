@@ -957,7 +957,9 @@ function setupStudyStopwatch() {
       statusHint.classList.remove("visible");
     }
     const wasFocusMode = timeEl.dataset.focusMode === "true";
-    const isFocusMode = running || paused || Boolean(document.fullscreenElement);
+    // Fullscreen is a browser presentation state, not an active timer state.
+    // Keep the dashboard visible after Reset even while the browser remains fullscreen.
+    const isFocusMode = running || paused;
     document.body.classList.toggle("timer-running", running);
     document.body.classList.toggle("timer-paused", paused);
     document.body.classList.toggle("timer-idle", !running && !paused);
