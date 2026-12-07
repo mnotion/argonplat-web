@@ -3622,3 +3622,64 @@ html.dark-mode .publish-bucket-tile.is-selected {
     transition:none !important;
   }
 }
+
+
+/* Access step: centre the visibility choices and remove radio bullets. */
+.publish-step[data-publish-step="1"] {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:26px;
+  min-height:260px;
+  padding:26px 24px 32px;
+}
+.publish-step[data-publish-step="1"] > .publish-field {
+  width:min(100%,680px);
+  margin:0 auto;
+  text-align:center;
+}
+.publish-step[data-publish-step="1"] > .publish-field h3 {
+  text-align:center;
+  margin-bottom:14px;
+}
+.publish-step[data-publish-step="1"] .publish-choice-grid {
+  display:flex;
+  justify-content:center;
+  align-items:stretch;
+  gap:14px;
+  width:100%;
+  margin:0 auto;
+}
+.publish-step[data-publish-step="1"] .publish-choice {
+  flex:1 1 0;
+  max-width:330px;
+  min-width:0;
+  text-align:center;
+  justify-content:center;
+}
+.publish-step[data-publish-step="1"] .publish-choice input[type="radio"] {
+  position:absolute;
+  width:1px;
+  height:1px;
+  margin:0;
+  opacity:0;
+  pointer-events:none;
+}
+.publish-step[data-publish-step="1"] .publish-choice > span {
+  align-items:center;
+  text-align:center;
+}
+.publish-step[data-publish-step="1"] .publish-choice:focus-within {
+  outline:2px solid rgba(90,110,120,.45);
+  outline-offset:3px;
+}
+@media (max-width:640px) {
+  .publish-step[data-publish-step="1"] {
+    min-height:230px;
+    padding:20px 16px 26px;
+    gap:22px;
+  }
+  .publish-step[data-publish-step="1"] .publish-choice-grid { gap:8px; }
+  .publish-step[data-publish-step="1"] .publish-choice { padding:14px 9px; }
+}
