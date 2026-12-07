@@ -2664,3 +2664,13 @@ supabase.channel("coolanas-analytics-buckets-" + session.user.id)
     if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
       console.warn("Analytics bucket Realtime status:",status);
   });
+
+// Reveal the shared desktop navigation bar once the page is scrolled.
+const analyticsTopbar = document.querySelector(".site-topbar");
+if (analyticsTopbar) {
+  const updateAnalyticsTopbar = () => {
+    analyticsTopbar.classList.toggle("is-scrolled", window.scrollY > 12);
+  };
+  window.addEventListener("scroll", updateAnalyticsTopbar, {passive: true});
+  updateAnalyticsTopbar();
+}
