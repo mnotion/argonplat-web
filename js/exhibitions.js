@@ -139,6 +139,76 @@ let internalDragIds = [];
 let externalDragDepth = 0;
 let objectUrl = null;
 const main = document.querySelector("main");
+const bucketViewNodes = {
+  "my-stuff": document.getElementById("my-stuff-view"),
+  pairs: document.getElementById("pairs-view"),
+  shop: document.getElementById("shop-view"),
+  "get-edge": document.getElementById("get-edge-view")
+};
+let activeBucketView = "my-stuff";
+let sharedReturnView = "pairs";
+function setBucketView(view) {
+  if (!bucketViewNodes[view]) return;
+  if (view !== "my-stuff" && activeSharedBucket) {
+    activeSharedBucket = null;
+    items = ownedItems;
+    currentFolderId = exhibitionRootId;
+    renderItems();
+  }
+  activeBucketView = view;
+  for (const [key, node] of Object.entries(bucketViewNodes)) {
+    if (node) node.hidden = key !== view;
+  }
+  document.querySelectorAll("[data-bucket-view]").forEach(button => {
+    const active = button.dataset.bucketView === view;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  document.body.dataset.bucketView = view;
+  if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
+}
+document.addEventListener("click", event => {
+  const trigger = event.target.closest("[data-bucket-view]");
+  if (!trigger) return;
+  event.preventDefault();
+  setBucketView(trigger.dataset.bucketView);
+  if (trigger.closest(".profile-drawer")) closeProfileDrawer();
+});
+setBucketView("my-stuff");
+
+let activeShopFilter = null;
+const shopSearchInput = document.getElementById("shop-search");
+const shopEmptyTitle = document.getElementById("shop-empty-title");
+const shopEmptyDescription = document.getElementById("shop-empty-description");
+function updateShopEmptyState() {
+  const query = shopSearchInput?.value.trim() || "";
+  const filterLabel = activeShopFilter ? activeShopFilter[0].toUpperCase() + activeShopFilter.slice(1) : "";
+  shopEmptyTitle.textContent = query ? "No matching buckets" : "Nothing listed yet";
+  shopEmptyDescription.textContent = query
+    ? "There are no shop listings matching “" + query + "” yet."
+    : filterLabel
+      ? "There are no " + filterLabel.toLowerCase() + " bucket listings yet."
+      : "Buckets will appear here when they are available in the shop.";
+}
+shopSearchInput?.addEventListener("input", updateShopEmptyState);
+document.querySelectorAll("[data-shop-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    const next = button.dataset.shopFilter;
+    activeShopFilter = activeShopFilter === next ? null : next;
+    document.querySelectorAll("[data-shop-filter]").forEach(option => {
+      const active = option.dataset.shopFilter === activeShopFilter;
+      option.classList.toggle("is-active", active);
+      option.setAttribute("aria-pressed", String(active));
+    });
+    updateShopEmptyState();
+  });
+});
+document.getElementById("shop-code-button")?.addEventListener("click", () => {
+  const notice = document.getElementById("shop-code-notice");
+  notice.hidden = !notice.hidden;
+});
+updateShopEmptyState();
+
 const DOUBLE_TAP_WINDOW = 450;
 const DOUBLE_TAP_DISTANCE = 36;
 const GESTURE_MOVE_THRESHOLD = 7;
@@ -1462,7 +1532,6 @@ function renderItems() {
   const folder = items.find(item => item.id === currentFolderId);
   const isExhibitionsHome = !!exhibitionRootId && currentFolderId === exhibitionRootId;
   document.getElementById("exhibitions-header").hidden = !isExhibitionsHome;
-  document.getElementById("shared-buckets").hidden = !isExhibitionsHome;
   toolbar.hidden = !currentFolderId || isExhibitionsHome;
   currentFolder.textContent = activeSharedBucket ?
       ((folder?.name || activeSharedBucket.name) + " · Shared by " +
@@ -1649,12 +1718,14 @@ function openFolder(id) {
   renderItems();
 }
 async function openSharedBucket(bucket) {
+  sharedReturnView = activeBucketView === "pairs" ? "pairs" : activeBucketView;
   activeSharedBucket = {
     id: bucket.id,
     name: bucket.name,
     ownerUsername: bucket.ownerUsername || "Coolanas user",
     permission: bucket.permission || "view_download"
   };
+  setBucketView("my-stuff");
   currentFolderId = bucket.id;
   searchQuery = "";
   clearSelection();
@@ -1682,6 +1753,7 @@ document.getElementById("back-folder").addEventListener("click", () => {
     activeSharedBucket = null;
     items = ownedItems;
     currentFolderId = exhibitionRootId;
+    setBucketView(sharedReturnView || "pairs");
   } else {
     currentFolderId = items.find(item => item.id === currentFolderId)?.parent_id ||
         activeSharedBucket?.id || null;
@@ -1777,7 +1849,7 @@ async function refreshSharedBuckets({force = false, cacheOnly = false, silent = 
       status.className = "shared-bucket-owner-status";
       status.textContent = "You shared this";
       open.append(svg, name, status);
-      open.addEventListener("click", () => openFolder(bucket.id));
+      open.addEventListener("click", () => { setBucketView("my-stuff"); openFolder(bucket.id); });
       const wrap = document.createElement("div");
       wrap.className = "shared-bucket-manage-wrap";
       const manage = document.createElement("button");
@@ -2095,7 +2167,7 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
   // Always resolve the storage heading, even when a silent refresh returns
   // the same empty result as the initial state.
   document.getElementById("bucket-title").textContent =
-      "Bucket • " + formatStorage(exhibitionTotalBytes);
+      "My Stuff • " + formatStorage(exhibitionTotalBytes);
   document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
   if (previousSignature !== nextSignature && !activeSharedBucket) renderItems();
 }
@@ -2619,7 +2691,7 @@ if (hasWorkspaceCache) {
   workspaceCacheTimestamp = Number(startupCache.savedAt) || Date.now();
   metadataCacheTimestamp = Number(startupCache.metadataSavedAt) || 0;
   document.getElementById("bucket-title").textContent =
-      "Bucket • " + formatStorage(exhibitionTotalBytes);
+      "My Stuff • " + formatStorage(exhibitionTotalBytes);
   document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
   renderItems();
   void refreshSharedBuckets({cacheOnly: true, silent: true});
@@ -2663,7 +2735,7 @@ async function reconcileBucketWorkspace() {
     } catch (error) {
       console.warn("Bucket storage total could not be refreshed:", error.message);
       document.getElementById("bucket-title").textContent =
-          "Bucket • " + formatStorage(exhibitionTotalBytes);
+          "My Stuff • " + formatStorage(exhibitionTotalBytes);
     }
   } else {
     document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
