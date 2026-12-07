@@ -3096,3 +3096,28 @@ body.timer-paused .study-stopwatch-time {
     line-height: 1.15 !important;
   }
 }
+
+/* Hard-size mobile subject chips: global button minimum dimensions must not
+   inflate the pills. Keep the add-subject control on its own existing size. */
+@media (max-width: 620px) {
+  body #study-subjects > button.study-subject {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 38vw !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 11px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    font-weight: 400 !important;
+    border-width: 1px !important;
+    border-radius: 999px !important;
+  }
+}
