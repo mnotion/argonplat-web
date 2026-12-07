@@ -3121,3 +3121,9 @@ body.timer-paused .study-stopwatch-time {
     border-radius: 999px !important;
   }
 }
+
+/* Desktop: hide the browser scrollbar without disabling page scrolling. */
+@media (min-width: 641px) {
+  html, body { scrollbar-width: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+}
