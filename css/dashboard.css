@@ -2651,3 +2651,137 @@ body.timer-paused .study-stopwatch-time {
   .study-stopwatch-time {transition:none!important}
   .study-stopwatch-time.timer-inflate {animation:none!important}
 }
+
+/* Mobile dashboard layout: keep the timer in the visible viewport even though
+   setupStudyStopwatch moves it out of <main> for focus-mode stacking. */
+@media (max-width: 620px) {
+  html,
+  body {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  main {
+    display: flow-root;
+    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: calc(100dvh - 62px);
+    margin: 0;
+    padding: 18px 14px calc(112px + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .study-subjects,
+  body.timer-paused #study-subjects,
+  body.timer-running #study-subjects {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    transform: none !important;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    max-width: 460px;
+    margin: 22px auto 0;
+  }
+
+  .study-subject {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+
+  .study-subject-add {
+    margin: 2px calc(50% - 15px) 0;
+  }
+
+  /* In normal mobile browsing the timer must not sit after the page content. */
+  body:not(.timer-focus) .study-stopwatch {
+    position: fixed !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+    left: 50% !important;
+    width: min(380px, calc(100vw - 32px)) !important;
+    min-width: 0 !important;
+    height: clamp(42px, 10vw, 48px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: translateX(-50%) !important;
+    z-index: 999999 !important;
+  }
+
+  body:not(.timer-focus) .study-stopwatch-time {
+    font-size: clamp(30px, 8vw, 38px) !important;
+    line-height: 1.1 !important;
+  }
+
+  /* Running, paused, and actual fullscreen focus mode keep the timer centred. */
+  body.timer-focus .study-stopwatch {
+    position: fixed !important;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    width: 96vw !important;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
+  }
+
+  /* The collapsed task-list control is a deliberate left-edge floating action.
+     Expanding it opens a bounded sheet without shifting the dashboard layout. */
+  .task-list-card {
+    position: fixed !important;
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 14px !important;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    margin: 0 !important;
+    padding: 6px !important;
+    transform: translateY(-50%) !important;
+    z-index: 120;
+  }
+
+  .task-list-card.is-collapsed {
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    padding: 6px !important;
+    overflow: hidden;
+  }
+
+  .task-list-card.is-expanded {
+    top: 50% !important;
+    right: 14px !important;
+    bottom: auto !important;
+    left: 14px !important;
+    width: min(360px, calc(100vw - 28px)) !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: min(72dvh, 640px) !important;
+    margin: 0 !important;
+    padding: 15px !important;
+    overflow: auto !important;
+    transform: translateY(-50%) !important;
+    z-index: 1000;
+  }
+
+  .task-list-card.is-expanded .task-items {
+    max-height: min(38dvh, 320px);
+    overflow: auto;
+  }
+}
+
