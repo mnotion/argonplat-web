@@ -21,8 +21,40 @@ function applyTheme(mode = window.CoolanasTheme?.get() || "light") {
   document.documentElement.dataset.theme = mode;
 }
 applyTheme();
-const {data: {session}, error: sessionError} = await supabase.auth.getSession();
-if (sessionError || !session?.user) {
+function readCachedAnalyticsSession() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("sb-nacwftrsdpglzrhasmit-auth-token") || "null");
+    const cached = stored?.currentSession || stored?.session || stored;
+    return cached?.user?.id ? cached : null;
+  } catch {
+    return null;
+  }
+}
+async function getAnalyticsSession() {
+  const cached = readCachedAnalyticsSession();
+  if (cached) {
+    // Use the authenticated local session to paint the page immediately.
+    // Refresh through Supabase in the background so a stale auth lock cannot
+    // keep navigation trapped behind the loading screen.
+    supabase.auth.getSession().then(({error}) => {
+      if (error) console.warn("Analytics session refresh deferred:", error.message);
+    }).catch(error => console.warn("Analytics session refresh deferred:", error));
+    return cached;
+  }
+  const result = await Promise.race([
+    supabase.auth.getSession(),
+    new Promise((_, reject) => window.setTimeout(() => reject(new Error("Session check timed out.")), 7000))
+  ]);
+  if (result.error) throw result.error;
+  return result.data.session || null;
+}
+let session = null;
+try {
+  session = await getAnalyticsSession();
+} catch (error) {
+  console.error("Analytics session could not be restored:", error);
+}
+if (!session?.user) {
   location.replace("/");
   throw new Error("Sign in required.");
 }
