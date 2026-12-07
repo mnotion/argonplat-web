@@ -349,6 +349,15 @@ function renderPublishWizard({animate = false, direction = 1} = {}) {
   publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
 }
 function openPublishWizard() {
+  if (selectedPublishThumbnailUrl) URL.revokeObjectURL(selectedPublishThumbnailUrl);
+  selectedPublishThumbnailFile = null;
+  selectedPublishThumbnailUrl = null;
+  publishThumbnailInput.value = "";
+  document.getElementById("publish-thumbnail-image").hidden = true;
+  document.getElementById("publish-thumbnail-image").removeAttribute("src");
+  document.getElementById("publish-thumbnail-placeholder").hidden = false;
+  document.getElementById("publish-thumbnail-copy").textContent = "Choose an image";
+  document.getElementById("publish-thumbnail-filename").textContent = "No thumbnail selected";
   publishFinish.textContent = "Publish";
   publishFinish.disabled = false;
   publishStep = 0;
