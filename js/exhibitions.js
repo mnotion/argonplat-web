@@ -364,6 +364,7 @@ function openPublishWizard() {
   selectedPublishBucket = null;
   document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
   document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
+  document.querySelector('input[name="publish-upload-mode"][value="one-time"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
   renderPublishBuckets();
   renderPublishWizard();
