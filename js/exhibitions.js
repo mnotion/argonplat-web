@@ -264,41 +264,76 @@ function renderPublishBuckets() {
   }
 }
 function renderPublishWizard({animate = false, direction = 1} = {}) {
-  const sections = [...document.querySelectorAll("[data-publish-step]")];
+  const sections = [...publishStepsViewport.querySelectorAll("[data-publish-step]")];
   const previousStep = Number(publishStepsViewport.dataset.activeStep ?? publishStep);
   const previous = sections.find(section => Number(section.dataset.publishStep) === previousStep);
   const current = sections.find(section => Number(section.dataset.publishStep) === publishStep);
-  if (animate && previous && current && previous !== current) {
-    const startHeight = publishStepsViewport.getBoundingClientRect().height;
-    publishStepsViewport.style.height = startHeight + "px";
-    current.hidden = false;
-    current.classList.remove("is-active","is-entering","is-entering-back","is-leaving","is-leaving-back");
-    previous.classList.remove("is-active","is-entering","is-entering-back","is-leaving","is-leaving-back");
-    current.classList.add(direction > 0 ? "is-entering" : "is-entering-back");
-    previous.classList.add(direction > 0 ? "is-leaving" : "is-leaving-back");
-    publishStepsViewport.offsetHeight;
-    requestAnimationFrame(() => {
-      current.classList.remove("is-entering","is-entering-back");
-      current.classList.add("is-active");
-      const targetHeight = Math.min(current.scrollHeight, Math.max(220, window.innerHeight - 210));
-      publishStepsViewport.style.height = targetHeight + "px";
-    });
-    window.setTimeout(() => {
-      previous.hidden = true;
-      previous.classList.remove("is-leaving","is-leaving-back");
-      publishStepsViewport.style.height = "auto";
-      publishStepsViewport.dataset.activeStep = String(publishStep);
-    }, 280);
-  } else {
+
+  const showImmediately = () => {
     sections.forEach(section => {
       const active = Number(section.dataset.publishStep) === publishStep;
+      section.getAnimations().forEach(animation => animation.cancel());
       section.hidden = !active;
-      section.classList.toggle("is-active",active);
+      section.style.position = "";
+      section.style.inset = "";
+      section.style.width = "";
+      section.style.transform = "";
+      section.style.opacity = "";
+      section.classList.toggle("is-active", active);
       section.classList.remove("is-entering","is-entering-back","is-leaving","is-leaving-back");
     });
     publishStepsViewport.style.height = "auto";
     publishStepsViewport.dataset.activeStep = String(publishStep);
+  };
+
+  if (animate && previous && current && previous !== current &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      typeof current.animate === "function") {
+    sections.forEach(section => section.getAnimations().forEach(animation => animation.cancel()));
+    const startHeight = publishStepsViewport.getBoundingClientRect().height;
+    current.hidden = false;
+    current.style.position = "absolute";
+    current.style.inset = "0 auto auto 0";
+    current.style.width = "100%";
+    previous.style.position = "absolute";
+    previous.style.inset = "0 auto auto 0";
+    previous.style.width = "100%";
+    publishStepsViewport.style.height = startHeight + "px";
+    const targetHeight = Math.min(current.scrollHeight, Math.max(220, window.innerHeight - 210));
+    const distance = 54;
+    const incomingFrom = direction > 0 ? distance : -distance;
+    const outgoingTo = direction > 0 ? -distance : distance;
+    const timing = {duration: 380, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both"};
+    const incomingAnimation = current.animate([
+      {transform: "translate3d(" + incomingFrom + "px,0,0)", opacity: 0},
+      {transform: "translate3d(0,0,0)", opacity: 1}
+    ], timing);
+    const outgoingAnimation = previous.animate([
+      {transform: "translate3d(0,0,0)", opacity: 1},
+      {transform: "translate3d(" + outgoingTo + "px,0,0)", opacity: 0}
+    ], timing);
+    publishStepsViewport.animate([
+      {height: startHeight + "px"},
+      {height: targetHeight + "px"}
+    ], {duration: 300, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both"});
+    Promise.allSettled([incomingAnimation.finished, outgoingAnimation.finished]).then(() => {
+      previous.hidden = true;
+      sections.forEach(section => {
+        section.style.position = "";
+        section.style.inset = "";
+        section.style.width = "";
+        section.style.transform = "";
+        section.style.opacity = "";
+        section.classList.toggle("is-active", section === current);
+      });
+      publishStepsViewport.getAnimations().forEach(animation => animation.cancel());
+      publishStepsViewport.style.height = "auto";
+      publishStepsViewport.dataset.activeStep = String(publishStep);
+    });
+  } else {
+    showImmediately();
   }
+
   publishTitle.textContent = publishStepTitles[publishStep];
   publishBack.hidden = publishStep === 0;
   publishNext.hidden = publishStep === 3;
