@@ -313,7 +313,6 @@ publishNext.addEventListener("click", () => {
 publishFinish.addEventListener("click", () => {
   publishFinish.textContent = "Not connected yet";
   publishFinish.disabled = true;
-  publishDescription.textContent = "This is a UI preview. Your choices have not been saved and the bucket has not been published.";
 });
 document.addEventListener("change", event => {
   if (event.target.name === "publish-visibility") {
