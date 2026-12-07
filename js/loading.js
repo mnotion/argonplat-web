@@ -5,6 +5,7 @@
   let startupFallbackTimer = null;
   let nextToken = 0;
   const activeLoads = new Map();
+  const activeLoadTimers = new Map();
 
   function getElements() {
     if (!overlay) overlay = document.getElementById("argon-sync-screen");
@@ -111,6 +112,9 @@
   function end(token) {
     if (token == null) return;
     activeLoads.delete(token);
+    const timer = activeLoadTimers.get(token);
+    if (timer !== undefined) window.clearTimeout(timer);
+    activeLoadTimers.delete(token);
     render();
     if (activeLoads.size === 0) revealPageElements();
   }
@@ -132,7 +136,7 @@
       startupHold = false;
       startupFallbackTimer = null;
       render();
-    }, 20000);
+    }, 9000);
   }
 
   document.addEventListener("click", event => {
