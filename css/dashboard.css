@@ -2912,3 +2912,18 @@ body.timer-paused .study-stopwatch-time {
     overflow: auto !important;
   }
 }
+
+/* Centre the timer + subject selector as one visual group on narrow screens.
+   Both elements move together; navigation and task launcher stay anchored. */
+@media (max-width: 620px) {
+  body:not(.timer-focus) .study-stopwatch,
+  body.timer-focus .study-stopwatch {
+    top: 42% !important;
+  }
+
+  .study-subjects,
+  body.timer-running #study-subjects,
+  body.timer-paused #study-subjects {
+    top: 55% !important;
+  }
+}
