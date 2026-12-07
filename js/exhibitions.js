@@ -222,19 +222,23 @@ function publishBucketName(bucket) {
   return bucket?.name || bucket?.title || "Untitled bucket";
 }
 function renderPublishBuckets() {
-  const records = Array.isArray(exhibitionRecords) ? exhibitionRecords : [];
-  const fallback = records.length ? records : (ownedItems || [])
-    .filter(item => item.item_type === "folder" && item.parent_id === exhibitionRootId)
-    .map(item => ({id:item.id,name:item.name}));
+  // Use the exact owned folder records that My Stuff renders so saved
+  // colours and the visible bucket ordering stay in sync.
+  const source = (ownedItems || []).filter(item =>
+    item.item_type === "folder" && item.parent_id === exhibitionRootId);
+  const buckets = source.length ? [...source].sort((a,b) =>
+    (Number(a.sort_order || 0) - Number(b.sort_order || 0)) ||
+    a.name.localeCompare(b.name)) :
+    [...(Array.isArray(exhibitionRecords) ? exhibitionRecords : [])];
   publishBucketGrid.replaceChildren();
-  if (!fallback.length) {
+  if (!buckets.length) {
     const empty = document.createElement("p");
     empty.className = "publish-bucket-empty";
     empty.textContent = "You don't have any buckets to publish yet. Create one in My Stuff first.";
     publishBucketGrid.append(empty);
     return;
   }
-  for (const bucket of fallback) {
+  for (const bucket of buckets) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.className = "publish-bucket-tile";
@@ -242,6 +246,8 @@ function renderPublishBuckets() {
     tile.setAttribute("aria-pressed", String(bucket.id === selectedPublishBucket));
     tile.classList.toggle("is-selected", bucket.id === selectedPublishBucket);
     tile.innerHTML = bucketSvg + "<span></span>";
+    const icon = tile.querySelector("svg");
+    if (bucket.folder_color) icon.style.color = bucket.folder_color;
     tile.querySelector("span").textContent = publishBucketName(bucket);
     tile.addEventListener("click", () => {
       selectedPublishBucket = bucket.id;
