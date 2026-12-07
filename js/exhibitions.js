@@ -2539,47 +2539,38 @@ async function openFile(item) {
   const viewerDownload = document.getElementById("viewer-download");
   viewerDownload.hidden = true;
   viewerDownload.removeAttribute("href");
+  viewerDownload.removeAttribute("download");
   const downloadAllowed = !activeSharedBucket || activeSharedBucket.permission !== "view";
   try {
-    const result = await filesAction(downloadAllowed ? "download" : "file_preview", {id: item.id});
-    const response = await fetch(result.downloadUrl);
-    if (!response.ok) throw new Error("Backblaze download failed (" + response.status + ").");
-    const data = await response.blob();
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(data);
-    if (downloadAllowed) {
-      viewerDownload.href = objectUrl;
-      viewerDownload.download = item.name;
+    // Keep file bytes on Backblaze. Fetching a signed URL as a Blob requires
+    // B2 CORS to be configured for every browser origin; rendering the signed
+    // inline URL directly avoids that cross-origin fetch entirely.
+    const [previewResult, downloadResult] = await Promise.all([
+      filesAction("file_preview", {id: item.id}),
+      downloadAllowed ? filesAction("download", {id: item.id}) : Promise.resolve(null)
+    ]);
+    const previewUrl = previewResult?.downloadUrl;
+    if (!previewUrl) throw new Error("Backblaze did not return a preview URL.");
+    if (downloadResult?.downloadUrl) {
+      viewerDownload.href = downloadResult.downloadUrl;
+      viewerDownload.removeAttribute("download");
       viewerDownload.hidden = false;
     }
     viewerContent.replaceChildren();
-    if (data.type.startsWith("image/")) {
+    if (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
       const img = document.createElement("img");
-      img.src = objectUrl;
+      img.alt = item.name;
+      img.src = previewUrl;
       viewerContent.append(img);
-    } else if (data.type === "application/pdf") {
-      const frame = document.createElement("iframe");
-      frame.src = objectUrl;
-      viewerContent.append(frame);
-    } else if (
-        data.type.startsWith("text/") ||
-        /\.(txt|md|json|js|css|html|xml|csv|log)$/i.test(item.name)) {
-      viewerContent.textContent = await data.text();
     } else {
-      const message = document.createElement("p");
-      message.textContent = "Preview is unavailable for this file type.";
-      if (downloadAllowed) {
-        const download = document.createElement("a");
-        download.href = objectUrl;
-        download.download = item.name;
-        download.textContent = "Download file";
-        viewerContent.replaceChildren(message, download);
-      } else {
-        viewerContent.replaceChildren(message);
-      }
+      const frame = document.createElement("iframe");
+      frame.title = item.name;
+      frame.src = previewUrl;
+      frame.referrerPolicy = "no-referrer";
+      viewerContent.append(frame);
     }
   } catch (error) {
-    viewerContent.textContent = error.message;
+    viewerContent.textContent = error.message || "Could not load this file from Backblaze.";
   }
 }
 function closeViewer() {
