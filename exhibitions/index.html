@@ -7,9 +7,9 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>Bucket · mnotion</title>
+  <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=sticky-scroll-nav-2">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=bucket-nav-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -72,13 +72,15 @@
   </div>
 
 
-  <header class="site-topbar">
-  <span class="site-topbar-spacer" aria-hidden="true"></span>
-  <nav class="site-navigation" aria-label="Main navigation">
-    <a href="/dashboard/" data-nav="home">Home</a>
-    <a href="/exhibitions/" data-nav="bucket" aria-current="page">Bucket</a>
-    <a href="/analytics/" data-nav="analytics">Analytics</a>
-
+  <header class="site-topbar bucket-topbar">
+  <nav class="bucket-nav bucket-nav-left" aria-label="Explore">
+    <button class="bucket-nav-link" type="button" data-bucket-view="shop">Shop</button>
+    <button class="bucket-nav-link" type="button" data-bucket-view="pairs">Pairs</button>
+  </nav>
+  <span class="bucket-topbar-spacer" aria-hidden="true"></span>
+  <nav class="bucket-nav bucket-nav-right" aria-label="Your space">
+    <button class="bucket-nav-link is-active" type="button" data-bucket-view="my-stuff" aria-current="page">My Stuff</button>
+    <button class="bucket-nav-link" type="button" data-bucket-view="get-edge">Get Edge</button>
   </nav>
   <div class="site-topbar-actions global-top-controls">
     <button id="mail-button" class="mail-button" type="button" aria-label="Open mail" aria-expanded="false" aria-controls="mail-popover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><path d="m4 7 8 6 8-6"></path></svg><span id="mail-unread-indicator" class="mail-unread-indicator" aria-hidden="true"></span></button>
@@ -90,10 +92,11 @@
   <div class="profile-backdrop" id="profile-backdrop" hidden></div>
   <aside class="profile-drawer" id="profile-drawer" aria-label="Account menu" aria-hidden="true">
     <div class="profile-drawer-head"><div class="profile-identity"><img id="drawer-avatar" alt="" hidden><span id="drawer-avatar-fallback">?</span><div><strong id="profile-name">Account</strong><small id="profile-email"></small></div></div><button class="close-button" id="profile-close" type="button" aria-label="Close">×</button></div>
-    <nav class="site-navigation profile-drawer-navigation" aria-label="Main navigation">
-      <a href="/dashboard/" data-nav="home">Home</a>
-      <a href="/exhibitions/" data-nav="bucket" aria-current="page">Bucket</a>
-      <a href="/analytics/" data-nav="analytics">Analytics</a>
+    <nav class="site-navigation profile-drawer-navigation bucket-drawer-navigation" aria-label="Bucket navigation">
+      <button class="bucket-nav-link" type="button" data-bucket-view="shop">Shop</button>
+      <button class="bucket-nav-link" type="button" data-bucket-view="pairs">Pairs</button>
+      <button class="bucket-nav-link is-active" type="button" data-bucket-view="my-stuff" aria-current="page">My Stuff</button>
+      <button class="bucket-nav-link" type="button" data-bucket-view="get-edge">Get Edge</button>
     </nav>
     <nav class="analytics-profile-actions profile-actions">
       <button id="change-pfp" type="button">Change profile picture</button>
@@ -104,14 +107,60 @@
     </nav><input id="profile-picture-input" type="file" accept="image/*" hidden>
   </aside>
 
-  <main aria-label="Bucket">
+  <section class="bucket-view" id="my-stuff-view" aria-label="My Stuff">\n  <main aria-label="My Stuff">
     <input id="file-picker" type="file" multiple style="position:fixed;left:-10000px;width:1px;height:1px;opacity:0">
     <input id="folder-picker" type="file" webkitdirectory multiple style="position:fixed;left:-10000px;width:1px;height:1px;opacity:0">
-    <section class="exhibitions-header" id="exhibitions-header"><div><h1 id="bucket-title">Bucket • Calculating storage…</h1></div><form id="exhibition-create-form"><input id="exhibition-name" type="text" maxlength="180" placeholder="e.g. Maths" aria-label="Exhibition name" required><button type="submit" id="exhibition-create-button">Add bucket</button></form><p class="exhibition-error" id="exhibition-error" role="status"></p></section>
+    <section class="exhibitions-header" id="exhibitions-header"><div><h1 id="bucket-title">My Stuff • Calculating storage…</h1></div><form id="exhibition-create-form"><input id="exhibition-name" type="text" maxlength="180" placeholder="e.g. Maths" aria-label="Exhibition name" required><button type="submit" id="exhibition-create-button">Add bucket</button></form><p class="exhibition-error" id="exhibition-error" role="status"></p></section>
     <div class="files-toolbar" id="files-toolbar" hidden><button class="crumb-button" id="back-folder" type="button">← Back</button><span class="crumb-current" id="current-folder"></span></div>
     <div class="files-list" id="files-list" role="list" aria-label="Files and folders"></div>
-    <section class="shared-buckets" id="shared-buckets" hidden aria-labelledby="shared-buckets-title"><div class="shared-buckets-divider"></div><h2 id="shared-buckets-title">Shared buckets</h2><h3 class="shared-buckets-subtitle">Shared with you</h3><div class="shared-buckets-grid" id="shared-buckets-list"><p class="shared-bucket-empty">Loading shared buckets…</p></div><h3 class="shared-buckets-subtitle" id="shared-by-you-title" hidden>Shared by you</h3><div class="shared-buckets-grid" id="shared-by-you-list"></div><p class="shared-buckets-feedback" id="shared-buckets-feedback" role="status" aria-live="polite"></p></section>
   </main>
+</section>
+
+<section class="bucket-view bucket-pairs-view" id="pairs-view" hidden aria-label="Pairs">
+  <section class="shared-buckets" id="shared-buckets" aria-labelledby="shared-buckets-title">
+    <div class="shared-buckets-divider"></div>
+    <h1 id="shared-buckets-title">Pairs</h1>
+    <h2 class="shared-buckets-subtitle">Shared with you</h2>
+    <div class="shared-buckets-grid" id="shared-buckets-list"><p class="shared-bucket-empty">Loading shared buckets…</p></div>
+    <h2 class="shared-buckets-subtitle" id="shared-by-you-title" hidden>Shared by you</h2>
+    <div class="shared-buckets-grid" id="shared-by-you-list"></div>
+    <p class="shared-buckets-feedback" id="shared-buckets-feedback" role="status" aria-live="polite"></p>
+  </section>
+</section>
+
+<section class="bucket-view bucket-shop-view" id="shop-view" hidden aria-label="Shop">
+  <div class="shop-layout">
+    <aside class="shop-sidebar" aria-label="Shop categories">
+      <p class="shop-sidebar-label">Browse</p>
+      <button type="button" class="shop-filter-option" data-shop-filter="singles" aria-pressed="false">Singles</button>
+      <button type="button" class="shop-filter-option" data-shop-filter="free" aria-pressed="false">Free</button>
+      <button type="button" class="shop-filter-option" data-shop-filter="paid" aria-pressed="false">Paid</button>
+    </aside>
+    <div class="shop-main">
+      <div class="shop-toolbar">
+        <label class="visually-hidden" for="shop-search">Search buckets</label>
+        <input id="shop-search" type="search" placeholder="Search buckets…" autocomplete="off">
+        <button id="shop-code-button" type="button">Code</button>
+      </div>
+      <p class="shop-code-notice" id="shop-code-notice" hidden>Code redemption will be available here.</p>
+      <div class="shop-listings" id="shop-listings" role="region" aria-live="polite">
+        <div class="shop-empty-state">
+          <div class="shop-empty-icon" aria-hidden="true">▱</div>
+          <h2 id="shop-empty-title">Nothing listed yet</h2>
+          <p id="shop-empty-description">Buckets will appear here when they are available in the shop.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bucket-view bucket-get-edge-view" id="get-edge-view" hidden aria-label="Get Edge">
+  <div class="get-edge-placeholder">
+    <span class="get-edge-eyebrow">Coolanas</span>
+    <h1>Get Edge</h1>
+    <p>This space is reserved for Get Edge.</p>
+  </div>
+</section>
   <div class="drop-hint" id="drop-hint" hidden>Drop files or folders to add them</div>
   <div class="selection-marquee" id="selection-marquee" hidden></div>
   <div class="selection-actions" id="selection-actions" hidden>
@@ -182,6 +231,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=b2-preview-1"></script>
+  <script type="module" src="/js/exhibitions.js?v=bucket-nav-1"></script>
 </body>
 </html>
