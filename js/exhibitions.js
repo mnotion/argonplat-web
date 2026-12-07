@@ -278,6 +278,8 @@ function renderPublishWizard({animate = false, direction = 1} = {}) {
       section.style.width = "";
       section.style.transform = "";
       section.style.opacity = "";
+      section.style.visibility = "";
+      section.style.display = "";
       section.classList.toggle("is-active", active);
       section.classList.remove("is-entering","is-entering-back","is-leaving","is-leaving-back");
     });
@@ -318,13 +320,22 @@ function renderPublishWizard({animate = false, direction = 1} = {}) {
     Promise.allSettled([incomingAnimation.finished, outgoingAnimation.finished]).then(() => {
       previous.hidden = true;
       sections.forEach(section => {
+        section.getAnimations().forEach(animation => animation.cancel());
         section.style.position = "";
         section.style.inset = "";
         section.style.width = "";
         section.style.transform = "";
         section.style.opacity = "";
+        section.style.visibility = "";
+        section.style.display = "";
+        section.hidden = section !== current;
         section.classList.toggle("is-active", section === current);
       });
+      current.hidden = false;
+      current.style.display = publishStep === 1 ? "flex" : "block";
+      current.style.visibility = "visible";
+      current.style.opacity = "1";
+      current.style.transform = "none";
       publishStepsViewport.getAnimations().forEach(animation => animation.cancel());
       publishStepsViewport.style.height = "auto";
       publishStepsViewport.dataset.activeStep = String(publishStep);
