@@ -2055,10 +2055,7 @@ document.getElementById("profile-signout").addEventListener("click", async () =>
     alert(error.message);
   }
 });
-document.getElementById("change-account").addEventListener("click", async () => {
-  try {
-    await leaveAccount();
-  } catch (error) {
+} catch (error) {
     alert(error.message);
   }
 });
