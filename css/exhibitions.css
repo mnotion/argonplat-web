@@ -2708,3 +2708,24 @@ html.dark-mode .get-edge-placeholder p { color:#a2a8ad; }
   .bucket-nav-link { transition:none; }
   .shop-filter-option { transition:none; }
 }
+
+
+/* Keep the bucket-specific header layout stronger than the shared nav defaults. */
+header.site-topbar.bucket-topbar {
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+}
+@media (min-width:641px) {
+  header.site-topbar.bucket-topbar {
+    grid-template-columns:auto minmax(0,1fr) auto auto;
+  }
+}
+@media (max-width:640px) {
+  header.site-topbar.bucket-topbar {
+    min-height:96px;
+    padding:7px 10px;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:40px 40px;
+    align-content:center;
+    gap:4px 8px;
+  }
+}
