@@ -3015,3 +3015,35 @@ body.timer-paused .study-stopwatch-time {
     padding-top:14px !important;
   }
 }
+
+/* Idle mobile dashboard proportions.
+   Keep this separate from running, paused and fullscreen focus states. */
+@media (max-width: 620px) {
+  body:not(.timer-focus):not(.timer-paused):not(.timer-running) .study-stopwatch {
+    top: 44% !important;
+  }
+
+  body:not(.timer-focus):not(.timer-paused):not(.timer-running) .study-stopwatch-time {
+    font-size: clamp(60px, 14vw, 84px) !important;
+    line-height: 1 !important;
+    letter-spacing: -.035em !important;
+  }
+
+  body:not(.timer-focus):not(.timer-paused):not(.timer-running) #study-subjects {
+    top: 55% !important;
+    gap: 7px !important;
+  }
+
+  body:not(.timer-focus):not(.timer-paused):not(.timer-running) #study-subjects .study-subject {
+    font-size: 13px !important;
+    padding: 7px 12px !important;
+  }
+
+  body:not(.timer-focus):not(.timer-paused):not(.timer-running) #study-subjects .study-subject-add {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    margin-top: 1px !important;
+  }
+}
