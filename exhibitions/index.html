@@ -215,15 +215,11 @@
     </section>
   </div>
   <div class="publish-overlay" id="publish-overlay" hidden>
-    <section class="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-title" aria-describedby="publish-step-description">
+    <section class="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-title" >
       <header class="publish-modal-header">
         <h2 id="publish-title">Select a bucket to publish</h2>
         <button class="publish-close" id="publish-close" type="button" aria-label="Close publishing">×</button>
       </header>
-      <div class="publish-progress" aria-label="Publishing steps">
-        <span class="is-active" data-publish-progress="0"></span><span data-publish-progress="1"></span><span data-publish-progress="2"></span><span data-publish-progress="3"></span>
-      </div>
-      <p class="publish-step-description" id="publish-step-description">Choose one of your buckets to continue.</p>
       <div class="publish-step" data-publish-step="0">
         <div class="publish-bucket-grid" id="publish-bucket-grid"></div>
       </div>
@@ -325,6 +321,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=publish-wizard-2"></script>
+  <script type="module" src="/js/exhibitions.js?v=publish-wizard-3"></script>
 </body>
 </html>
