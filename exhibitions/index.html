@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-upload-mode-1">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-upload-mode-2">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -231,18 +231,18 @@
             <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Private / Code</strong><small>Keep it private or allow access with a code</small></span></label>
           </div>
         </div>
-        <div class="publish-field" id="publish-private-options" hidden>
-          <h3>Private access</h3>
-          <div class="publish-choice-grid">
-            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="only-me" checked><span><strong>Only me</strong><small>Only you can access this bucket</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
-          </div>
-        </div>
         <div class="publish-field publish-upload-mode-field">
           <h3>Upload type</h3>
           <div class="publish-choice-grid">
             <label class="publish-choice"><input type="radio" name="publish-upload-mode" value="live"><span><strong>Live upload</strong><small>Everyone always sees the latest version. Changes you make to this bucket are reflected for everyone with access.</small></span></label>
             <label class="publish-choice"><input type="radio" name="publish-upload-mode" value="one-time" checked><span><strong>One-time upload</strong><small>Share a fixed version. Changes you make to your bucket later won't change the version people received.</small></span></label>
+          </div>
+        </div>
+        <div class="publish-field" id="publish-private-options" hidden>
+          <h3>Private access</h3>
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="only-me" checked><span><strong>Only me</strong><small>Only you can access this bucket</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
           </div>
         </div>
       </div>
@@ -292,6 +292,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=publish-upload-mode-1"></script>
+  <script type="module" src="/js/exhibitions.js?v=publish-upload-mode-2"></script>
 </body>
 </html>
