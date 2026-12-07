@@ -2913,12 +2913,12 @@ body.timer-paused .study-stopwatch-time {
   }
 }
 
-/* Centre the timer + subject selector as one visual group on narrow screens.
-   Both elements move together; navigation and task launcher stay anchored. */
+/* Keep the stopwatch digits at the exact vertical and horizontal centre
+   in both distraction-free focus mode and the paused/reset screen. */
 @media (max-width: 620px) {
   body:not(.timer-focus) .study-stopwatch,
   body.timer-focus .study-stopwatch {
-    top: 42% !important;
+    top: 50% !important;
   }
 
   .study-subjects,
