@@ -2725,3 +2725,13 @@ supabase.channel("coolanas-bucket-workspace-" + user.id)
     if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
       console.warn("Bucket Realtime status:",status);
   });
+
+// Reveal the shared desktop navigation bar once the page is scrolled.
+const exhibitionsTopbar = document.querySelector(".site-topbar");
+if (exhibitionsTopbar) {
+  const updateExhibitionsTopbar = () => {
+    exhibitionsTopbar.classList.toggle("is-scrolled", window.scrollY > 12);
+  };
+  window.addEventListener("scroll", updateExhibitionsTopbar, {passive: true});
+  updateExhibitionsTopbar();
+}
