@@ -3557,3 +3557,68 @@ html.dark-mode .publish-bucket-tile.is-selected {
     padding:0 11px;
   }
 }
+
+
+/* Publish wizard step navigation slides horizontally between panels. */
+.publish-steps-viewport {
+  position:relative;
+  flex:1 1 auto;
+  min-height:0;
+  max-height:calc(100dvh - 210px);
+  overflow:hidden;
+  transition:height .26s cubic-bezier(.2,.75,.25,1);
+}
+.publish-steps-viewport > .publish-step {
+  box-sizing:border-box;
+  width:100%;
+  max-height:calc(100dvh - 210px);
+  overflow-y:auto;
+  opacity:0;
+  transform:translateX(34px);
+  transition:transform .26s cubic-bezier(.2,.75,.25,1),opacity .2s ease;
+  pointer-events:none;
+}
+.publish-steps-viewport > .publish-step.is-active {
+  position:relative;
+  inset:auto;
+  opacity:1;
+  transform:translateX(0);
+  pointer-events:auto;
+}
+.publish-steps-viewport > .publish-step.is-entering,
+.publish-steps-viewport > .publish-step.is-entering-back {
+  position:absolute;
+  inset:0 auto auto 0;
+  opacity:0;
+  pointer-events:none;
+}
+.publish-steps-viewport > .publish-step.is-entering-back {
+  transform:translateX(-34px);
+}
+.publish-steps-viewport > .publish-step.is-leaving,
+.publish-steps-viewport > .publish-step.is-leaving-back {
+  position:absolute;
+  inset:0 auto auto 0;
+  opacity:0;
+  pointer-events:none;
+}
+.publish-steps-viewport > .publish-step.is-leaving {
+  transform:translateX(-34px);
+}
+.publish-steps-viewport > .publish-step.is-leaving-back {
+  transform:translateX(34px);
+}
+@media (max-width:640px) {
+  .publish-steps-viewport {
+    max-height:calc(100dvh - 190px);
+  }
+  .publish-steps-viewport > .publish-step {
+    max-height:calc(100dvh - 190px);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .publish-steps-viewport,
+  .publish-steps-viewport > .publish-step {
+    transition:none !important;
+  }
+}
