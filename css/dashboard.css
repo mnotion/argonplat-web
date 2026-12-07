@@ -3075,3 +3075,24 @@ body.timer-paused .study-stopwatch-time {
     line-height: 1.2 !important;
   }
 }
+
+/* Mobile-specific final overrides: the earlier state selectors had higher
+   specificity and were still placing Reset below the timer. */
+@media (max-width: 620px) {
+  body.timer-paused .study-stopwatch-reset-option,
+  body.timer-focus .study-stopwatch-reset-option {
+    top: -44px !important;
+    min-width: 72px !important;
+    width: 72px !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+
+  body #study-subjects .study-subject {
+    font-size: 12px !important;
+    padding: 6px 10px !important;
+    line-height: 1.15 !important;
+  }
+}
