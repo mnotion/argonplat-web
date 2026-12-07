@@ -2916,8 +2916,10 @@ body.timer-paused .study-stopwatch-time {
 /* Keep the stopwatch digits at the exact vertical and horizontal centre
    in both distraction-free focus mode and the paused/reset screen. */
 @media (max-width: 620px) {
-  body:not(.timer-focus) .study-stopwatch,
-  body.timer-focus .study-stopwatch {
+  /* Only focus and pause screens use the centred timer position.
+     The idle/null dashboard keeps its own layout. */
+  body.timer-focus .study-stopwatch,
+  body.timer-paused .study-stopwatch {
     top: 50% !important;
   }
 
