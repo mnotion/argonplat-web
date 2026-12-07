@@ -148,3 +148,56 @@ html.dark-mode .site-navigation a:hover,html.dark-mode .site-navigation a[aria-c
 @media(prefers-reduced-motion:reduce) {
   .site-navigation a { transition:none; }
 }
+
+/* On mobile, keep primary page navigation tucked away until the profile
+   control is opened. It drops into view beneath the top controls. */
+@media (max-width:640px) {
+  .site-topbar {
+    z-index:89;
+  }
+
+  .site-navigation {
+    position:fixed;
+    top:calc(62px + env(safe-area-inset-top));
+    left:50%;
+    grid-column:auto;
+    display:flex;
+    width:max-content;
+    max-width:calc(100vw - 24px);
+    justify-content:center;
+    gap:6px;
+    padding:0;
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+    transform:translate(-50%,-14px);
+    transition:opacity .2s ease, transform .28s cubic-bezier(.2,.75,.25,1), visibility .2s;
+    z-index:152;
+  }
+
+  .site-navigation a {
+    min-height:40px;
+    padding:0 13px;
+    font-size:12px;
+  }
+
+  body.profile-nav-open .site-topbar {
+    z-index:151;
+  }
+
+  body.profile-nav-open .site-navigation {
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+    transform:translate(-50%,0);
+    transition:opacity .2s ease, transform .28s cubic-bezier(.2,.75,.25,1), visibility 0s;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  @media (max-width:640px) {
+    .site-navigation {
+      transition:none;
+    }
+  }
+}
