@@ -2819,3 +2819,96 @@ body.timer-paused .study-stopwatch-time {
     transform: translateY(-50%) !important;
   }
 }
+
+/* Final mobile hierarchy: timer first, subjects directly beneath it,
+   task list contained in a bottom sheet so it cannot cover the timer. */
+@media (max-width: 620px) {
+  body:not(.timer-focus) .study-stopwatch {
+    position: fixed !important;
+    top: 38% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    width: min(560px, calc(100vw - 20px)) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
+    z-index: 110 !important;
+  }
+
+  body:not(.timer-focus) .study-stopwatch-time {
+    width: 100% !important;
+    font-size: clamp(48px, 12.5vw, 68px) !important;
+    line-height: 1.05 !important;
+    letter-spacing: -.045em !important;
+  }
+
+  .study-subjects,
+  body.timer-paused #study-subjects,
+  body.timer-running #study-subjects {
+    position: fixed !important;
+    top: 51% !important;
+    right: 12px !important;
+    bottom: auto !important;
+    left: 12px !important;
+    width: auto !important;
+    max-width: 460px !important;
+    margin: 0 auto !important;
+    transform: translateY(-50%) !important;
+    justify-content: center !important;
+    align-content: flex-start !important;
+    z-index: 100 !important;
+  }
+
+  .study-subject { font-size: 15px !important; padding: 9px 15px !important; }
+  .study-subject-add { margin: 2px calc(50% - 15px) 0 !important; }
+
+  .task-list-card,
+  .task-list-card.is-collapsed {
+    top: auto !important;
+    right: auto !important;
+    bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+    left: 16px !important;
+    transform: none !important;
+    z-index: 120 !important;
+  }
+
+  .task-list-card.is-expanded {
+    position: fixed !important;
+    top: auto !important;
+    right: 12px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+    left: 12px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: min(36dvh, 390px) !important;
+    margin: 0 !important;
+    padding: 14px !important;
+    overflow: auto !important;
+    transform: none !important;
+    z-index: 1000 !important;
+    border-radius: 20px !important;
+    box-sizing: border-box !important;
+  }
+
+  .task-list-card.is-expanded .task-list-head { margin-bottom: 10px !important; }
+  .task-list-card.is-expanded .task-list-head h2 { font-size: 20px !important; }
+  .task-list-card.is-expanded .task-add-row { display: flex !important; gap: 8px !important; }
+  .task-list-card.is-expanded .task-add-input {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 48px !important;
+    font-size: 16px !important;
+  }
+  .task-list-card.is-expanded .task-add-button {
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .task-list-card.is-expanded .task-items {
+    max-height: min(17dvh, 180px) !important;
+    overflow: auto !important;
+  }
+}
