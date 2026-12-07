@@ -3741,3 +3741,92 @@ html.dark-mode .publish-bucket-tile.is-selected {
     padding:10px 16px 16px !important;
   }
 }
+
+
+/* Thumbnail-only customisation step. */
+.publish-step[data-publish-step="2"] {
+  padding:22px 28px 28px !important;
+}
+.publish-thumbnail-field {
+  width:min(100%,560px);
+  margin:0 auto !important;
+  text-align:center;
+}
+.publish-thumbnail-field h3 {
+  margin:0 0 7px;
+  font-size:15px;
+}
+.publish-thumbnail-help {
+  margin:0 0 18px;
+  color:#858e94;
+  font-size:12px;
+}
+.publish-thumbnail-input {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  opacity:0;
+  pointer-events:none;
+}
+.publish-thumbnail-picker {
+  width:min(100%,420px);
+  min-height:170px;
+  margin:0 auto;
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  border:1px dashed #c7cdd1;
+  border-radius:13px;
+  background:rgba(130,140,148,.045);
+  color:#59636a;
+  cursor:pointer;
+  transition:border-color .16s ease,background .16s ease;
+}
+.publish-thumbnail-picker:hover,
+.publish-thumbnail-input:focus-visible + .publish-thumbnail-picker {
+  border-color:#89959c;
+  background:rgba(130,140,148,.09);
+}
+.publish-thumbnail-placeholder {
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  background:rgba(130,140,148,.12);
+  font-size:26px;
+  line-height:1;
+}
+.publish-thumbnail-picker img {
+  display:block;
+  max-width:100%;
+  width:100%;
+  max-height:210px;
+  object-fit:contain;
+  border-radius:8px;
+}
+.publish-thumbnail-picker-copy {
+  font-size:12px;
+  font-weight:650;
+}
+.publish-thumbnail-filename {
+  margin:9px 0 0;
+  color:#8a9297;
+  font-size:11px;
+  overflow-wrap:anywhere;
+}
+html.dark-mode .publish-thumbnail-picker {
+  border-color:#515b62;
+  background:rgba(255,255,255,.035);
+  color:#e1e6e9;
+}
+html.dark-mode .publish-thumbnail-help,
+html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
+@media (max-width:640px) {
+  .publish-step[data-publish-step="2"] { padding:16px 16px 20px !important; }
+  .publish-thumbnail-picker { min-height:140px; }
+}
