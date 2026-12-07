@@ -32,6 +32,14 @@
     }
     const token = ++nextToken;
     activeLoads.set(token, String(label || "page").replace(/^Loading\s+/i, ""));
+    // A stalled module import or auth request must not trap navigation forever.
+    const timer = window.setTimeout(() => {
+      activeLoads.delete(token);
+      activeLoadTimers.delete(token);
+      render();
+      if (activeLoads.size === 0) revealPageElements();
+    }, 12000);
+    activeLoadTimers.set(token, timer);
     render();
     return token;
   }
