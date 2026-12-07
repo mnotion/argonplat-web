@@ -239,39 +239,7 @@
             <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
           </div>
         </div>
-        <div class="publish-field">
-          <h3>Category</h3>
-          <div class="publish-number-options" id="publish-category-options">
-            <button type="button" class="is-selected" data-publish-category="1">1</button><button type="button" data-publish-category="2">2</button><button type="button" data-publish-category="3">3</button><button type="button" data-publish-category="4">4</button><button type="button" data-publish-category="5">5</button>
-          </div>
-        </div>
-        <div class="publish-field">
-          <label for="publish-filters"><h3>Filters</h3></label>
-          <input class="publish-text-input" id="publish-filters" type="text" placeholder="Add filters, separated by commas">
-          <p class="publish-hint">Optional labels to help people find this bucket.</p>
-        </div>
-      </div>
       <div class="publish-step" data-publish-step="2" hidden>
-        <div class="publish-field">
-          <h3>Users with the bucket can</h3>
-          <div class="publish-choice-stack">
-            <label class="publish-choice"><input type="radio" name="publish-permission" value="view" checked><span><strong>View</strong><small>Open and view bucket contents</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-permission" value="view-download"><span><strong>View and download</strong><small>View and save files</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-permission" value="modify"><span><strong>View, download and modify</strong><small>View, save, add, edit and remove content</small></span></label>
-          </div>
-        </div>
-        <div class="publish-field">
-          <h3>Licensing preference</h3>
-          <div class="publish-choice-grid">
-            <label class="publish-choice"><input type="radio" name="publish-license" value="all-rights" checked><span><strong>All rights reserved</strong><small>Default draft preference</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-license" value="attribution"><span><strong>Attribution</strong><small>Credit the original creator</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-license" value="non-commercial"><span><strong>Non-commercial use</strong><small>Non-commercial use preference</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-license" value="custom"><span><strong>Custom terms</strong><small>Define terms later</small></span></label>
-          </div>
-          <p class="publish-legal-note">These are draft display preferences only. No licence is applied and no legal terms are being agreed to.</p>
-        </div>
-      </div>
-      <div class="publish-step" data-publish-step="3" hidden>
         <div class="publish-field">
           <h3>Choose a colour</h3>
           <div class="publish-colour-options" id="publish-colour-options">
@@ -289,7 +257,8 @@
         </div>
         <p class="publish-legal-note">Customisation is a preview only. Publishing and saving these settings are not connected yet.</p>
       </div>
-      </div>\n      <footer class="publish-modal-footer">
+      </div>
+      <footer class="publish-modal-footer">
         <button class="publish-back" id="publish-back" type="button" hidden>Back</button>
         <span class="publish-footer-spacer"></span>
         <button class="publish-next" id="publish-next" type="button" disabled>Next</button>
