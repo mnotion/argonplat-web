@@ -2726,12 +2726,17 @@ supabase.channel("coolanas-bucket-workspace-" + user.id)
       console.warn("Bucket Realtime status:",status);
   });
 
-// Reveal the shared desktop navigation bar once the page is scrolled.
+
+// On desktop, consolidate navigation and account controls into a fixed
+// top bar only after scrolling past the opening section.
 const exhibitionsTopbar = document.querySelector(".site-topbar");
 if (exhibitionsTopbar) {
   const updateExhibitionsTopbar = () => {
-    exhibitionsTopbar.classList.toggle("is-scrolled", window.scrollY > 12);
+    const active = window.innerWidth >= 641 && window.scrollY > 80;
+    exhibitionsTopbar.classList.toggle("is-scrolled", active);
+    document.body.classList.toggle("site-nav-scrolled", active);
   };
   window.addEventListener("scroll", updateExhibitionsTopbar, {passive: true});
+  window.addEventListener("resize", updateExhibitionsTopbar);
   updateExhibitionsTopbar();
 }
