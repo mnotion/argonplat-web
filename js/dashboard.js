@@ -1954,14 +1954,12 @@ function closeProfileDrawer() {
   profileDrawer.classList.remove("open");
   profileDrawer.setAttribute("aria-hidden", "true");
   profileButton.setAttribute("aria-expanded", "false");
-  document.body.classList.remove("profile-nav-open");
   profileBackdrop.hidden = true;
 }
 function openProfileDrawer() {
   profileDrawer.classList.add("open");
   profileDrawer.setAttribute("aria-hidden", "false");
   profileButton.setAttribute("aria-expanded", "true");
-  document.body.classList.add("profile-nav-open");
   profileBackdrop.hidden = false;
 }
 profileButton.addEventListener("click", openProfileDrawer);
