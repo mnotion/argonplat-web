@@ -3047,3 +3047,22 @@ body.timer-paused .study-stopwatch-time {
     margin-top: 1px !important;
   }
 }
+
+/* Final control placement: keep reset compact and directly above the digits
+   in idle, paused and fullscreen states on both mobile and desktop. */
+.study-stopwatch-reset-option {
+  top: -44px !important;
+  min-width: 72px !important;
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 620px) {
+  body:not(.timer-focus):not(.timer-paused):not(.timer-running) #study-subjects {
+    top: calc(55% + 10px) !important;
+  }
+}
