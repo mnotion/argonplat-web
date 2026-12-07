@@ -3683,3 +3683,61 @@ html.dark-mode .publish-bucket-tile.is-selected {
   .publish-step[data-publish-step="1"] .publish-choice-grid { gap:8px; }
   .publish-step[data-publish-step="1"] .publish-choice { padding:14px 9px; }
 }
+
+
+/* Compact publish panels: let each step size to its own content. */
+.publish-steps-viewport {
+  flex:0 1 auto !important;
+  height:auto;
+  min-height:0 !important;
+  max-height:calc(100dvh - 170px) !important;
+  overflow:hidden;
+}
+.publish-steps-viewport > .publish-step {
+  flex:0 0 auto;
+  min-height:0 !important;
+  max-height:calc(100dvh - 170px) !important;
+  box-sizing:border-box;
+  overflow-y:auto;
+}
+.publish-steps-viewport > .publish-step.is-active {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  transform:none !important;
+}
+.publish-steps-viewport > .publish-step[data-publish-step="1"].is-active {
+  display:flex !important;
+}
+.publish-step[data-publish-step="1"] {
+  min-height:0 !important;
+  padding:12px 24px 18px !important;
+  gap:18px !important;
+}
+.publish-step[data-publish-step="1"] > .publish-field {
+  margin:0 auto !important;
+}
+.publish-step[data-publish-step="2"] {
+  padding:12px 26px 20px !important;
+}
+.publish-step[data-publish-step="2"] .publish-preview-wrap {
+  margin-top:15px;
+}
+.publish-step[data-publish-step="2"] .publish-preview-card {
+  min-height:116px;
+}
+@media (max-width:640px) {
+  .publish-steps-viewport {
+    max-height:calc(100dvh - 145px) !important;
+  }
+  .publish-steps-viewport > .publish-step {
+    max-height:calc(100dvh - 145px) !important;
+  }
+  .publish-step[data-publish-step="1"] {
+    padding:10px 16px 16px !important;
+    gap:16px !important;
+  }
+  .publish-step[data-publish-step="2"] {
+    padding:10px 16px 16px !important;
+  }
+}
