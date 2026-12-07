@@ -2683,3 +2683,32 @@ html.dark-mode .analytics-mail-card.unread{background:#252f3d}
 html.dark-mode .analytics-profile-actions button{color:#eee}
 @media(max-width:600px){.analytics-account-controls{right:14px;top:10px}.analytics-profile-drawer{padding:20px}}
 @media(prefers-reduced-motion:reduce){.analytics-profile-drawer{transition:none}}
+
+/* Desktop scroll behaviour: keep the analytics controls together in a
+   compact sticky navigation bar once the page starts moving. */
+@media (min-width: 641px) {
+  html, body { scrollbar-width: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+  .site-topbar {
+    transition: background .2s ease, border-color .2s ease, box-shadow .2s ease,
+      min-height .2s ease, backdrop-filter .2s ease;
+  }
+  .site-topbar.is-scrolled {
+    min-height: 64px;
+    background: rgba(255,255,255,.88);
+    border-bottom: 1px solid rgba(20,25,35,.08);
+    box-shadow: 0 5px 22px rgba(20,25,35,.07);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+  html.dark-mode .site-topbar.is-scrolled {
+    background: rgba(30,30,30,.88);
+    border-bottom-color: rgba(255,255,255,.09);
+    box-shadow: 0 5px 22px rgba(0,0,0,.18);
+  }
+  .site-topbar.is-scrolled .analytics-account-controls {
+    top: 10px;
+    right: clamp(18px, 4vw, 56px);
+  }
+}
