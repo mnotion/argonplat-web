@@ -1,0 +1,459 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import {
+  CopyObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "npm:@aws-sdk/client-s3@3.1164.0";
+
+const allowedOrigins = new Set([
+  "https://argonplat.com",
+  "https://coolanas.com",
+]);
+
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : "https://argonplat.com",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+  "Content-Type": "application/json; charset=utf-8",
+});
+
+function json(status: number, body: Record<string, unknown>, origin: string | null) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders(origin) });
+}
+
+function cleanUuid(value: unknown): string | null {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+    ? value : null;
+}
+
+function cleanName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const result = value.trim();
+  if (!result || result.length > 180 || result === "." || result === ".." ||
+      /[\/\\\u0000-\u001f\u007f]/.test(result)) return null;
+  return result;
+}
+
+function token6(): string {
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
+}
+
+function snapshot20(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(20)), value => String(value % 10)).join("");
+}
+
+function suffix4(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const value = (((bytes[0] << 24) >>> 0) + (bytes[1] << 16) + (bytes[2] << 8) + bytes[3]) % 10000;
+  return String(value).padStart(4, "0");
+}
+
+function safeBucketSegment(value: string): string {
+  return value.normalize("NFKC")
+    .replace(/\s+/g, "_")
+    .replace(/[^\p{L}\p{N}._-]+/gu, "_")
+    .replace(/^[_\.]+|[_\.]+$/g, "")
+    .slice(0, 100) || "bucket";
+}
+
+function copySource(bucketName: string, key: string): string {
+  return "/" + bucketName + "/" + key.split("/").map(encodeURIComponent).join("/");
+}
+
+const hex = (bytes: ArrayBuffer) =>
+  Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+
+async function sha256(bytes: BufferSource): Promise<string> {
+  return hex(await crypto.subtle.digest("SHA-256", bytes));
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (origin && !allowedOrigins.has(origin)) return json(403, { error: "Origin not allowed." }, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return json(405, { error: "POST required." }, origin);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const keyId = Deno.env.get("B2_KEY_ID") ?? "";
+  const appKey = Deno.env.get("B2_APPLICATION_KEY") ?? "";
+  const b2Bucket = Deno.env.get("COOLANAS_FILES_B2_BUCKET") ?? "";
+  const endpoint = Deno.env.get("B2_ENDPOINT") ?? "";
+
+  if (![supabaseUrl, anonKey, serviceKey, keyId, appKey, b2Bucket, endpoint].every(Boolean)) {
+    return json(503, { error: "Bucket Shop storage is not fully configured." }, origin);
+  }
+
+  let endpointUrl: URL;
+  try {
+    endpointUrl = new URL(endpoint);
+  } catch {
+    return json(503, { error: "B2 endpoint is invalid." }, origin);
+  }
+  if (endpointUrl.protocol !== "https:" ||
+      endpointUrl.hostname !== "s3.eu-central-003.backblazeb2.com") {
+    return json(503, { error: "B2 endpoint does not match the configured region." }, origin);
+  }
+
+  const admin = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const s3 = new S3Client({
+    region: "eu-central-003",
+    endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId: keyId, secretAccessKey: appKey },
+  });
+
+  try {
+    const body = await req.json();
+    const action = typeof body?.action === "string" ? body.action : "";
+
+    // The catalog is deliberately public. All account-specific operations below
+    // require a separately verified Supabase access token.
+    if (action === "catalog") {
+      const { data, error } = await admin.from("coolanas_bucket_shop_publications")
+        .select("owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,metadata,created_at")
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return json(200, { listings: (data ?? []).map((row: any) => ({
+        ownerUit: row.owner_uit,
+        bID: "#" + row.bid,
+        type: row.publication_type,
+        snapshotId: row.snapshot_id?.trim() || null,
+        bucketName: row.bucket_name,
+        ownerUsername: row.owner_username,
+        metadata: row.metadata ?? {},
+        createdAt: row.created_at,
+      })) }, origin);
+    }
+
+    const authorization = req.headers.get("authorization") ?? "";
+    const accessToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!accessToken) return json(401, { error: "Sign-in required." }, origin);
+
+    const authClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: "Bearer " + accessToken } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(accessToken);
+    if (authError || !authData.user) return json(401, { error: "Your session is invalid. Sign in again." }, origin);
+    const userId = authData.user.id;
+
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("username,uit").eq("id", userId).single();
+    if (profileError || !profile) return json(409, { error: "Your account identity is not ready yet." }, origin);
+
+    if (action === "bootstrap") {
+      const { data: root, error: rootError } = await admin.from("coolanas_files")
+        .select("id").eq("owner_id", userId).eq("item_type", "folder")
+        .eq("name", "exhibitions").is("parent_id", null).maybeSingle();
+      if (rootError) throw rootError;
+
+      let bucketRows: any[] = [];
+      if (root?.id) {
+        const { data, error } = await admin.from("coolanas_files")
+          .select("id,name,created_at")
+          .eq("owner_id", userId).eq("parent_id", root.id).eq("item_type", "folder")
+          .order("created_at", { ascending: true });
+        if (error) throw error;
+        bucketRows = data ?? [];
+      }
+
+      const [{ data: identities, error: identityError }, { data: publications, error: publicationError }] =
+        await Promise.all([
+          admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_id", userId),
+          admin.from("coolanas_bucket_shop_publications")
+            .select("bucket_id,bid,publication_type,snapshot_id,status,created_at")
+            .eq("owner_id", userId).order("created_at", { ascending: false }),
+        ]);
+      if (identityError) throw identityError;
+      if (publicationError) throw publicationError;
+
+      const identityByBucket = new Map((identities ?? []).map((row: any) => [row.bucket_id, row.bid]));
+      const publicationsByBucket = new Map<string, any[]>();
+      for (const publication of publications ?? []) {
+        if (!publication.bucket_id) continue;
+        const existing = publicationsByBucket.get(publication.bucket_id) ?? [];
+        existing.push({
+          type: publication.publication_type,
+          snapshotId: publication.snapshot_id?.trim() || null,
+          status: publication.status,
+          createdAt: publication.created_at,
+        });
+        publicationsByBucket.set(publication.bucket_id, existing);
+      }
+
+      return json(200, {
+        profile: { username: profile.username, uit: profile.uit },
+        buckets: bucketRows.map((row: any) => ({
+          name: row.name,
+          bID: identityByBucket.has(row.id) ? "#" + identityByBucket.get(row.id) : null,
+          publications: publicationsByBucket.get(row.id) ?? [],
+        })),
+      }, origin);
+    }
+
+    if (action === "publish") {
+      const requestedBid = typeof body.bID === "string" ? body.bID.replace(/^#/, "") :
+        (typeof body.bid === "string" ? body.bid.replace(/^#/, "") : "");
+      if (!/^[A-Za-z0-9]{6}$/.test(requestedBid)) {
+        return json(400, { error: "A valid six-character bID is required." }, origin);
+      }
+      const publicationType = body.type;
+      if (publicationType !== "live" && publicationType !== "one-time") {
+        return json(400, { error: "Choose live or one-time publishing." }, origin);
+      }
+      const username = profile.username;
+      if (typeof username !== "string" || !username.trim()) {
+        return json(409, { error: "Choose a username before publishing a bucket." }, origin);
+      }
+
+      const { data: identity, error: identityError } = await admin.from("coolanas_bucket_identities")
+        .select("bucket_id,bid").eq("owner_id", userId).eq("bid", requestedBid).single();
+      if (identityError || !identity) return json(404, { error: "That bID is not assigned to one of your buckets." }, origin);
+
+      const { data: bucketRow, error: bucketError } = await admin.from("coolanas_files")
+        .select("id,owner_id,parent_id,name,item_type,storage_path")
+        .eq("id", identity.bucket_id).eq("owner_id", userId).eq("item_type", "folder").single();
+      if (bucketError || !bucketRow || typeof bucketRow.storage_path !== "string") {
+        return json(404, { error: "The source bucket could not be found." }, origin);
+      }
+      const { data: root, error: rootError } = await admin.from("coolanas_files")
+        .select("id").eq("id", bucketRow.parent_id).eq("owner_id", userId)
+        .eq("name", "exhibitions").is("parent_id", null).single();
+      if (rootError || !root) return json(409, { error: "Only top-level My Stuff buckets can be published." }, origin);
+
+      const bucketPrefix = bucketRow.storage_path.endsWith("/") ? bucketRow.storage_path : bucketRow.storage_path + "/";
+
+      if (publicationType === "live") {
+        const { data: existing, error: existingError } = await admin.from("coolanas_bucket_shop_publications")
+          .select("owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status")
+          .eq("owner_id", userId).eq("bucket_id", bucketRow.id)
+          .eq("publication_type", "live").eq("status", "published").maybeSingle();
+        if (existingError) throw existingError;
+        if (existing) {
+          return json(409, { error: "This bucket is already published live.", listing: {
+            bID: "#" + existing.bid, type: "live", bucketName: existing.bucket_name,
+            ownerUsername: existing.owner_username, createdAt: existing.created_at,
+          } }, origin);
+        }
+
+        const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
+        const metadata = {
+          config: {
+            version: 1, type: "live", owner_uit: profile.uit,
+            bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
+            versioned: false, published_at: new Date().toISOString(),
+          },
+          directory: {
+            version: 1, type: "live",
+            source: { uit: profile.uit, bID: "#" + requestedBid },
+          },
+        };
+
+        const { data: publication, error: insertError } = await admin.from("coolanas_bucket_shop_publications")
+          .insert({
+            owner_id: userId, bucket_id: bucketRow.id, bid: requestedBid,
+            publication_type: "live", bucket_name: bucketRow.name,
+            owner_username: username, owner_uit: profile.uit,
+            storage_prefix: storagePrefix, metadata,
+          }).select("id").single();
+        if (insertError) {
+          if (insertError.code === "23505") return json(409, { error: "A live listing already exists for this bucket." }, origin);
+          throw insertError;
+        }
+
+        try {
+          await s3.send(new PutObjectCommand({
+            Bucket: b2Bucket, Key: storagePrefix, Body: new Uint8Array(0),
+            ContentType: "application/x-directory",
+          }));
+          const jsonFiles: Record<string, unknown> = {
+            "config.json": metadata.config,
+            "directory.json": metadata.directory,
+            "payments.json": { version: 1, enabled: false, status: "not_implemented" },
+            "statistics.json": { version: 1, views: 0, downloads: 0, forks: 0 },
+          };
+          for (const [name, value] of Object.entries(jsonFiles)) {
+            await s3.send(new PutObjectCommand({
+              Bucket: b2Bucket, Key: storagePrefix + name,
+              Body: JSON.stringify(value, null, 2),
+              ContentType: "application/json; charset=utf-8",
+            }));
+          }
+        } catch (error) {
+          await deletePrefix(storagePrefix);
+          await admin.from("coolanas_bucket_shop_publications").delete().eq("id", publication.id);
+          throw error;
+        }
+
+        return json(200, { success: true, listing: {
+          bID: "#" + requestedBid, type: "live", bucketName: bucketRow.name,
+          storagePrefix, createdAt: new Date().toISOString(),
+        } }, origin);
+      }
+
+      // A one-time listing is a content snapshot, never a pointer to the source.
+      const sourceObjects = await listObjects(bucketPrefix);
+      const contentHash = await hashBucketContent(bucketPrefix, sourceObjects);
+      const { data: duplicate, error: duplicateError } = await admin.from("coolanas_bucket_shop_publications")
+        .select("snapshot_id").eq("owner_id", userId).eq("publication_type", "one-time")
+        .eq("content_hash", contentHash).eq("status", "published").maybeSingle();
+      if (duplicateError) throw duplicateError;
+      if (duplicate) {
+        return json(409, { error: "This exact bucket content has already been published.", snapshotId: duplicate.snapshot_id?.trim() }, origin);
+      }
+
+      let storagePrefix = "";
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const folderName = safeBucketSegment(bucketRow.name) + "_" + suffix4();
+        const candidate = "public/one-time/" + encodeURIComponent(username) + "/" + folderName + "/";
+        const { data: collision, error: collisionError } = await admin.from("coolanas_bucket_shop_publications")
+          .select("id").eq("storage_prefix", candidate).maybeSingle();
+        if (collisionError) throw collisionError;
+        if (collision) continue;
+        const existingObjects = await listObjects(candidate, 1);
+        if (existingObjects.length) continue;
+        storagePrefix = candidate;
+        break;
+      }
+      if (!storagePrefix) throw new Error("Could not allocate a unique one-time listing folder.");
+
+      let snapshotId = "";
+      let publication: any = null;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        snapshotId = snapshot20();
+        const { data, error } = await admin.from("coolanas_bucket_shop_publications")
+          .insert({
+            owner_id: userId, bucket_id: bucketRow.id, bid: requestedBid,
+            publication_type: "one-time", snapshot_id: snapshotId,
+            content_hash: contentHash, bucket_name: bucketRow.name,
+            owner_username: username, owner_uit: profile.uit,
+            storage_prefix: storagePrefix,
+            metadata: { version: 1, versioned: true, contentHash },
+          }).select("id").single();
+        if (!error) {
+          publication = data;
+          break;
+        }
+        if (error.code === "23505") {
+          if (String(error.message || "").includes("coolanas_shop_prevent_duplicate_snapshots")) {
+            return json(409, { error: "This exact bucket content has already been published." }, origin);
+          }
+          continue;
+        }
+        throw error;
+      }
+      if (!publication) throw new Error("Could not allocate a unique snapshot identity.");
+
+      try {
+        await s3.send(new PutObjectCommand({
+          Bucket: b2Bucket, Key: storagePrefix + "content/",
+          Body: new Uint8Array(0), ContentType: "application/x-directory",
+        }));
+        for (const object of sourceObjects) {
+          if (!object.Key || object.Key === bucketPrefix) continue;
+          const relativePath = object.Key.slice(bucketPrefix.length);
+          if (!relativePath) continue;
+          await s3.send(new CopyObjectCommand({
+            Bucket: b2Bucket,
+            CopySource: copySource(b2Bucket, object.Key),
+            Key: storagePrefix + "content/" + relativePath,
+          }));
+        }
+
+        const publishedAt = new Date().toISOString();
+        const jsonFiles: Record<string, unknown> = {
+          "config.json": {
+            version: 1, type: "one-time", versioned: true,
+            snapshot_id: snapshotId, owner_uit: profile.uit,
+            bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
+            content_sha256: contentHash, published_at: publishedAt,
+          },
+          "payments.json": { version: 1, enabled: false, status: "not_implemented" },
+          "statistics.json": { version: 1, views: 0, downloads: 0, forks: 0 },
+          "style.json": { version: 1, layout: "default" },
+          "legal.json": { version: 1, owner_uit: profile.uit, license_status: "not_set" },
+        };
+        for (const [name, value] of Object.entries(jsonFiles)) {
+          await s3.send(new PutObjectCommand({
+            Bucket: b2Bucket, Key: storagePrefix + name,
+            Body: JSON.stringify(value, null, 2),
+            ContentType: "application/json; charset=utf-8",
+          }));
+        }
+      } catch (error) {
+        await deletePrefix(storagePrefix);
+        await admin.from("coolanas_bucket_shop_publications").delete().eq("id", publication.id);
+        throw error;
+      }
+
+      const fileCount = sourceObjects.filter(item =>
+        typeof item.Key === "string" && item.Key !== bucketPrefix && !item.Key.endsWith("/")
+      ).length;
+      return json(200, { success: true, listing: {
+        bID: "#" + requestedBid, type: "one-time", snapshotId,
+        bucketName: bucketRow.name, storagePrefix, contentHash, fileCount,
+      } }, origin);
+    }
+
+    return json(400, { error: "Unsupported Bucket Shop action." }, origin);
+  } catch (error) {
+    console.error("Bucket Shop error:", error);
+    return json(500, { error: "Bucket Shop request failed.", details: error instanceof Error ? error.message : String(error) }, origin);
+  }
+
+  async function listObjects(prefix: string, limit = 10000): Promise<any[]> {
+    const result: any[] = [];
+    let continuationToken: string | undefined;
+    do {
+      const page = await s3.send(new ListObjectsV2Command({
+        Bucket: b2Bucket, Prefix: prefix, ContinuationToken: continuationToken,
+        MaxKeys: Math.min(1000, limit - result.length),
+      }));
+      result.push(...(page.Contents ?? []));
+      if (result.length > limit) throw new Error("This bucket contains too many objects for the current publisher.");
+      continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (continuationToken);
+    return result;
+  }
+
+  async function deletePrefix(prefix: string): Promise<void> {
+    const objects = await listObjects(prefix, 10000);
+    for (let offset = 0; offset < objects.length; offset += 1000) {
+      const batch = objects.slice(offset, offset + 1000)
+        .map(item => ({ Key: item.Key }))
+        .filter(item => typeof item.Key === "string");
+      if (batch.length) {
+        await s3.send(new DeleteObjectsCommand({
+          Bucket: b2Bucket, Delete: { Objects: batch, Quiet: true },
+        }));
+      }
+    }
+  }
+
+  async function hashBucketContent(prefix: string, objects: any[]): Promise<string> {
+    const entries: string[] = [];
+    for (const object of objects) {
+      if (!object.Key || object.Key === prefix) continue;
+      const response = await s3.send(new GetObjectCommand({ Bucket: b2Bucket, Key: object.Key }));
+      const bytes = await response.Body?.transformToByteArray() ?? new Uint8Array();
+      const digest = await sha256(bytes);
+      entries.push(JSON.stringify([object.Key.slice(prefix.length), bytes.length, digest]));
+    }
+    entries.sort();
+    return await sha256(new TextEncoder().encode(entries.join("\n")));
+  }
+});
