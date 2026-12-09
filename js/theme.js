@@ -21,12 +21,33 @@
     window.dispatchEvent(new CustomEvent("coolanas:themechange", {detail:{mode}}));
   };
 
-  const save = async value => {
-    if (!supabase || !userId) throw new Error("Your settings are not ready yet.");
-    const {data, error} = await supabase.functions.invoke("coolanas-files-b2", {
-      body: {action:"settings_update", settings:{theme:value}}
+  async function callFilesFunction(body) {
+    if (!supabase) throw new Error("Your settings are not ready yet.");
+    const {data:{session},error:sessionError} = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = session?.access_token || activeAccessToken;
+    if (!token) throw new Error("Your session has expired. Sign in again.");
+    activeAccessToken = token;
+    const response = await fetch("https://nacwftrsdpglzrhasmit.supabase.co/functions/v1/coolanas-files-b2", {
+      method:"POST",
+      credentials:"omit",
+      headers:{
+        "Content-Type":"application/json",
+        apikey:"sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF",
+        Authorization:"Bearer " + token
+      },
+      body:JSON.stringify(body)
     });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Could not save settings.");
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok || data?.error)
+      throw new Error(data?.error || "Settings request failed (HTTP " + response.status + ").");
+    return data;
+  }
+
+  const save = async value => {
+    if (!userId) throw new Error("Your settings are not ready yet.");
+    await callFilesFunction({action:"settings_update",settings:{theme:value}});
   };
 
   const persistTheme = async value => {
@@ -135,12 +156,7 @@
     const task = (async () => {
       apply();
 
-      const {data, error} = await supabase.functions.invoke("coolanas-files-b2", {
-        body: {action:"settings_get"}
-      });
-      if (error || data?.error) {
-        throw new Error(data?.error || error?.message || "Could not load account settings.");
-      }
+      const data = await callFilesFunction({action:"settings_get"});
       const settings = data?.settings && typeof data.settings === "object" ? data.settings : {};
       const cloudTheme = settings.theme === "dark" || settings.theme === "light"
         ? settings.theme : null;
