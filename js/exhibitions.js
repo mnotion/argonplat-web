@@ -2773,7 +2773,7 @@ if (hasWorkspaceCache) {
   metadataCacheTimestamp = Number(startupCache.metadataSavedAt) || 0;
   document.getElementById("bucket-title").textContent =
       "My Stuff • " + formatStorage(exhibitionTotalBytes);
-  const atBucketLimit = exhibitionRecords.length >= 3;
+  const atBucketLimit = exhibitionRecords.length >= 20;
   document.getElementById("exhibition-create-form").hidden = false;
   document.getElementById("exhibition-name").disabled = atBucketLimit;
   document.getElementById("exhibition-create-button").disabled = atBucketLimit;
