@@ -881,10 +881,10 @@ const tagInput = document.getElementById("card-tag-input");
 const colorSection = document.getElementById("folder-color-section");
 const tagSection = document.getElementById("tag-section");
 function closeNavPanels() {
-  searchPanel.hidden = true;
-  menuPanel.hidden = true;
-  searchToggle.setAttribute("aria-expanded", "false");
-  menuToggle.setAttribute("aria-expanded", "false");
+  if (searchPanel) searchPanel.hidden = true;
+  if (menuPanel) menuPanel.hidden = true;
+  searchToggle?.setAttribute("aria-expanded", "false");
+  menuToggle?.setAttribute("aria-expanded", "false");
 }
 function toggleNavPanel(panel, toggle) {
   const shouldOpen = panel.hidden;
@@ -1838,7 +1838,7 @@ document.getElementById("back-folder").addEventListener("click", () => {
 const addWrap = document.createElement("div");
 addWrap.className = "add-wrap";
 addWrap.innerHTML =
-    "<button class=\"add-button\" id=\"add-toggle\" type=\"button\" aria-label=\"Add files or folders\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><div class=\"add-menu\" id=\"add-menu\" hidden><button class=\"add-option\" type=\"button\" id=\"upload-option\">Upload files</button><button class=\"add-option\" type=\"button\" id=\"upload-folder-option\">Upload folder</button><button class=\"add-option\" type=\"button\" id=\"new-folder-option\">New folder</button></div>";
+    "<button class=\"add-button\" id=\"add-toggle\" type=\"button\" aria-label=\"Add files or folders\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><div class=\"add-menu\" id=\"add-menu\" hidden><label class=\"add-option\" id=\"upload-option\" for=\"file-picker\">Upload files</label><label class=\"add-option\" id=\"upload-folder-option\" for=\"folder-picker\">Upload folder</label><button class=\"add-option\" type=\"button\" id=\"new-folder-option\">New folder</button></div>";
 
 function formatStorage(bytes) {
   if (!bytes) return "0 MB";
@@ -2286,15 +2286,11 @@ document.addEventListener("click", event => {
   }
 });
 addMenu.addEventListener("click", event => {
-  const button = event.target.closest("#upload-option,#upload-folder-option,#new-folder-option");
+  const button = event.target.closest("#new-folder-option");
   if (!button) return;
   addMenu.hidden = true;
   addToggle.setAttribute("aria-expanded", "false");
-  if (button.id === "new-folder-option") {
-    createFolderPrompt();
-    return;
-  }
-  document.getElementById(button.id === "upload-option" ? "file-picker" : "folder-picker").click();
+  createFolderPrompt();
 });
 async function createFolderPrompt() {
   const name = prompt("New folder name");
@@ -2512,6 +2508,8 @@ async function uploadEntries(entries, parentId = currentFolderId) {
 const picker = document.getElementById("file-picker");
 const folderPicker = document.getElementById("folder-picker");
 picker.addEventListener("change", async () => {
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
   if (activeSharedBucket) {
     picker.value = "";
     alert("Shared buckets are read-only.");
@@ -2522,6 +2520,8 @@ picker.addEventListener("change", async () => {
   picker.value = "";
 });
 folderPicker.addEventListener("change", async () => {
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
   if (activeSharedBucket) {
     folderPicker.value = "";
     alert("Shared buckets are read-only.");
