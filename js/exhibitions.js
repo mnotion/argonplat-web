@@ -301,8 +301,19 @@ async function filesAction(action, payload = {}) {
   const maxAttempts = 5;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
+      let {data:{session:activeSession},error:sessionError} = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!activeSession?.access_token) {
+        const refreshed = await supabase.auth.refreshSession();
+        if (refreshed.error) throw refreshed.error;
+        activeSession = refreshed.data.session;
+      }
+      if (!activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
       const {data, error} =
-          await supabase.functions.invoke(filesFunction, {body: {action, ...payload}});
+          await supabase.functions.invoke(filesFunction, {
+            body: {action, ...payload},
+            headers: {Authorization: "Bearer " + activeSession.access_token}
+          });
       if (error) {
         let detail = "";
         let status = Number(error.context?.status) || 0;
