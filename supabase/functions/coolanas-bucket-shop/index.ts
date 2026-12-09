@@ -273,7 +273,7 @@ Deno.serve(async (req: Request) => {
       if (body.thumbnail != null) {
         const thumbnail = body.thumbnail;
         const match = typeof thumbnail?.dataUrl === "string"
-          ? thumbnail.dataUrl.match(/^data:(image\\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/)
+          ? thumbnail.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/)
           : null;
         if (!match || typeof thumbnail.type !== "string" || match[1] !== thumbnail.type) {
           return json(400, { error: "Thumbnail must be a valid PNG, JPEG, WebP or GIF image." }, origin);
