@@ -255,7 +255,22 @@ async function refreshShopBackend({force = false} = {}) {
       document.getElementById("shop-username").textContent =
         data.profile?.username || "Username not set";
       document.getElementById("shop-uit").textContent = data.profile?.uit || "Unavailable";
-      renderShopBucketRegistry(Array.isArray(data.buckets) ? data.buckets : []);
+      let buckets = Array.isArray(data.buckets) ? data.buckets : [];
+      // My Stuff is the source of truth for the visible bucket list. If the
+      // registry response omits buckets, resolve each owned folder directly
+      // through an authenticated, ownership-checked backend action.
+      if (!buckets.length && Array.isArray(exhibitionRecords) && exhibitionRecords.length) {
+        const recovered = await Promise.all(exhibitionRecords.map(async item => {
+          const {data:identity,error:identityError}=await supabase.functions.invoke(shopFunction,{
+            body:{action:"ensure_bucket_identity",bucketId:item.id}
+          });
+          if(identityError||identityError.data?.error||identity?.error)
+            throw new Error(identity?.error||identityError?.message||"Could not connect bucket "+item.name+".");
+          return {...identity,publications:[]};
+        }));
+        buckets = recovered;
+      }
+      renderShopBucketRegistry(buckets);
 
       status.textContent = "Backend connected";
       status.dataset.state = "ready";
