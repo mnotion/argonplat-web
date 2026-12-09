@@ -938,6 +938,22 @@ function openCardSettings(item) {
   settingsOverlay.hidden = false;
   closeNavPanels();
 }
+document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
+    .forEach(toggle => {
+      toggle.addEventListener("click", () => {
+        const content = document.getElementById(toggle.dataset.settingsToggle);
+        if (!content) return;
+        const opening = content.hidden;
+        // Keep the panel compact: only one section is expanded at a time.
+        document.querySelectorAll("#card-settings-accordion .settings-section-content")
+            .forEach(section => { section.hidden = true; });
+        document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
+            .forEach(button => button.setAttribute("aria-expanded", "false"));
+        content.hidden = !opening;
+        toggle.setAttribute("aria-expanded", String(opening));
+      });
+    });
+
 main.addEventListener("click", event => {
   const settingsButton = event.target.closest?.(".settings-dot");
   if (!settingsButton || !main.contains(settingsButton)) return;
