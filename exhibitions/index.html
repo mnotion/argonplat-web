@@ -162,7 +162,7 @@
       </div>
     </div>
   </div>
-  <div class="shop-foundation">
+  <div class="shop-foundation" hidden aria-hidden="true">
     <header class="shop-foundation-header">
       <div>
         <span class="shop-foundation-eyebrow">PUBLIC DIRECTORY</span>
@@ -287,7 +287,7 @@
       <div class="publish-step" data-publish-step="2" hidden>
         <div class="publish-field publish-thumbnail-field">
           <h3>Pick a thumbnail</h3>
-          <p class="publish-thumbnail-help">Choose an image to represent this bucket in the public.</p>
+          <p class="publish-thumbnail-help">Choose an image to represent this bucket in the Shop.</p>
           <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/*">
           <label class="publish-thumbnail-picker" for="publish-thumbnail-input" id="publish-thumbnail-picker">
             <span class="publish-thumbnail-placeholder" id="publish-thumbnail-placeholder">＋</span>
@@ -295,6 +295,7 @@
             <span class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy">Choose an image</span>
           </label>
           <p class="publish-thumbnail-filename" id="publish-thumbnail-filename" aria-live="polite">No thumbnail selected</p>
+          <p class="publish-feedback" id="publish-feedback" role="alert" aria-live="assertive" hidden></p>
         </div>
       </div>      </div>
       <footer class="publish-modal-footer">
@@ -330,6 +331,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=shop-picker-direct-fetch-1"></script>
+  <script type="module" src="/js/exhibitions.js?v=shop-publish-feedback-1"></script>
 </body>
 </html>
