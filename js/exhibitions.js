@@ -593,11 +593,27 @@ publishFinish?.addEventListener("click", async () => {
   }
 });
 
-document.addEventListener("change", event => {
-  if (event.target.name === "publish-visibility") {
-    document.getElementById("publish-private-options").hidden = event.target.value !== "private";
-  }
+function syncPublishChoiceCards() {
+  document.querySelectorAll('.publish-step[data-publish-step="1"] .publish-choice').forEach(card => {
+    const input = card.querySelector('input[type="radio"]');
+    card.classList.toggle("is-selected", Boolean(input?.checked));
+    card.setAttribute("aria-checked", String(Boolean(input?.checked)));
+  });
+  const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
+  document.getElementById("publish-private-options").hidden = visibility !== "private";
+}
+document.querySelectorAll('.publish-step[data-publish-step="1"] input[type="radio"]').forEach(input => {
+  input.addEventListener("change", syncPublishChoiceCards);
 });
+document.querySelectorAll('.publish-step[data-publish-step="1"] .publish-choice').forEach(card => {
+  card.addEventListener("click", event => {
+    const input = card.querySelector('input[type="radio"]');
+    if (!input || event.target === input) return;
+    input.checked = true;
+    input.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+});
+syncPublishChoiceCards();
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && publishOverlay && !publishOverlay.hidden) closePublishWizard();
 });
