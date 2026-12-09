@@ -302,62 +302,56 @@ function renderShopCatalog() {
   if (!shopListings) return;
   const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
   let listings = [...shopCatalogListings];
-  if (activeShopFilter === "paid") {
-    listings = [];
-  } else if (activeShopFilter === "free" || activeShopFilter === "singles") {
-    listings = listings.filter(item => item.type === "live" || item.type === "one-time");
-  }
-  if (query) {
-    listings = listings.filter(item =>
-      [item.bucketName, item.ownerUsername, item.ownerUit, item.bID, item.snapshotId]
-        .some(value => String(value || "").toLocaleLowerCase().includes(query)));
-  }
+  if (activeShopFilter === "paid") listings = [];
+  else if (activeShopFilter === "free" || activeShopFilter === "singles") listings = listings.filter(item => item.type === "live" || item.type === "one-time");
+  if (query) listings = listings.filter(item => [item.bucketName,item.ownerUsername,item.ownerUit,item.bID,item.snapshotId].some(value => String(value || "").toLocaleLowerCase().includes(query)));
   shopListings.replaceChildren();
   if (!listings.length) {
-    const title = activeShopFilter === "paid"
-      ? "Paid listings aren't available yet"
-      : query ? "No matching buckets" : "Nothing listed yet";
-    const description = activeShopFilter === "paid"
-      ? "Payments are not enabled in Bucket Shop yet."
-      : query
-        ? "There are no published buckets matching “" + query + "”."
-        : "Buckets will appear here when they are published to the Shop.";
-    shopListings.append(shopEmptyState(title, description));
-    return;
+    const title = activeShopFilter === "paid" ? "Paid listings aren't available yet" : query ? "No matching buckets" : "Nothing listed yet";
+    const description = activeShopFilter === "paid" ? "Payments are not enabled in Bucket Shop yet." : query ? "There are no published buckets matching “" + query + "”." : "Buckets will appear here when they are published to the Shop.";
+    shopListings.append(shopEmptyState(title,description)); return;
   }
   for (const listing of listings) {
-    const card = document.createElement("article");
-    card.className = "shop-listing-card";
-    const body = document.createElement("div");
-    body.className = "shop-listing-body";
-    const title = document.createElement("h2");
-    title.textContent = listing.bucketName || "Untitled bucket";
-    const owner = document.createElement("p");
-    owner.className = "shop-listing-owner";
-    owner.textContent = "by " + (listing.ownerUsername || "Unknown creator");
-    const identifiers = document.createElement("div");
-    identifiers.className = "shop-listing-identifiers";
-    const bid = document.createElement("code");
-    bid.textContent = listing.bID || "bID unavailable";
-    identifiers.append(bid);
-    if (listing.snapshotId) {
-      const snapshot = document.createElement("code");
-      snapshot.textContent = "Snapshot " + listing.snapshotId;
-      identifiers.append(snapshot);
-    }
-    const meta = document.createElement("div");
-    meta.className = "shop-listing-meta";
-    const type = document.createElement("span");
-    type.className = "shop-listing-type";
-    type.textContent = listing.type === "live" ? "Live listing · sync pending" : "One-time snapshot";
-    const access = document.createElement("span");
-    access.className = "shop-listing-access";
-    access.textContent = "Free";
-    meta.append(type, access);
-    body.append(title, owner, identifiers, meta);
-    card.append(body);
-    shopListings.append(card);
+    const card=document.createElement("article"); card.className="shop-listing-card";
+    if(listing.thumbnailUrl){const thumb=document.createElement("img");thumb.className="shop-listing-thumbnail";thumb.src=listing.thumbnailUrl;thumb.alt="";thumb.loading="lazy";card.append(thumb);}
+    const body=document.createElement("div");body.className="shop-listing-body";
+    const title=document.createElement("h2");title.textContent=listing.bucketName||"Untitled bucket";
+    const owner=document.createElement("p");owner.className="shop-listing-owner";owner.textContent="by "+(listing.ownerUsername||"Unknown creator");
+    const identifiers=document.createElement("div");identifiers.className="shop-listing-identifiers";
+    const bid=document.createElement("code");bid.textContent=listing.bID||"bID unavailable";identifiers.append(bid);
+    if(listing.snapshotId){const snap=document.createElement("code");snap.textContent="Snapshot "+listing.snapshotId;identifiers.append(snap);}
+    const meta=document.createElement("div");meta.className="shop-listing-meta";
+    const type=document.createElement("span");type.className="shop-listing-type";type.textContent=listing.type==="live"?"Live · always current":"One-time · fixed snapshot";
+    const access=document.createElement("span");access.className="shop-listing-access";access.textContent=listing.accessRequired?"Code required":"Free";meta.append(type,access);
+    const open=document.createElement("button");open.type="button";open.className="shop-listing-open";open.textContent="View files";
+    const details=document.createElement("div");details.className="shop-listing-details";details.hidden=true;
+    open.addEventListener("click",async()=>{
+      if(!details.hidden){details.hidden=true;open.textContent="View files";return;}
+      details.hidden=false;details.replaceChildren();open.textContent="Hide files";
+      if(listing.accessRequired){
+        const label=document.createElement("label");label.textContent="Access code";
+        const input=document.createElement("input");input.type="text";input.maxLength=12;input.autocomplete="one-time-code";input.placeholder="Enter 12-character code";
+        const submit=document.createElement("button");submit.type="button";submit.textContent="Unlock";
+        const feedback=document.createElement("p");feedback.className="shop-listing-detail-feedback";
+        details.append(label,input,submit,feedback);
+        submit.addEventListener("click",()=>loadListingFiles(listing,details,feedback,input.value));return;
+      }
+      const feedback=document.createElement("p");feedback.className="shop-listing-detail-feedback";details.append(feedback);
+      await loadListingFiles(listing,details,feedback,"");
+    });
+    body.append(title,owner,identifiers,meta,open,details);card.append(body);shopListings.append(card);
   }
+}
+async function loadListingFiles(listing,container,feedback,accessCode){
+  feedback.textContent="Loading bucket contents…";
+  const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"resolve",publicationId:listing.id,accessCode}});
+  if(error||data?.error){feedback.textContent=data?.error||error?.message||"Could not open this bucket.";return;}
+  const heading=document.createElement("p");heading.className="shop-listing-detail-feedback";
+  heading.textContent=data.live?"Live directory · latest files from the owner's bucket.":"One-time snapshot · files from the published version.";
+  const list=document.createElement("ul");list.className="shop-listing-file-list";
+  for(const file of (Array.isArray(data.files)?data.files:[])){const li=document.createElement("li");const link=document.createElement("a");link.href=file.url;link.target="_blank";link.rel="noopener";link.download="";link.textContent=file.path;li.append(link);list.append(li);}
+  container.replaceChildren(heading);
+  if(!list.children.length){const empty=document.createElement("p");empty.textContent="This bucket contains no files.";container.append(empty);}else container.append(list);
 }
 
 async function refreshShopCatalog() {
@@ -588,12 +582,8 @@ publishFinish?.addEventListener("click", async () => {
     }
     if (data?.error) throw new Error(data.error);
     publishFeedback.textContent = visibility === "private"
-      ? (privateMode === "code"
-        ? "Private listing settings saved to your account. Code-based access and file delivery are not enabled yet."
-        : "Private / Only me settings saved to your account. This listing is hidden from the public catalogue.")
-      : (type === "live"
-        ? "Public live listing registered. Automatic file synchronisation and public file delivery are not enabled yet."
-        : "Public one-time snapshot created in private storage. Public file delivery is not enabled yet.");
+      ? (privateMode === "code" ? "Private listing published. Access code: " + (data?.listing?.accessCode || "not returned") : "Private / Only me listing saved to your account.")
+      : (type === "live" ? "Public live listing published. It resolves the latest source bucket contents whenever opened." : "Public one-time snapshot published. Its files are fixed to this version.");
     closePublishWizard();
     await Promise.all([refreshShopBackend({force: true}), refreshShopCatalog()]);
   } catch (error) {
