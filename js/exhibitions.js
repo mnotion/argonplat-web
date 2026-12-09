@@ -2240,7 +2240,11 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
   // the same empty result as the initial state.
   document.getElementById("bucket-title").textContent =
       "My Stuff • " + formatStorage(exhibitionTotalBytes);
-  document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
+  const atBucketLimit = exhibitionRecords.length >= 3;
+  document.getElementById("exhibition-create-form").hidden = false;
+  document.getElementById("exhibition-name").disabled = atBucketLimit;
+  document.getElementById("exhibition-create-button").disabled = atBucketLimit;
+  document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   if (previousSignature !== nextSignature && !activeSharedBucket) renderItems();
 }
 document.getElementById("exhibition-create-form").addEventListener("submit", async (event) => {
@@ -2260,7 +2264,10 @@ document.getElementById("exhibition-create-form").addEventListener("submit", asy
   } catch (err) {
     error.textContent = err.message || "Could not create bucket.";
   } finally {
-    button.disabled = exhibitionRecords.length >= 3;
+    const atBucketLimit = exhibitionRecords.length >= 3;
+    input.disabled = atBucketLimit;
+    button.disabled = atBucketLimit;
+    document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   }
 });
 const addToggle = addWrap.querySelector("#add-toggle");
@@ -2764,7 +2771,11 @@ if (hasWorkspaceCache) {
   metadataCacheTimestamp = Number(startupCache.metadataSavedAt) || 0;
   document.getElementById("bucket-title").textContent =
       "My Stuff • " + formatStorage(exhibitionTotalBytes);
-  document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
+  const atBucketLimit = exhibitionRecords.length >= 3;
+  document.getElementById("exhibition-create-form").hidden = false;
+  document.getElementById("exhibition-name").disabled = atBucketLimit;
+  document.getElementById("exhibition-create-button").disabled = atBucketLimit;
+  document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   renderItems();
   void refreshSharedBuckets({cacheOnly: true, silent: true});
 }
