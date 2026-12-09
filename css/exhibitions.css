@@ -4401,3 +4401,5 @@ html.dark-mode .shop-listing-access { background:#183b2b; color:#91d5b1; }
 .publish-feedback[hidden],
 .shop-foundation[hidden] { display:none !important; }
 html.dark-mode .publish-feedback { color:#ff8b82; }
+
+.publish-thumbnail-picker img[hidden] { display:none !important; }
