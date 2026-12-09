@@ -232,7 +232,10 @@ function renderShopBucketRegistry(buckets) {
 }
 
 async function refreshShopBackend({force = false} = {}) {
-  if (shopRefreshInFlight) return shopRefreshInFlight;
+  if (shopRefreshInFlight) {
+    if (!force) return shopRefreshInFlight;
+    await shopRefreshInFlight;
+  }
   if (!force && shopLastLoadedAt && Date.now() - shopLastLoadedAt < 15000) return;
 
   const status = document.getElementById("shop-backend-status");
@@ -432,12 +435,13 @@ function renderPublishBuckets() {
     const empty = document.createElement("div");
     empty.className = "publish-bucket-empty";
     const heading = document.createElement("strong");
-    heading.textContent = buckets.length
-      ? "Your buckets are still being set up"
+    const myStuffHasBuckets = Array.isArray(exhibitionRecords) && exhibitionRecords.length > 0;
+    heading.textContent = buckets.length || myStuffHasBuckets
+      ? "Your buckets are still being connected"
       : "You haven't created a bucket yet";
     const copy = document.createElement("p");
-    copy.textContent = buckets.length
-      ? "There are no buckets ready to publish. Refresh the page or create a new bucket in My Stuff."
+    copy.textContent = buckets.length || myStuffHasBuckets
+      ? "Your bucket exists in My Stuff, but the Shop registry has not returned its publishing identity yet. Close this window and try again."
       : "Create a bucket in My Stuff first. It will appear here automatically once it has been saved.";
     const create = document.createElement("button");
     create.type = "button";
@@ -523,15 +527,20 @@ function openPublishWizard() {
   requestAnimationFrame(() => publishOverlay.classList.add("is-open"));
   document.getElementById("publish-close").focus();
 
-  // Refresh only if the registry cache is stale; never delay opening the modal.
-  refreshShopBackend({force:true}).then(() => {
-    if (!publishOverlay.hidden && publishStep === 0 && !selectedPublishBucket) {
-      renderPublishBuckets();
-      renderPublishWizard();
+  // Refresh My Stuff first, then Shop identities. Do not reuse an older
+  // in-flight registry request: that can leave a newly-created bucket invisible.
+  (async () => {
+    try {
+      await refreshExhibitions({force:true, silent:true});
+      await refreshShopBackend({force:true});
+      if (!publishOverlay.hidden && publishStep === 0 && !selectedPublishBucket) {
+        renderPublishBuckets();
+        renderPublishWizard();
+      }
+    } catch (error) {
+      publishFeedback.textContent = error.message || "Could not refresh your buckets.";
     }
-  }).catch(error => {
-    publishFeedback.textContent = error.message || "Could not refresh your buckets.";
-  });
+  })();
 }
 
 function closePublishWizard() {
