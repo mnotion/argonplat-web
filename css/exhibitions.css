@@ -4049,3 +4049,64 @@ html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
     text-align: left;
   }
 }
+
+
+/* Reliable touch and keyboard interaction for My Stuff settings. */
+#card-settings-overlay:not([hidden]) {
+  display:flex !important;
+  align-items:center;
+  justify-content:center;
+  z-index:120;
+  pointer-events:auto;
+}
+#card-settings-overlay .card-settings-panel,
+#card-settings-overlay .settings-accordion,
+#card-settings-overlay .settings-section,
+#card-settings-overlay .settings-section summary,
+#card-settings-overlay .settings-section-content {
+  pointer-events:auto;
+}
+#card-settings-overlay .settings-section > summary {
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#card-settings-overlay .settings-section-content {
+  display:none;
+  grid-template-rows:none;
+  opacity:1;
+  overflow:visible;
+  padding:0 0 16px !important;
+  transition:none;
+}
+#card-settings-overlay .settings-section[open] > .settings-section-content {
+  display:grid;
+  grid-template-rows:auto;
+  opacity:1;
+}
+#card-settings-overlay .settings-section-content button,
+#card-settings-overlay .settings-section-content input {
+  position:relative;
+  z-index:1;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+#card-settings-overlay .color-choice {
+  width:38px;
+  height:38px;
+  min-width:38px;
+  min-height:38px;
+}
+#card-settings-overlay .confirm-button,
+.selection-actions button,
+.add-menu button {
+  min-height:42px;
+  touch-action:manipulation;
+}
+.add-wrap { z-index:35; }
+.add-menu { z-index:80; }
+#file-picker, #folder-picker {
+  pointer-events:auto;
+}
