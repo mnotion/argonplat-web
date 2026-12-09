@@ -464,6 +464,11 @@ async function openPublishWizard() {
   document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
   document.querySelector('input[name="publish-upload-mode"][value="one-time"]').checked = true;
+  document.getElementById("publish-thumbnail-input").value = "";
+  document.getElementById("publish-thumbnail-filename").textContent = "No thumbnail selected";
+  document.getElementById("publish-thumbnail-image").hidden = true;
+  document.getElementById("publish-thumbnail-placeholder").hidden = false;
+  document.getElementById("publish-thumbnail-copy").textContent = "Choose an image";
   await refreshShopBackend({force: true});
   renderPublishBuckets();
   renderPublishWizard();
@@ -497,11 +502,22 @@ publishFinish?.addEventListener("click", async () => {
     return;
   }
   const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
-  if (visibility !== "public") {
-    publishFeedback.textContent = "Private publishing is not supported yet. Choose Public to continue.";
+  const privateMode = document.querySelector('input[name="publish-private-mode"]:checked')?.value || "only-me";
+  const type = document.querySelector('input[name="publish-upload-mode"]:checked')?.value || "one-time";
+  const thumbnailFile = document.getElementById("publish-thumbnail-input").files?.[0] || null;
+  if (thumbnailFile && (!/^image\\/(png|jpeg|webp|gif)$/.test(thumbnailFile.type) || thumbnailFile.size > 2 * 1024 * 1024)) {
+    publishFeedback.textContent = "Thumbnail must be PNG, JPEG, WebP or GIF and no larger than 2 MB.";
     return;
   }
-  const type = document.querySelector('input[name="publish-upload-mode"]:checked')?.value || "one-time";
+  let thumbnail = null;
+  if (thumbnailFile) {
+    thumbnail = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({name: thumbnailFile.name, type: thumbnailFile.type, dataUrl: reader.result});
+      reader.onerror = () => reject(new Error("Could not read the thumbnail image."));
+      reader.readAsDataURL(thumbnailFile);
+    });
+  }
   publishFinish.disabled = true;
   publishFinish.textContent = "Publishing…";
   publishFeedback.textContent = "";
@@ -509,7 +525,7 @@ publishFinish?.addEventListener("click", async () => {
     const {data: {session: activeSession}, error: sessionError} = await supabase.auth.getSession();
     if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
     const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "publish", bID: bucket.bID, type},
+      body: {action: "publish", bID: bucket.bID, type, visibility, privateMode, thumbnail},
       headers: {Authorization: "Bearer " + activeSession.access_token}
     });
     if (error) {
@@ -524,9 +540,13 @@ publishFinish?.addEventListener("click", async () => {
       throw new Error(message);
     }
     if (data?.error) throw new Error(data.error);
-    publishFeedback.textContent = type === "live"
-      ? "Live listing registered. Automatic file synchronisation is not enabled yet."
-      : "One-time snapshot created in private storage. Public file delivery is not enabled yet.";
+    publishFeedback.textContent = visibility === "private"
+      ? (privateMode === "code"
+        ? "Private listing settings saved to your account. Code-based access and file delivery are not enabled yet."
+        : "Private / Only me settings saved to your account. This listing is hidden from the public catalogue.")
+      : (type === "live"
+        ? "Public live listing registered. Automatic file synchronisation and public file delivery are not enabled yet."
+        : "Public one-time snapshot created in private storage. Public file delivery is not enabled yet.");
     closePublishWizard();
     await Promise.all([refreshShopBackend({force: true}), refreshShopCatalog()]);
   } catch (error) {
@@ -546,6 +566,25 @@ document.addEventListener("keydown", event => {
 });
 renderShopCatalog();
 
+
+document.getElementById("publish-thumbnail-input")?.addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  const image = document.getElementById("publish-thumbnail-image");
+  const placeholder = document.getElementById("publish-thumbnail-placeholder");
+  const copy = document.getElementById("publish-thumbnail-copy");
+  const filename = document.getElementById("publish-thumbnail-filename");
+  if (!file) return;
+  if (!/^image\\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+    event.target.value = "";
+    filename.textContent = "Use PNG, JPEG, WebP or GIF up to 2 MB.";
+    return;
+  }
+  image.src = URL.createObjectURL(file);
+  image.hidden = false;
+  placeholder.hidden = true;
+  copy.textContent = "Change image";
+  filename.textContent = file.name;
+});
 const DOUBLE_TAP_WINDOW = 450;
 const DOUBLE_TAP_DISTANCE = 36;
 const GESTURE_MOVE_THRESHOLD = 7;
