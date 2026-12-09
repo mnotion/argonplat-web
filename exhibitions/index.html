@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-account-mode-4"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=shop-marketplace-restore-2">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-wizard-backend-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -250,6 +250,59 @@
       <div class="settings-footer"><button class="confirm-button" id="card-settings-cancel" type="button">Done</button></div>
     </section>
   </div>
+  <div class="publish-overlay" id="publish-overlay" hidden>
+    <section class="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-title" >
+      <header class="publish-modal-header">
+        <h2 id="publish-title">Select a bucket to publish</h2>
+        <button class="publish-close" id="publish-close" type="button" aria-label="Close publishing">×</button>
+      </header>
+      <div class="publish-steps-viewport" id="publish-steps-viewport">
+      <div class="publish-step" data-publish-step="0">
+        <div class="publish-bucket-grid" id="publish-bucket-grid"></div>
+      </div>
+      <div class="publish-step" data-publish-step="1" hidden>
+        <div class="publish-field">
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-visibility" value="public" checked><span><strong>Public</strong><small>Anyone can discover and access it</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Private / Code</strong><small>Keep it private or allow access with a code</small></span></label>
+          </div>
+        </div>
+        <div class="publish-field" id="publish-private-options" hidden>
+          <h3>Private access</h3>
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="only-me" checked><span><strong>Only me</strong><small>Only you can access this bucket</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
+          </div>
+        </div>
+        <div class="publish-field publish-upload-mode-field">
+          <h3>Upload type</h3>
+          <div class="publish-choice-grid">
+            <label class="publish-choice"><input type="radio" name="publish-upload-mode" value="live"><span><strong>Live upload</strong><small>Everyone always sees the latest version. Changes you make to this bucket are reflected for everyone with access.</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-upload-mode" value="one-time" checked><span><strong>One-time upload</strong><small>Share a fixed version. Changes you make to your bucket later won't change the version people received.</small></span></label>
+          </div>
+        </div>
+      </div>
+      <div class="publish-step" data-publish-step="2" hidden>
+        <div class="publish-field publish-thumbnail-field">
+          <h3>Pick a thumbnail</h3>
+          <p class="publish-thumbnail-help">Choose an image to represent this bucket in the public.</p>
+          <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/*">
+          <label class="publish-thumbnail-picker" for="publish-thumbnail-input" id="publish-thumbnail-picker">
+            <span class="publish-thumbnail-placeholder" id="publish-thumbnail-placeholder">＋</span>
+            <img id="publish-thumbnail-image" alt="Selected bucket thumbnail" hidden>
+            <span class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy">Choose an image</span>
+          </label>
+          <p class="publish-thumbnail-filename" id="publish-thumbnail-filename" aria-live="polite">No thumbnail selected</p>
+        </div>
+      </div>      </div>
+      <footer class="publish-modal-footer">
+        <button class="publish-back" id="publish-back" type="button" hidden>Back</button>
+        <span class="publish-footer-spacer"></span>
+        <button class="publish-next" id="publish-next" type="button" disabled>Next</button>
+        <button class="publish-finish" id="publish-finish" type="button" hidden>Publish</button>
+      </footer>
+    </section>
+  </div>
   <div class="confirm-overlay" id="confirm-overlay" hidden><section class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"><h2 class="confirm-title" id="confirm-title">Delete item?</h2><p class="confirm-message" id="confirm-message"></p><div class="confirm-actions"><button class="confirm-button" id="confirm-cancel" type="button">Cancel</button><button class="confirm-button danger" id="confirm-delete" type="button">Delete</button></div></section></div>
   <aside class="bucket-share-panel" id="bucket-share-panel" aria-label="Share bucket" hidden>
     <div class="share-panel-head"><h2 id="bucket-share-title">Share bucket</h2><button class="close-button" id="bucket-share-close" type="button" aria-label="Close">×</button></div>
@@ -275,6 +328,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=shop-marketplace-restore-1"></script>
+  <script type="module" src="/js/exhibitions.js?v=publish-wizard-backend-1"></script>
 </body>
 </html>
