@@ -950,6 +950,7 @@ document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
         document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
             .forEach(button => button.setAttribute("aria-expanded", "false"));
         content.hidden = !opening;
+        content.style.setProperty("display", opening ? "block" : "none", "important");
         toggle.setAttribute("aria-expanded", String(opening));
       });
     });
