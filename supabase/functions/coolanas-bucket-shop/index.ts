@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import {
   CopyObjectCommand,
   DeleteObjectsCommand,
+  HeadObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -202,6 +203,31 @@ Deno.serve(async (req: Request) => {
       if (identityError) throw identityError;
       if (publicationError) throw publicationError;
 
+      // Materialise the user's public directory prefixes in B2. These are logical
+      // prefixes only; the existing B2 bucket remains private.
+      const directoryPrefixes = [
+        "public/",
+        "public/live/",
+        "public/one-time/",
+        "public/live/" + profile.uit + "/",
+        ...(typeof profile.username === "string" && profile.username
+          ? ["public/one-time/" + encodeURIComponent(profile.username) + "/"]
+          : []),
+      ];
+      await Promise.all(directoryPrefixes.map(async (key: string) => {
+        try {
+          await s3.send(new HeadObjectCommand({Bucket: b2Bucket, Key: key}));
+        } catch (error: any) {
+          const missing = error?.$metadata?.httpStatusCode === 404 ||
+            error?.name === "NotFound" || error?.name === "NoSuchKey";
+          if (!missing) throw error;
+          await s3.send(new PutObjectCommand({
+            Bucket: b2Bucket, Key: key, Body: new Uint8Array(0),
+            ContentType: "application/x-directory",
+          }));
+        }
+      }));
+
       const identityByBucket = new Map((identities ?? []).map((row: any) => [row.bucket_id, row.bid]));
       const publicationsByBucket = new Map<string, any[]>();
       for (const publication of publications ?? []) {
@@ -346,8 +372,10 @@ Deno.serve(async (req: Request) => {
           .select("id").eq("storage_prefix", candidate).maybeSingle();
         if (collisionError) throw collisionError;
         if (collision) continue;
-        const existingObjects = await listObjects(candidate, 1);
-        if (existingObjects.length) continue;
+        const existingObjects = await s3.send(new ListObjectsV2Command({
+          Bucket: b2Bucket, Prefix: candidate, MaxKeys: 1,
+        }));
+        if ((existingObjects.Contents ?? []).length) continue;
         storagePrefix = candidate;
         break;
       }
@@ -444,12 +472,18 @@ Deno.serve(async (req: Request) => {
     const result: any[] = [];
     let continuationToken: string | undefined;
     do {
+      const remaining = limit - result.length;
+      if (remaining <= 0) {
+        throw new Error("This bucket contains too many objects for the current publisher.");
+      }
       const page = await s3.send(new ListObjectsV2Command({
         Bucket: b2Bucket, Prefix: prefix, ContinuationToken: continuationToken,
-        MaxKeys: Math.min(1000, limit - result.length),
+        MaxKeys: Math.min(1000, remaining),
       }));
       result.push(...(page.Contents ?? []));
-      if (result.length > limit) throw new Error("This bucket contains too many objects for the current publisher.");
+      if (result.length > limit || (result.length >= limit && page.IsTruncated)) {
+        throw new Error("This bucket contains too many objects for the current publisher.");
+      }
       continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (continuationToken);
     return result;
