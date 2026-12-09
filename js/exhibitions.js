@@ -168,7 +168,7 @@ function setBucketView(view) {
   });
   document.body.dataset.bucketView = view;
   if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
-  if (view === "shop") void refreshShopBackend();
+  if (view === "shop") { void refreshShopBackend(); void refreshShopCatalog(); }
 }
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-bucket-view]");
@@ -181,10 +181,12 @@ setBucketView("my-stuff");
 
 
 const shopFunction = "coolanas-bucket-shop";
+let shopBucketRegistry = [];
 let shopRefreshInFlight = null;
 let shopLastLoadedAt = 0;
 
 function renderShopBucketRegistry(buckets) {
+  shopBucketRegistry = Array.isArray(buckets) ? buckets : [];
   const list = document.getElementById("shop-bucket-list");
   list.replaceChildren();
 
@@ -271,6 +273,278 @@ async function refreshShopBackend({force = false} = {}) {
 
   return shopRefreshInFlight;
 }
+
+
+/* Restored Shop catalogue and connected publishing flow. */
+let shopCatalogListings = [];
+let activeShopFilter = null;
+const shopSearchInput = document.getElementById("shop-search");
+const shopListings = document.getElementById("shop-listings");
+
+function shopEmptyState(title, description) {
+  const empty = document.createElement("div");
+  empty.className = "shop-empty-state";
+  const icon = document.createElement("div");
+  icon.className = "shop-empty-icon";
+  const image = document.createElement("img");
+  image.src = "/assets/images/bucket-photo.svg?v=1";
+  image.alt = "";
+  icon.append(image);
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  const copy = document.createElement("p");
+  copy.textContent = description;
+  empty.append(icon, heading, copy);
+  return empty;
+}
+
+function renderShopCatalog() {
+  if (!shopListings) return;
+  const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
+  let listings = [...shopCatalogListings];
+  if (activeShopFilter === "paid") {
+    listings = [];
+  } else if (activeShopFilter === "free" || activeShopFilter === "singles") {
+    listings = listings.filter(item => item.type === "live" || item.type === "one-time");
+  }
+  if (query) {
+    listings = listings.filter(item =>
+      [item.bucketName, item.ownerUsername, item.ownerUit, item.bID, item.snapshotId]
+        .some(value => String(value || "").toLocaleLowerCase().includes(query)));
+  }
+  shopListings.replaceChildren();
+  if (!listings.length) {
+    const title = activeShopFilter === "paid"
+      ? "Paid listings aren't available yet"
+      : query ? "No matching buckets" : "Nothing listed yet";
+    const description = activeShopFilter === "paid"
+      ? "Payments are not enabled in Bucket Shop yet."
+      : query
+        ? "There are no published buckets matching “" + query + "”."
+        : "Buckets will appear here when they are published to the Shop.";
+    shopListings.append(shopEmptyState(title, description));
+    return;
+  }
+  for (const listing of listings) {
+    const card = document.createElement("article");
+    card.className = "shop-listing-card";
+    const body = document.createElement("div");
+    body.className = "shop-listing-body";
+    const title = document.createElement("h2");
+    title.textContent = listing.bucketName || "Untitled bucket";
+    const owner = document.createElement("p");
+    owner.className = "shop-listing-owner";
+    owner.textContent = "by " + (listing.ownerUsername || "Unknown creator");
+    const identifiers = document.createElement("div");
+    identifiers.className = "shop-listing-identifiers";
+    const bid = document.createElement("code");
+    bid.textContent = listing.bID || "bID unavailable";
+    identifiers.append(bid);
+    if (listing.snapshotId) {
+      const snapshot = document.createElement("code");
+      snapshot.textContent = "Snapshot " + listing.snapshotId;
+      identifiers.append(snapshot);
+    }
+    const meta = document.createElement("div");
+    meta.className = "shop-listing-meta";
+    const type = document.createElement("span");
+    type.className = "shop-listing-type";
+    type.textContent = listing.type === "live" ? "Live listing · sync pending" : "One-time snapshot";
+    const access = document.createElement("span");
+    access.className = "shop-listing-access";
+    access.textContent = "Free";
+    meta.append(type, access);
+    body.append(title, owner, identifiers, meta);
+    card.append(body);
+    shopListings.append(card);
+  }
+}
+
+async function refreshShopCatalog() {
+  if (!shopListings) return;
+  shopListings.setAttribute("aria-busy", "true");
+  if (!shopCatalogListings.length) {
+    shopListings.replaceChildren(shopEmptyState("Loading Shop", "Fetching published bucket listings…"));
+  }
+  try {
+    const {data, error} = await supabase.functions.invoke(shopFunction, {
+      body: {action: "catalog"}
+    });
+    if (error) throw new Error(error.message || "Could not load Shop listings.");
+    if (data?.error) throw new Error(data.error);
+    shopCatalogListings = Array.isArray(data?.listings) ? data.listings : [];
+    renderShopCatalog();
+  } catch (error) {
+    shopListings.replaceChildren(shopEmptyState("Shop couldn't load", error.message || "Try again in a moment."));
+  } finally {
+    shopListings.setAttribute("aria-busy", "false");
+  }
+}
+
+shopSearchInput?.addEventListener("input", renderShopCatalog);
+document.querySelectorAll("[data-shop-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    const next = button.dataset.shopFilter;
+    activeShopFilter = activeShopFilter === next ? null : next;
+    document.querySelectorAll("[data-shop-filter]").forEach(option => {
+      const active = option.dataset.shopFilter === activeShopFilter;
+      option.classList.toggle("is-active", active);
+      option.setAttribute("aria-pressed", String(active));
+    });
+    renderShopCatalog();
+  });
+});
+
+const publishOverlay = document.getElementById("publish-overlay");
+const publishBucketGrid = document.getElementById("publish-bucket-grid");
+const publishTitle = document.getElementById("publish-title");
+const publishStepsViewport = document.getElementById("publish-steps-viewport");
+const publishNext = document.getElementById("publish-next");
+const publishBack = document.getElementById("publish-back");
+const publishFinish = document.getElementById("publish-finish");
+const publishFeedback = document.getElementById("shop-backend-feedback");
+let publishStep = 0;
+let selectedPublishBucket = null;
+const publishStepTitles = ["Select a bucket to publish", "Set up access and discovery", "Customise your bucket"];
+
+function renderPublishBuckets() {
+  publishBucketGrid.replaceChildren();
+  const buckets = [...shopBucketRegistry].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  if (!buckets.length) {
+    const empty = document.createElement("p");
+    empty.className = "publish-bucket-empty";
+    empty.textContent = "No buckets are registered yet. Create a bucket in My Stuff first.";
+    publishBucketGrid.append(empty);
+    publishNext.disabled = true;
+    return;
+  }
+  for (const bucket of buckets) {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "publish-bucket-tile";
+    tile.dataset.bucketId = bucket.bucketId || "";
+    tile.disabled = !bucket.bID || !bucket.bucketId;
+    tile.setAttribute("aria-pressed", "false");
+    tile.append(document.createRange().createContextualFragment(bucketSvg));
+    const label = document.createElement("span");
+    label.textContent = (bucket.name || "Untitled bucket") + (bucket.bID ? " · " + bucket.bID : " · ID pending");
+    tile.append(label);
+    tile.addEventListener("click", () => {
+      selectedPublishBucket = bucket.bucketId;
+      publishBucketGrid.querySelectorAll(".publish-bucket-tile").forEach(option => {
+        const active = option.dataset.bucketId === selectedPublishBucket;
+        option.classList.toggle("is-selected", active);
+        option.setAttribute("aria-pressed", String(active));
+      });
+      publishNext.disabled = false;
+    });
+    publishBucketGrid.append(tile);
+  }
+  publishNext.disabled = !selectedPublishBucket;
+}
+
+function renderPublishWizard() {
+  publishStepsViewport.querySelectorAll("[data-publish-step]").forEach(section => {
+    section.hidden = Number(section.dataset.publishStep) !== publishStep;
+  });
+  publishTitle.textContent = publishStepTitles[publishStep];
+  publishBack.hidden = publishStep === 0;
+  publishNext.hidden = publishStep === 2;
+  publishFinish.hidden = publishStep !== 2;
+  publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
+}
+
+async function openPublishWizard() {
+  publishFeedback.textContent = "";
+  publishFinish.disabled = false;
+  publishFinish.textContent = "Publish";
+  publishStep = 0;
+  selectedPublishBucket = null;
+  document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
+  document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
+  document.getElementById("publish-private-options").hidden = true;
+  document.querySelector('input[name="publish-upload-mode"][value="one-time"]').checked = true;
+  await refreshShopBackend({force: true});
+  renderPublishBuckets();
+  renderPublishWizard();
+  publishOverlay.hidden = false;
+  document.body.classList.add("publish-modal-open");
+  requestAnimationFrame(() => publishOverlay.classList.add("is-open"));
+  document.getElementById("publish-close").focus();
+}
+
+function closePublishWizard() {
+  publishOverlay.classList.remove("is-open");
+  document.body.classList.remove("publish-modal-open");
+  window.setTimeout(() => { publishOverlay.hidden = true; }, 180);
+}
+
+document.getElementById("shop-publish-button")?.addEventListener("click", () => {
+  openPublishWizard().catch(error => { publishFeedback.textContent = error.message || "Could not open the publishing wizard."; });
+});
+document.getElementById("publish-close")?.addEventListener("click", closePublishWizard);
+publishOverlay?.addEventListener("click", event => { if (event.target === publishOverlay) closePublishWizard(); });
+publishBack?.addEventListener("click", () => { if (publishStep > 0) { publishStep--; renderPublishWizard(); } });
+publishNext?.addEventListener("click", () => {
+  if (publishStep === 0 && !selectedPublishBucket) return;
+  if (publishStep < 2) { publishStep++; renderPublishWizard(); }
+});
+
+publishFinish?.addEventListener("click", async () => {
+  const bucket = shopBucketRegistry.find(item => item.bucketId === selectedPublishBucket);
+  if (!bucket?.bID) {
+    publishFeedback.textContent = "This bucket does not have a bID yet. Refresh the registry and try again.";
+    return;
+  }
+  const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
+  if (visibility !== "public") {
+    publishFeedback.textContent = "Private publishing is not supported yet. Choose Public to continue.";
+    return;
+  }
+  const type = document.querySelector('input[name="publish-upload-mode"]:checked')?.value || "one-time";
+  publishFinish.disabled = true;
+  publishFinish.textContent = "Publishing…";
+  publishFeedback.textContent = "";
+  try {
+    const {data: {session: activeSession}, error: sessionError} = await supabase.auth.getSession();
+    if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
+    const {data, error} = await supabase.functions.invoke(shopFunction, {
+      body: {action: "publish", bID: bucket.bID, type},
+      headers: {Authorization: "Bearer " + activeSession.access_token}
+    });
+    if (error) {
+      let message = error.message || "Publishing failed.";
+      try {
+        const response = error.context;
+        if (response && typeof response.clone === "function") {
+          const detail = await response.clone().json();
+          message = detail.error || detail.details || message;
+        }
+      } catch {}
+      throw new Error(message);
+    }
+    if (data?.error) throw new Error(data.error);
+    publishFeedback.textContent = type === "live"
+      ? "Live listing registered. Automatic file synchronisation is not enabled yet."
+      : "One-time snapshot created in private storage. Public file delivery is not enabled yet.";
+    closePublishWizard();
+    await Promise.all([refreshShopBackend({force: true}), refreshShopCatalog()]);
+  } catch (error) {
+    publishFeedback.textContent = error.message || "Publishing failed.";
+    publishFinish.disabled = false;
+    publishFinish.textContent = "Retry";
+  }
+});
+
+document.addEventListener("change", event => {
+  if (event.target.name === "publish-visibility") {
+    document.getElementById("publish-private-options").hidden = event.target.value !== "private";
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && publishOverlay && !publishOverlay.hidden) closePublishWizard();
+});
+renderShopCatalog();
 
 const DOUBLE_TAP_WINDOW = 450;
 const DOUBLE_TAP_DISTANCE = 36;
