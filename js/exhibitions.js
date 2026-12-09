@@ -166,6 +166,7 @@ function setBucketView(view) {
   });
   document.body.dataset.bucketView = view;
   if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
+  if (view === "shop") void refreshShopBackend();
 }
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-bucket-view]");
@@ -176,253 +177,98 @@ document.addEventListener("click", event => {
 });
 setBucketView("my-stuff");
 
-let activeShopFilter = null;
-const shopSearchInput = document.getElementById("shop-search");
-const shopEmptyTitle = document.getElementById("shop-empty-title");
-const shopEmptyDescription = document.getElementById("shop-empty-description");
-function updateShopEmptyState() {
-  const query = shopSearchInput?.value.trim() || "";
-  const filterLabel = activeShopFilter ? activeShopFilter[0].toUpperCase() + activeShopFilter.slice(1) : "";
-  shopEmptyTitle.textContent = query ? "No matching buckets" : "Nothing listed yet";
-  shopEmptyDescription.textContent = query
-    ? "There are no shop listings matching “" + query + "” yet."
-    : filterLabel
-      ? "There are no " + filterLabel.toLowerCase() + " bucket listings yet."
-      : "Buckets will appear here when they are available in the shop.";
-}
-shopSearchInput?.addEventListener("input", updateShopEmptyState);
-document.querySelectorAll("[data-shop-filter]").forEach(button => {
-  button.addEventListener("click", () => {
-    const next = button.dataset.shopFilter;
-    activeShopFilter = activeShopFilter === next ? null : next;
-    document.querySelectorAll("[data-shop-filter]").forEach(option => {
-      const active = option.dataset.shopFilter === activeShopFilter;
-      option.classList.toggle("is-active", active);
-      option.setAttribute("aria-pressed", String(active));
-    });
-    updateShopEmptyState();
-  });
-});
-const publishOverlay = document.getElementById("publish-overlay");
-const publishBucketGrid = document.getElementById("publish-bucket-grid");
-const publishTitle = document.getElementById("publish-title");
-const publishStepsViewport = document.getElementById("publish-steps-viewport");
-const publishNext = document.getElementById("publish-next");
-const publishBack = document.getElementById("publish-back");
-const publishFinish = document.getElementById("publish-finish");
-let publishStep = 0;
-let selectedPublishBucket = null;
-const publishStepTitles = [
-  "Select a bucket to publish",
-  "Set up access and discovery",
-  "Customise your bucket"
-];
-function publishBucketName(bucket) {
-  return bucket?.name || bucket?.title || "Untitled bucket";
-}
-function renderPublishBuckets() {
-  // Use the exact owned folder records that My Stuff renders so saved
-  // colours and the visible bucket ordering stay in sync.
-  const source = (ownedItems || []).filter(item =>
-    item.item_type === "folder" && item.parent_id === exhibitionRootId);
-  const buckets = source.length ? [...source].sort((a,b) =>
-    (Number(a.sort_order || 0) - Number(b.sort_order || 0)) ||
-    a.name.localeCompare(b.name)) :
-    [...(Array.isArray(exhibitionRecords) ? exhibitionRecords : [])];
-  publishBucketGrid.replaceChildren();
+
+const shopFunction = "coolanas-bucket-shop";
+let shopRefreshInFlight = null;
+let shopLastLoadedAt = 0;
+
+function renderShopBucketRegistry(buckets) {
+  const list = document.getElementById("shop-bucket-list");
+  list.replaceChildren();
+
   if (!buckets.length) {
     const empty = document.createElement("p");
-    empty.className = "publish-bucket-empty";
-    empty.textContent = "You don't have any buckets to publish yet. Create one in My Stuff first.";
-    publishBucketGrid.append(empty);
+    empty.className = "shop-bucket-empty";
+    empty.textContent = "No buckets yet. Create one in My Stuff and its bID will appear here.";
+    list.append(empty);
     return;
   }
+
   for (const bucket of buckets) {
-    const tile = document.createElement("button");
-    tile.type = "button";
-    tile.className = "publish-bucket-tile";
-    tile.dataset.bucketId = bucket.id;
-    tile.setAttribute("aria-pressed", String(bucket.id === selectedPublishBucket));
-    tile.classList.toggle("is-selected", bucket.id === selectedPublishBucket);
-    tile.innerHTML = bucketSvg + "<span></span>";
-    const icon = tile.querySelector("svg");
-    if (bucket.folder_color) icon.style.color = bucket.folder_color;
-    tile.querySelector("span").textContent = publishBucketName(bucket);
-    tile.addEventListener("click", () => {
-      selectedPublishBucket = bucket.id;
-      publishBucketGrid.querySelectorAll(".publish-bucket-tile").forEach(option => {
-        const active = option.dataset.bucketId === selectedPublishBucket;
-        option.classList.toggle("is-selected", active);
-        option.setAttribute("aria-pressed", String(active));
+    const card = document.createElement("article");
+    card.className = "shop-bucket-row";
+    card.setAttribute("role", "listitem");
+
+    const details = document.createElement("div");
+    details.className = "shop-bucket-details";
+    const name = document.createElement("strong");
+    name.textContent = bucket.name || "Untitled bucket";
+    const state = document.createElement("span");
+    const publications = Array.isArray(bucket.publications) ? bucket.publications : [];
+    const live = publications.some(item => item.type === "live" && item.status === "published");
+    const snapshots = publications.filter(item => item.type === "one-time" && item.status === "published");
+    state.textContent = live
+      ? "Live listing active" + (snapshots.length ? " · " + snapshots.length + " one-time snapshot" + (snapshots.length === 1 ? "" : "s") : "")
+      : snapshots.length
+        ? snapshots.length + " one-time snapshot" + (snapshots.length === 1 ? "" : "s")
+        : "Not published";
+    details.append(name, state);
+
+    const identifier = document.createElement("code");
+    identifier.className = "shop-bucket-id";
+    identifier.textContent = bucket.bID || "ID pending";
+
+    const status = document.createElement("span");
+    status.className = "shop-bucket-status";
+    status.textContent = live || snapshots.length ? "Public" : "Private";
+
+    card.append(details, identifier, status);
+    list.append(card);
+  }
+}
+
+async function refreshShopBackend({force = false} = {}) {
+  if (shopRefreshInFlight) return shopRefreshInFlight;
+  if (!force && shopLastLoadedAt && Date.now() - shopLastLoadedAt < 15000) return;
+
+  const status = document.getElementById("shop-backend-status");
+  const feedback = document.getElementById("shop-backend-feedback");
+  status.textContent = "Connecting…";
+  status.dataset.state = "loading";
+  feedback.textContent = "";
+
+  shopRefreshInFlight = (async () => {
+    try {
+      const {data, error} = await supabase.functions.invoke(shopFunction, {
+        body: {action: "bootstrap"}
       });
-      publishNext.disabled = false;
-    });
-    publishBucketGrid.append(tile);
-  }
-}
-function renderPublishWizard({animate = false, direction = 1} = {}) {
-  const sections = [...publishStepsViewport.querySelectorAll("[data-publish-step]")];
-  const previousStep = Number(publishStepsViewport.dataset.activeStep ?? publishStep);
-  const previous = sections.find(section => Number(section.dataset.publishStep) === previousStep);
-  const current = sections.find(section => Number(section.dataset.publishStep) === publishStep);
+      if (error) throw new Error(error.message || "Could not connect to Bucket Shop.");
+      if (data?.error) throw new Error(data.error);
 
-  const showImmediately = () => {
-    sections.forEach(section => {
-      const active = Number(section.dataset.publishStep) === publishStep;
-      section.getAnimations().forEach(animation => animation.cancel());
-      section.hidden = !active;
-      section.style.position = "";
-      section.style.inset = "";
-      section.style.width = "";
-      section.style.transform = "";
-      section.style.opacity = "";
-      section.style.visibility = "";
-      section.style.display = "";
-      section.classList.toggle("is-active", active);
-      section.classList.remove("is-entering","is-entering-back","is-leaving","is-leaving-back");
-    });
-    publishStepsViewport.style.height = "auto";
-    publishStepsViewport.dataset.activeStep = String(publishStep);
-  };
+      document.getElementById("shop-username").textContent =
+        data.profile?.username || "Username not set";
+      document.getElementById("shop-uit").textContent = data.profile?.uit || "Unavailable";
+      renderShopBucketRegistry(Array.isArray(data.buckets) ? data.buckets : []);
 
-  if (animate && previous && current && previous !== current &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      typeof current.animate === "function") {
-    sections.forEach(section => section.getAnimations().forEach(animation => animation.cancel()));
-    const startHeight = publishStepsViewport.getBoundingClientRect().height;
-    current.hidden = false;
-    current.style.position = "absolute";
-    current.style.inset = "0 auto auto 0";
-    current.style.width = "100%";
-    previous.style.position = "absolute";
-    previous.style.inset = "0 auto auto 0";
-    previous.style.width = "100%";
-    publishStepsViewport.style.height = startHeight + "px";
-    const targetHeight = Math.min(current.scrollHeight, Math.max(220, window.innerHeight - 210));
-    const distance = 54;
-    const incomingFrom = direction > 0 ? distance : -distance;
-    const outgoingTo = direction > 0 ? -distance : distance;
-    const timing = {duration: 380, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both"};
-    const incomingAnimation = current.animate([
-      {transform: "translate3d(" + incomingFrom + "px,0,0)", opacity: 0},
-      {transform: "translate3d(0,0,0)", opacity: 1}
-    ], timing);
-    const outgoingAnimation = previous.animate([
-      {transform: "translate3d(0,0,0)", opacity: 1},
-      {transform: "translate3d(" + outgoingTo + "px,0,0)", opacity: 0}
-    ], timing);
-    publishStepsViewport.animate([
-      {height: startHeight + "px"},
-      {height: targetHeight + "px"}
-    ], {duration: 300, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both"});
-    Promise.allSettled([incomingAnimation.finished, outgoingAnimation.finished]).then(() => {
-      previous.hidden = true;
-      sections.forEach(section => {
-        section.getAnimations().forEach(animation => animation.cancel());
-        section.style.position = "";
-        section.style.inset = "";
-        section.style.width = "";
-        section.style.transform = "";
-        section.style.opacity = "";
-        section.style.visibility = "";
-        section.style.display = "";
-        section.hidden = section !== current;
-        section.classList.toggle("is-active", section === current);
-      });
-      current.hidden = false;
-      current.style.display = publishStep === 1 ? "flex" : "block";
-      current.style.visibility = "visible";
-      current.style.opacity = "1";
-      current.style.transform = "none";
-      publishStepsViewport.getAnimations().forEach(animation => animation.cancel());
-      publishStepsViewport.style.height = "auto";
-      publishStepsViewport.dataset.activeStep = String(publishStep);
-    });
-  } else {
-    showImmediately();
-  }
+      status.textContent = "Backend connected";
+      status.dataset.state = "ready";
+      shopLastLoadedAt = Date.now();
+    } catch (error) {
+      status.textContent = "Connection unavailable";
+      status.dataset.state = "error";
+      feedback.textContent = error.message || "Could not load the Bucket Shop registry.";
+      document.getElementById("shop-bucket-list").replaceChildren();
+      const failed = document.createElement("p");
+      failed.className = "shop-bucket-empty";
+      failed.textContent = "The bucket registry could not be loaded.";
+      document.getElementById("shop-bucket-list").append(failed);
+    } finally {
+      shopRefreshInFlight = null;
+    }
+  })();
 
-  publishTitle.textContent = publishStepTitles[publishStep];
-  publishBack.hidden = publishStep === 0;
-  publishNext.hidden = publishStep === 2;
-  publishFinish.hidden = publishStep !== 2;
-  publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
+  return shopRefreshInFlight;
 }
-function openPublishWizard() {
-  if (selectedPublishThumbnailUrl) URL.revokeObjectURL(selectedPublishThumbnailUrl);
-  selectedPublishThumbnailFile = null;
-  selectedPublishThumbnailUrl = null;
-  publishThumbnailInput.value = "";
-  document.getElementById("publish-thumbnail-image").hidden = true;
-  document.getElementById("publish-thumbnail-image").removeAttribute("src");
-  document.getElementById("publish-thumbnail-placeholder").hidden = false;
-  document.getElementById("publish-thumbnail-copy").textContent = "Choose an image";
-  document.getElementById("publish-thumbnail-filename").textContent = "No thumbnail selected";
-  publishFinish.textContent = "Publish";
-  publishFinish.disabled = false;
-  publishStep = 0;
-  selectedPublishBucket = null;
-  document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
-  document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
-  document.querySelector('input[name="publish-upload-mode"][value="one-time"]').checked = true;
-  document.getElementById("publish-private-options").hidden = true;
-  renderPublishBuckets();
-  renderPublishWizard();
-  publishOverlay.hidden = false;
-  document.body.classList.add("publish-modal-open");
-  requestAnimationFrame(() => publishOverlay.classList.add("is-open"));
-  document.getElementById("publish-close").focus();
-}
-function closePublishWizard() {
-  publishOverlay.classList.remove("is-open");
-  document.body.classList.remove("publish-modal-open");
-  window.setTimeout(() => { publishOverlay.hidden = true; },180);
-}
-document.getElementById("shop-publish-button")?.addEventListener("click", openPublishWizard);
-document.getElementById("publish-close").addEventListener("click", closePublishWizard);
-publishOverlay.addEventListener("click", event => {
-  if (event.target === publishOverlay) closePublishWizard();
-});
-publishBack.addEventListener("click", () => {
-  if (publishStep > 0) { publishStep--; renderPublishWizard({animate:true,direction:-1}); }
-});
-publishNext.addEventListener("click", () => {
-  if (publishStep === 0 && !selectedPublishBucket) return;
-  if (publishStep < 2) { publishStep++; renderPublishWizard({animate:true,direction:1}); }
-});
-publishFinish.addEventListener("click", () => {
-  publishFinish.textContent = "Not connected yet";
-  publishFinish.disabled = true;
-});
-document.addEventListener("change", event => {
-  if (event.target.name === "publish-visibility") {
-    document.getElementById("publish-private-options").hidden = event.target.value !== "private";
-  }
-});
-let selectedPublishThumbnailFile = null;
-let selectedPublishThumbnailUrl = null;
-const publishThumbnailInput = document.getElementById("publish-thumbnail-input");
-publishThumbnailInput.addEventListener("change", () => {
-  const file = publishThumbnailInput.files?.[0] || null;
-  if (!file) return;
-  if (!file.type.startsWith("image/")) {
-    publishThumbnailInput.value = "";
-    return;
-  }
-  selectedPublishThumbnailFile = file;
-  if (selectedPublishThumbnailUrl) URL.revokeObjectURL(selectedPublishThumbnailUrl);
-  selectedPublishThumbnailUrl = URL.createObjectURL(file);
-  const image = document.getElementById("publish-thumbnail-image");
-  image.src = selectedPublishThumbnailUrl;
-  image.hidden = false;
-  document.getElementById("publish-thumbnail-placeholder").hidden = true;
-  document.getElementById("publish-thumbnail-copy").textContent = "Change image";
-  document.getElementById("publish-thumbnail-filename").textContent = file.name;
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !publishOverlay.hidden) closePublishWizard();
-});
-updateShopEmptyState();
 
 const DOUBLE_TAP_WINDOW = 450;
 const DOUBLE_TAP_DISTANCE = 36;
