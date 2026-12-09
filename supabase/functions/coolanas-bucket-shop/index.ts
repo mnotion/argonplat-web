@@ -155,6 +155,18 @@ Deno.serve(async (req: Request) => {
       .select("username,uit").eq("id", userId).single();
     if (profileError || !profile) return json(409, { error: "Your account identity is not ready yet." }, origin);
 
+    if (action === "lookup_uit") {
+      const lookupUsername = typeof body.username === "string" ? body.username.trim() : "";
+      if (!lookupUsername || lookupUsername.length > 100 || /[\\u0000-\\u001f\\u007f]/.test(lookupUsername)) {
+        return json(400, { error: "Enter a valid username." }, origin);
+      }
+      const { data: uit, error } = await admin.rpc("coolanas_lookup_uit_by_username", {
+        p_username: lookupUsername,
+      });
+      if (error) throw error;
+      return json(200, { uit: typeof uit === "string" ? uit : null }, origin);
+    }
+
     if (action === "bootstrap") {
       const { data: root, error: rootError } = await admin.from("coolanas_files")
         .select("id").eq("owner_id", userId).eq("item_type", "folder")
