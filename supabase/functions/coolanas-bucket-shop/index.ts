@@ -9,6 +9,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "npm:@aws-sdk/client-s3@3.1164.0";
+import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
 
 const allowedOrigins = new Set([
   "https://argonplat.com",
@@ -57,6 +58,14 @@ function suffix4(): string {
   return String(value).padStart(4, "0");
 }
 
+function generateAccessCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
+}
+async function hashAccessCode(code: string): Promise<string> {
+  return await sha256(new TextEncoder().encode(code.trim().toUpperCase()));
+}
 function safeBucketSegment(value: string): string {
   return value.normalize("NFKC")
     .replace(/\s+/g, "_")
@@ -123,23 +132,32 @@ Deno.serve(async (req: Request) => {
     // require a separately verified Supabase access token.
     if (action === "catalog") {
       const { data, error } = await admin.from("coolanas_bucket_shop_publications")
-        .select("owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,created_at,metadata")
+        .select("id,owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,created_at,metadata,storage_prefix")
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      return json(200, { listings: (data ?? []).filter((row: any) => {
+      const visible = (data ?? []).filter((row: any) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
-        return visibility === "public";
-      }).map((row: any) => ({
-        ownerUit: row.owner_uit,
-        bID: "#" + row.bid,
-        type: row.publication_type,
-        snapshotId: row.snapshot_id?.trim() || null,
-        bucketName: row.bucket_name,
-        ownerUsername: row.owner_username,
-        createdAt: row.created_at,
-      })) }, origin);
+        return visibility === "public" || (visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code");
+      });
+      const listings = await Promise.all(visible.map(async (row: any) => {
+        const thumbnailKey = row.metadata?.thumbnailKey ?? row.metadata?.config?.thumbnail_key ?? null;
+        let thumbnailUrl: string | null = null;
+        if (typeof thumbnailKey === "string" && thumbnailKey.startsWith(row.storage_prefix)) {
+          try {
+            thumbnailUrl = await getSignedUrl(s3, new GetObjectCommand({Bucket: b2Bucket, Key: thumbnailKey}), {expiresIn: 900});
+          } catch (error) { console.warn("Shop thumbnail signing failed:", error); }
+        }
+        return {
+          id: row.id, ownerUit: row.owner_uit, bID: "#" + row.bid,
+          type: row.publication_type, snapshotId: row.snapshot_id?.trim() || null,
+          bucketName: row.bucket_name, ownerUsername: row.owner_username,
+          createdAt: row.created_at, thumbnailUrl,
+          accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
+        };
+      }));
+      return json(200, { listings }, origin);
     }
 
     const authorization = req.headers.get("authorization") ?? "";
@@ -166,6 +184,56 @@ Deno.serve(async (req: Request) => {
       return json(409, { error: "Your internal account identity is not ready yet." }, origin);
     }
     const internalUserNumber = String(internalIdentity.internal_user_number).trim();
+
+    if (action === "resolve") {
+      const publicationId = cleanUuid(body.publicationId);
+      if (!publicationId) return json(400, { error: "Invalid publication." }, origin);
+      const { data: publication, error: publicationError } = await admin
+        .from("coolanas_bucket_shop_publications")
+        .select("id,owner_id,bucket_id,bid,publication_type,snapshot_id,bucket_name,owner_username,owner_uit,storage_prefix,status,metadata")
+        .eq("id", publicationId).eq("status", "published").single();
+      if (publicationError || !publication) return json(404, { error: "This listing is unavailable." }, origin);
+      const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
+      const privateMode = publication.metadata?.privateMode ?? publication.metadata?.config?.private_mode ?? "only-me";
+      if (visibility === "private") {
+        if (privateMode === "only-me") {
+          if (publication.owner_id !== userId) return json(403, { error: "This bucket is private to its owner." }, origin);
+        } else {
+          const suppliedCode = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
+          if (!/^[A-Z0-9]{12}$/i.test(suppliedCode) || !publication.metadata?.accessCodeHash ||
+              await hashAccessCode(suppliedCode) !== publication.metadata.accessCodeHash) {
+            return json(403, { error: "The access code is incorrect." }, origin);
+          }
+        }
+      }
+      let entries: Array<{type:"file"|"folder";relativePath:string;storagePath?:string}> = [];
+      if (publication.publication_type === "live") {
+        if (!publication.bucket_id) return json(410, { error: "The original bucket is no longer available." }, origin);
+        const { data: sourceBucket, error: sourceError } = await admin.from("coolanas_files")
+          .select("id,owner_id,parent_id,name,item_type,storage_path")
+          .eq("id", publication.bucket_id).eq("owner_id", publication.owner_id).eq("item_type", "folder").single();
+        if (sourceError || !sourceBucket || typeof sourceBucket.storage_path !== "string") {
+          return json(410, { error: "The original bucket is no longer available." }, origin);
+        }
+        const prefix = sourceBucket.storage_path.endsWith("/") ? sourceBucket.storage_path : sourceBucket.storage_path + "/";
+        entries = await loadBucketTree(admin, publication.owner_id, sourceBucket.id, prefix);
+      } else {
+        const objects = await listObjects(publication.storage_prefix + "content/", 10000);
+        const prefix = publication.storage_prefix + "content/";
+        entries = objects.filter((object: any) => typeof object.Key === "string" &&
+          object.Key !== prefix && !object.Key.endsWith("/")).map((object: any) => ({
+            type: "file" as const, relativePath: object.Key.slice(prefix.length), storagePath: object.Key,
+          })).filter((entry: any) => entry.relativePath && !entry.relativePath.split("/").some((part: string) => part === "." || part === ".."));
+      }
+      const files = await Promise.all(entries.filter(entry => entry.type === "file" && entry.storagePath).map(async entry => ({
+        path: entry.relativePath,
+        url: await getSignedUrl(s3, new GetObjectCommand({
+          Bucket: b2Bucket, Key: entry.storagePath!, ResponseContentDisposition: "attachment",
+        }), { expiresIn: 900 }),
+      })));
+      return json(200, {bucketName:publication.bucket_name,type:publication.publication_type,
+        snapshotId:publication.snapshot_id?.trim()||null,live:publication.publication_type==="live",files},origin);
+    }
 
     if (action === "lookup_uit") {
       const lookupUsername = typeof body.username === "string" ? body.username.trim() : "";
@@ -269,6 +337,8 @@ Deno.serve(async (req: Request) => {
       }
       const visibility = body.visibility === "private" ? "private" : "public";
       const privateMode = body.privateMode === "code" ? "code" : "only-me";
+      const accessCode = visibility === "private" && privateMode === "code" ? generateAccessCode() : null;
+      const accessCodeHash = accessCode ? await hashAccessCode(accessCode) : null;
       let thumbnailInput: { contentType: string; bytes: Uint8Array; extension: string } | null = null;
       if (body.thumbnail != null) {
         const thumbnail = body.thumbnail;
@@ -323,7 +393,7 @@ Deno.serve(async (req: Request) => {
         const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
         const thumbnailKey = thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null;
         const metadata = {
-          visibility, privateMode: visibility === "private" ? privateMode : null, thumbnailKey,
+          visibility, privateMode: visibility === "private" ? privateMode : null, accessCodeHash, thumbnailKey,
           config: {
             version: 1, type: "live", visibility,
             private_mode: visibility === "private" ? privateMode : null,
@@ -381,7 +451,7 @@ Deno.serve(async (req: Request) => {
 
         return json(200, { success: true, listing: {
           bID: "#" + requestedBid, type: "live", bucketName: bucketRow.name,
-          storagePrefix, createdAt: new Date().toISOString(),
+          storagePrefix, createdAt: new Date().toISOString(), accessCode,
         } }, origin);
       }
 
@@ -427,7 +497,7 @@ Deno.serve(async (req: Request) => {
             storage_prefix: storagePrefix,
             metadata: {
             version: 1, versioned: true, contentHash, visibility,
-            privateMode: visibility === "private" ? privateMode : null,
+            privateMode: visibility === "private" ? privateMode : null, accessCodeHash,
             thumbnailKey: thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null,
           },
           }).select("id").single();
@@ -502,7 +572,7 @@ Deno.serve(async (req: Request) => {
       const fileCount = contentEntries.filter(entry => entry.type === "file").length;
       return json(200, { success: true, listing: {
         bID: "#" + requestedBid, type: "one-time", snapshotId,
-        bucketName: bucketRow.name, storagePrefix, contentHash, fileCount,
+        bucketName: bucketRow.name, storagePrefix, contentHash, fileCount, accessCode,
       } }, origin);
     }
 
