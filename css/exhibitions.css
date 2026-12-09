@@ -1248,22 +1248,27 @@ button:focus-visible {
 }
 
 .settings-section-content {
-  display:grid;
-  grid-template-rows:0fr;
-  opacity:0;
-  overflow:hidden;
-  padding:0!important;
-  transition:grid-template-rows .28s cubic-bezier(.2,.8,.2,1),opacity .2s ease,padding .28s ease
-}
-
-.settings-section-content>* {
-  min-height:0
+  display:none;
+  width:100%;
+  padding:0 0 18px;
 }
 
 .settings-section[open]>.settings-section-content {
-  grid-template-rows:1fr;
-  opacity:1;
-  padding:0 0 18px!important
+  display:block;
+}
+
+.settings-section>summary {
+  min-height:58px;
+  padding:8px 2px;
+  touch-action:manipulation;
+}
+
+.settings-section-content button,
+.settings-section-content input {
+  position:relative;
+  z-index:1;
+  pointer-events:auto;
+  touch-action:manipulation;
 }
 
 .settings-section>summary::after {
@@ -2265,8 +2270,13 @@ html.dark-mode .profile-actions button {
   }
 }
 
-.profile-actions #change-pfp,.profile-actions #remove-pfp,.profile-actions #theme-toggle {
+.profile-actions #change-pfp,.profile-actions #remove-pfp {
   display:none!important
+}
+
+/* Keep the account appearance control visible; the old blanket rule hid it. */
+.profile-actions #theme-toggle {
+  display:flex!important;
 }
 
 .profile-actions button {
