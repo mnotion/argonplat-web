@@ -10,6 +10,7 @@ import {
   S3Client,
 } from "npm:@aws-sdk/client-s3@3.1164.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
+import { zipSync } from "npm:fflate@0.8.2";
 
 const allowedOrigins = new Set([
   "https://argonplat.com",
@@ -185,6 +186,49 @@ Deno.serve(async (req: Request) => {
     }
     const internalUserNumber = String(internalIdentity.internal_user_number).trim();
 
+    if (action === "download_zip") {
+      const publicationId=cleanUuid(body.publicationId);
+      if(!publicationId)return json(400,{error:"Invalid publication."},origin);
+      const {data:publication,error:publicationError}=await admin.from("coolanas_bucket_shop_publications")
+        .select("id,owner_id,bucket_id,publication_type,snapshot_id,bucket_name,storage_prefix,status,metadata")
+        .eq("id",publicationId).eq("status","published").single();
+      if(publicationError||!publication)return json(404,{error:"This listing is unavailable."},origin);
+      if(publication.publication_type!=="one-time")return json(400,{error:"Only one-time uploads can be downloaded as a ZIP. Fork live uploads instead."},origin);
+      const visibility=publication.metadata?.visibility??publication.metadata?.config?.visibility??"public";
+      const privateMode=publication.metadata?.privateMode??publication.metadata?.config?.private_mode??"only-me";
+      if(visibility==="private"){
+        if(privateMode==="only-me"&&publication.owner_id!==userId)return json(403,{error:"This bucket is private to its owner."},origin);
+        if(privateMode==="code"){
+          const supplied=typeof body.accessCode==="string"?body.accessCode.trim():"";
+          if(!/^[A-Z0-9]{12}$/i.test(supplied)||!publication.metadata?.accessCodeHash||await hashAccessCode(supplied)!==publication.metadata.accessCodeHash)
+            return json(403,{error:"The access code is incorrect."},origin);
+        }
+      }
+      const prefix=publication.storage_prefix+"content/";
+      const objects=await listObjects(prefix,10000);
+      const files=objects.filter((object:any)=>typeof object.Key==="string"&&object.Key.startsWith(prefix)&&object.Key!==prefix&&!object.Key.endsWith("/"));
+      if(!files.length)return json(404,{error:"This bucket contains no files to download."},origin);
+      let totalBytes=0;
+      const archiveEntries:Record<string,Uint8Array>={};
+      for(const object of files){
+        const key=object.Key as string;
+        const path=key.slice(prefix.length);
+        if(!path||path.split("/").some((part:string)=>part==="."||part===".."))continue;
+        const response=await s3.send(new GetObjectCommand({Bucket:b2Bucket,Key:key}));
+        const bytes=await response.Body?.transformToByteArray();
+        if(!bytes)continue;
+        totalBytes+=bytes.byteLength;
+        if(totalBytes>100*1024*1024)return json(413,{error:"This bucket is larger than the 100 MB ZIP download limit."},origin);
+        archiveEntries[path]=bytes;
+      }
+      const archive=zipSync(archiveEntries,{level:6});
+      const safeName=String(publication.bucket_name||"bucket").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(0,80)||"bucket";
+      const zipKey="tmp/shop-downloads/"+userId+"/"+crypto.randomUUID()+".zip";
+      await s3.send(new PutObjectCommand({Bucket:b2Bucket,Key:zipKey,Body:archive,ContentType:"application/zip"}));
+      const url=await getSignedUrl(s3,new GetObjectCommand({Bucket:b2Bucket,Key:zipKey,ResponseContentDisposition:"attachment; filename=\""+safeName+".zip\""}),{expiresIn:900});
+      return json(200,{url,filename:safeName+".zip",fileCount:Object.keys(archiveEntries).length,sizeBytes:archive.byteLength},origin);
+    }
+
     if (action === "resolve") {
       const publicationId = cleanUuid(body.publicationId);
       if (!publicationId) return json(400, { error: "Invalid publication." }, origin);
@@ -322,6 +366,22 @@ Deno.serve(async (req: Request) => {
       }));
 
       const identityByBucket = new Map((identities ?? []).map((row: any) => [row.bucket_id, row.bid]));
+      // Every My Stuff bucket must have its own stable bID before it can appear in
+      // the publishing selector. Older buckets may predate identity assignment.
+      for (const bucket of bucketRows) {
+        if (identityByBucket.has(bucket.id)) continue;
+        let created: any = null;
+        for (let attempt = 0; attempt < 30 && !created; attempt++) {
+          const bid = token6();
+          const { data, error } = await admin.from("coolanas_bucket_identities").insert({
+            bucket_id: bucket.id, owner_id: userId, owner_internal_number: internalUserNumber, bid,
+          }).select("bucket_id,bid").single();
+          if (!error) created = data;
+          else if (error.code !== "23505") throw error;
+        }
+        if (!created) throw new Error("Could not assign a unique bID to bucket " + bucket.name + ".");
+        identityByBucket.set(bucket.id, created.bid);
+      }
       const publicationsByBucket = new Map<string, any[]>();
       for (const publication of publications ?? []) {
         if (!publication.bucket_id) continue;
