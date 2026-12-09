@@ -463,7 +463,7 @@ function renderPublishBuckets() {
     tile.setAttribute("aria-pressed", "false");
     tile.append(document.createRange().createContextualFragment(bucketSvg));
     const label = document.createElement("span");
-    label.textContent = (bucket.name || "Untitled bucket") + (bucket.bID ? " · " + bucket.bID : " · ID pending");
+    label.textContent = bucket.name || "Untitled bucket";
     tile.append(label);
     tile.addEventListener("click", () => {
       selectedPublishBucket = bucket.bucketId;
