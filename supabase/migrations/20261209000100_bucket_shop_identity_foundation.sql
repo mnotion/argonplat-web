@@ -107,8 +107,8 @@ as $$
     and pg_catalog.lower(p.username) = pg_catalog.lower(pg_catalog.btrim(p_username))
   limit 1;
 $$;
-revoke all on function public.coolanas_lookup_uit_by_username(text) from public;
-grant execute on function public.coolanas_lookup_uit_by_username(text) to anon, authenticated;
+revoke all on function public.coolanas_lookup_uit_by_username(text) from public, anon, authenticated;
+grant execute on function public.coolanas_lookup_uit_by_username(text) to service_role;
 
 create table if not exists public.coolanas_bucket_identities (
   bucket_id uuid primary key references public.coolanas_files(id) on delete cascade,
