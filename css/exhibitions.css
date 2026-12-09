@@ -4327,3 +4327,38 @@ html.dark-mode .shop-listing-access { background:#183b2b; color:#91d5b1; }
   .shop-listing-body h2 { font-size:16px; }
   .shop-listing-identifiers { gap:6px; }
 }
+
+.publish-bucket-empty {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  min-height:180px;
+  padding:28px 18px;
+  color:#858d92;
+  text-align:center;
+}
+.publish-bucket-empty strong {
+  color:#343a3f;
+  font-size:15px;
+}
+.publish-bucket-empty p {
+  max-width:360px;
+  margin:0;
+  font-size:12px;
+  line-height:1.55;
+}
+.publish-empty-create {
+  margin-top:5px;
+  padding:10px 17px;
+  border:0;
+  border-radius:9px;
+  background:#252525;
+  color:#fff;
+  font:inherit;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+}
+.publish-empty-create:hover { background:#414141; }
