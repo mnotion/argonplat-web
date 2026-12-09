@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
-  <script src="/js/theme.js?v=theme-account-mode-3"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=bucket-interaction-2">
+  <script src="/js/theme.js?v=theme-account-mode-4"></script>
+  <link rel="stylesheet" href="/css/exhibitions.css?v=interaction-fixes-1bucket-interaction-2">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -116,7 +116,7 @@
   <main aria-label="My Stuff">
     <input id="file-picker" type="file" multiple style="position:fixed;left:-10000px;width:1px;height:1px;opacity:0">
     <input id="folder-picker" type="file" webkitdirectory multiple style="position:fixed;left:-10000px;width:1px;height:1px;opacity:0">
-    <section class="exhibitions-header" id="exhibitions-header"><div><h1 id="bucket-title">My Stuff • Calculating storage…</h1></div><form id="exhibition-create-form"><input id="exhibition-name" type="text" maxlength="180" placeholder="e.g. Maths" aria-label="Bucket name" required><button type="submit" id="exhibition-create-button">Add bucket</button></form><p class="exhibition-limit-note" id="exhibition-limit-note" hidden>Maximum of 3 buckets reached. Delete an existing bucket before creating another.</p><p class="exhibition-error" id="exhibition-error" role="status"></p></section>
+    <section class="exhibitions-header" id="exhibitions-header"><div><h1 id="bucket-title">My Stuff • Calculating storage…</h1></div><form id="exhibition-create-form"><input id="exhibition-name" type="text" maxlength="180" placeholder="e.g. Maths" aria-label="Bucket name" required><button type="submit" id="exhibition-create-button">Add bucket</button></form><p class="exhibition-limit-note" id="exhibition-limit-note" hidden>Maximum of 20 buckets reached. Delete an existing bucket before creating another.</p><p class="exhibition-error" id="exhibition-error" role="status"></p></section>
     <div class="files-toolbar" id="files-toolbar" hidden><button class="crumb-button" id="back-folder" type="button">← Back</button><span class="crumb-current" id="current-folder"></span></div>
     <div class="files-list" id="files-list" role="list" aria-label="Files and folders"></div>
   </main>
@@ -250,6 +250,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=bucket-interaction-2"></script>
+  <script type="module" src="/js/exhibitions.js?v=interaction-fixes-1"></script>
 </body>
 </html>
