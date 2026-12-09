@@ -305,9 +305,10 @@ Deno.serve(async (req: Request) => {
         } }, origin);
       }
 
-      // A one-time listing is a content snapshot, never a pointer to the source.
-      const sourceObjects = await listObjects(bucketPrefix);
-      const contentHash = await hashBucketContent(bucketPrefix, sourceObjects);
+      // Build a canonical logical tree from the bucket records. The B2 object
+      // keys contain internal file IDs, so they must not affect duplicate detection.
+      const contentEntries = await loadBucketTree(admin, userId, bucketRow.id, bucketPrefix);
+      const contentHash = await hashBucketContent(contentEntries);
       const { data: duplicate, error: duplicateError } = await admin.from("coolanas_bucket_shop_publications")
         .select("snapshot_id").eq("owner_id", userId).eq("publication_type", "one-time")
         .eq("content_hash", contentHash).eq("status", "published").maybeSingle();
@@ -363,14 +364,19 @@ Deno.serve(async (req: Request) => {
           Bucket: b2Bucket, Key: storagePrefix + "content/",
           Body: new Uint8Array(0), ContentType: "application/x-directory",
         }));
-        for (const object of sourceObjects) {
-          if (!object.Key || object.Key === bucketPrefix) continue;
-          const relativePath = object.Key.slice(bucketPrefix.length);
-          if (!relativePath) continue;
+        for (const entry of contentEntries) {
+          const destinationKey = storagePrefix + "content/" + entry.relativePath;
+          if (entry.type === "folder") {
+            await s3.send(new PutObjectCommand({
+              Bucket: b2Bucket, Key: destinationKey + "/",
+              Body: new Uint8Array(0), ContentType: "application/x-directory",
+            }));
+            continue;
+          }
           await s3.send(new CopyObjectCommand({
             Bucket: b2Bucket,
-            CopySource: copySource(b2Bucket, object.Key),
-            Key: storagePrefix + "content/" + relativePath,
+            CopySource: copySource(b2Bucket, entry.storagePath),
+            Key: destinationKey,
           }));
         }
 
@@ -400,9 +406,7 @@ Deno.serve(async (req: Request) => {
         throw error;
       }
 
-      const fileCount = sourceObjects.filter(item =>
-        typeof item.Key === "string" && item.Key !== bucketPrefix && !item.Key.endsWith("/")
-      ).length;
+      const fileCount = contentEntries.filter(entry => entry.type === "file").length;
       return json(200, { success: true, listing: {
         bID: "#" + requestedBid, type: "one-time", snapshotId,
         bucketName: bucketRow.name, storagePrefix, contentHash, fileCount,
@@ -444,16 +448,91 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  async function hashBucketContent(prefix: string, objects: any[]): Promise<string> {
-    const entries: string[] = [];
-    for (const object of objects) {
-      if (!object.Key || object.Key === prefix) continue;
-      const response = await s3.send(new GetObjectCommand({ Bucket: b2Bucket, Key: object.Key }));
+  async function loadBucketTree(
+    adminClient: ReturnType<typeof createClient>,
+    ownerId: string,
+    rootBucketId: string,
+    bucketPrefix: string,
+  ): Promise<Array<{type: "file" | "folder"; relativePath: string; storagePath?: string}>> {
+    const entries: Array<{type: "file" | "folder"; relativePath: string; storagePath?: string}> = [];
+    const folderPaths = new Map<string, string>([[rootBucketId, ""]]);
+    const seenPaths = new Set<string>();
+    let frontier = [rootBucketId];
+
+    while (frontier.length) {
+      const nextFrontier: string[] = [];
+      for (let batchStart = 0; batchStart < frontier.length; batchStart += 100) {
+        const parentIds = frontier.slice(batchStart, batchStart + 100);
+        let offset = 0;
+        while (true) {
+          const {data, error} = await adminClient.from("coolanas_files")
+            .select("id,parent_id,name,item_type,storage_path")
+            .eq("owner_id", ownerId)
+            .in("parent_id", parentIds)
+            .order("id")
+            .range(offset, offset + 999);
+          if (error) throw error;
+          const children = data ?? [];
+          for (const child of children) {
+            if (child.item_type !== "file" && child.item_type !== "folder") continue;
+            const parentPath = folderPaths.get(child.parent_id);
+            if (parentPath === undefined) throw new Error("A bucket folder path could not be resolved.");
+            const relativePath = parentPath ? parentPath + "/" + child.name : child.name;
+            if (seenPaths.has(relativePath)) {
+              throw new Error("This bucket contains duplicate paths and cannot be published yet.");
+            }
+            seenPaths.add(relativePath);
+
+            if (child.item_type === "folder") {
+              folderPaths.set(child.id, relativePath);
+              nextFrontier.push(child.id);
+              entries.push({type: "folder", relativePath});
+            } else {
+              if (typeof child.storage_path !== "string" ||
+                  !child.storage_path.startsWith(bucketPrefix)) {
+                throw new Error("A file in this bucket has an invalid storage location.");
+              }
+              entries.push({
+                type: "file",
+                relativePath,
+                storagePath: child.storage_path,
+              });
+            }
+
+            if (entries.length > 10000) {
+              throw new Error("This bucket contains too many items for the current publisher.");
+            }
+          }
+          if (children.length < 1000) break;
+          offset += 1000;
+        }
+      }
+      frontier = nextFrontier;
+    }
+
+    entries.sort((a, b) =>
+      a.relativePath.localeCompare(b.relativePath) || a.type.localeCompare(b.type));
+    return entries;
+  }
+
+  async function hashBucketContent(
+    entries: Array<{type: "file" | "folder"; relativePath: string; storagePath?: string}>,
+  ): Promise<string> {
+    const canonicalEntries: string[] = [];
+    for (const entry of entries) {
+      if (entry.type === "folder") {
+        canonicalEntries.push(JSON.stringify(["folder", entry.relativePath]));
+        continue;
+      }
+      if (!entry.storagePath) throw new Error("A file is missing its storage location.");
+      const response = await s3.send(new GetObjectCommand({
+        Bucket: b2Bucket, Key: entry.storagePath,
+      }));
       const bytes = await response.Body?.transformToByteArray() ?? new Uint8Array();
       const digest = await sha256(bytes);
-      entries.push(JSON.stringify([object.Key.slice(prefix.length), bytes.length, digest]));
+      canonicalEntries.push(JSON.stringify(["file", entry.relativePath, bytes.length, digest]));
     }
-    entries.sort();
-    return await sha256(new TextEncoder().encode(entries.join("\n")));
+    canonicalEntries.sort();
+    return await sha256(new TextEncoder().encode(canonicalEntries.join("\n")));
   }
 });
