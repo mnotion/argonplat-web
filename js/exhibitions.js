@@ -437,7 +437,7 @@ function renderPublishBuckets() {
     publishNext.disabled = true;
     return;
   }
-  for (const bucket of buckets) {
+  for (const bucket of publishableBuckets) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.className = "publish-bucket-tile";
@@ -475,7 +475,7 @@ function renderPublishWizard() {
   publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
 }
 
-async function openPublishWizard() {
+function openPublishWizard() {
   publishFeedback.textContent = "";
   publishFinish.disabled = false;
   publishFinish.textContent = "Publish";
@@ -490,13 +490,18 @@ async function openPublishWizard() {
   document.getElementById("publish-thumbnail-image").hidden = true;
   document.getElementById("publish-thumbnail-placeholder").hidden = false;
   document.getElementById("publish-thumbnail-copy").textContent = "Choose an image";
-  await refreshShopBackend({force: true});
+
   renderPublishBuckets();
   renderPublishWizard();
   publishOverlay.hidden = false;
   document.body.classList.add("publish-modal-open");
   requestAnimationFrame(() => publishOverlay.classList.add("is-open"));
   document.getElementById("publish-close").focus();
+
+  // Refresh only if the registry cache is stale; never delay opening the modal.
+  refreshShopBackend().then(() => {
+    if (!publishOverlay.hidden && publishStep === 0) renderPublishBuckets();
+  });
 }
 
 function closePublishWizard() {
