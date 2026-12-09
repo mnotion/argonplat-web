@@ -123,7 +123,7 @@ Deno.serve(async (req: Request) => {
     // require a separately verified Supabase access token.
     if (action === "catalog") {
       const { data, error } = await admin.from("coolanas_bucket_shop_publications")
-        .select("owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,metadata,created_at")
+        .select("owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,created_at")
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .limit(100);
@@ -135,7 +135,6 @@ Deno.serve(async (req: Request) => {
         snapshotId: row.snapshot_id?.trim() || null,
         bucketName: row.bucket_name,
         ownerUsername: row.owner_username,
-        metadata: row.metadata ?? {},
         createdAt: row.created_at,
       })) }, origin);
     }
