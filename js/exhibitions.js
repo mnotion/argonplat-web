@@ -505,7 +505,7 @@ publishFinish?.addEventListener("click", async () => {
   const privateMode = document.querySelector('input[name="publish-private-mode"]:checked')?.value || "only-me";
   const type = document.querySelector('input[name="publish-upload-mode"]:checked')?.value || "one-time";
   const thumbnailFile = document.getElementById("publish-thumbnail-input").files?.[0] || null;
-  if (thumbnailFile && (!/^image\\/(png|jpeg|webp|gif)$/.test(thumbnailFile.type) || thumbnailFile.size > 2 * 1024 * 1024)) {
+  if (thumbnailFile && (!/^image\/(png|jpeg|webp|gif)$/.test(thumbnailFile.type) || thumbnailFile.size > 2 * 1024 * 1024)) {
     publishFeedback.textContent = "Thumbnail must be PNG, JPEG, WebP or GIF and no larger than 2 MB.";
     return;
   }
@@ -574,7 +574,7 @@ document.getElementById("publish-thumbnail-input")?.addEventListener("change", e
   const copy = document.getElementById("publish-thumbnail-copy");
   const filename = document.getElementById("publish-thumbnail-filename");
   if (!file) return;
-  if (!/^image\\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
     event.target.value = "";
     filename.textContent = "Use PNG, JPEG, WebP or GIF up to 2 MB.";
     return;
