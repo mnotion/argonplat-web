@@ -123,12 +123,15 @@ Deno.serve(async (req: Request) => {
     // require a separately verified Supabase access token.
     if (action === "catalog") {
       const { data, error } = await admin.from("coolanas_bucket_shop_publications")
-        .select("owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,created_at")
+        .select("owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,created_at,metadata")
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      return json(200, { listings: (data ?? []).map((row: any) => ({
+      return json(200, { listings: (data ?? []).filter((row: any) => {
+        const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
+        return visibility === "public";
+      }).map((row: any) => ({
         ownerUit: row.owner_uit,
         bID: "#" + row.bid,
         type: row.publication_type,
@@ -196,7 +199,7 @@ Deno.serve(async (req: Request) => {
         await Promise.all([
           admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_internal_number", internalUserNumber),
           admin.from("coolanas_bucket_shop_publications")
-            .select("bucket_id,bid,publication_type,snapshot_id,status,created_at")
+            .select("bucket_id,bid,publication_type,snapshot_id,status,created_at,metadata")
             .eq("owner_internal_number", internalUserNumber).order("created_at", { ascending: false }),
         ]);
       if (identityError) throw identityError;
@@ -236,6 +239,8 @@ Deno.serve(async (req: Request) => {
           type: publication.publication_type,
           snapshotId: publication.snapshot_id?.trim() || null,
           status: publication.status,
+          visibility: publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public",
+          privateMode: publication.metadata?.privateMode ?? publication.metadata?.config?.private_mode ?? null,
           createdAt: publication.created_at,
         });
         publicationsByBucket.set(publication.bucket_id, existing);
@@ -261,6 +266,24 @@ Deno.serve(async (req: Request) => {
       const publicationType = body.type;
       if (publicationType !== "live" && publicationType !== "one-time") {
         return json(400, { error: "Choose live or one-time publishing." }, origin);
+      }
+      const visibility = body.visibility === "private" ? "private" : "public";
+      const privateMode = body.privateMode === "code" ? "code" : "only-me";
+      let thumbnailInput: { contentType: string; bytes: Uint8Array; extension: string } | null = null;
+      if (body.thumbnail != null) {
+        const thumbnail = body.thumbnail;
+        const match = typeof thumbnail?.dataUrl === "string"
+          ? thumbnail.dataUrl.match(/^data:(image\\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/)
+          : null;
+        if (!match || typeof thumbnail.type !== "string" || match[1] !== thumbnail.type) {
+          return json(400, { error: "Thumbnail must be a valid PNG, JPEG, WebP or GIF image." }, origin);
+        }
+        const binary = atob(match[2]);
+        if (binary.length > 2 * 1024 * 1024) return json(413, { error: "Thumbnail must be no larger than 2 MB." }, origin);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        const extension = match[1] === "image/jpeg" ? "jpg" : match[1].slice(6);
+        thumbnailInput = { contentType: match[1], bytes, extension };
       }
       const username = profile.username;
       if (typeof username !== "string" || !username.trim()) {
@@ -298,14 +321,18 @@ Deno.serve(async (req: Request) => {
         }
 
         const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
+        const thumbnailKey = thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null;
         const metadata = {
+          visibility, privateMode: visibility === "private" ? privateMode : null, thumbnailKey,
           config: {
-            version: 1, type: "live", owner_uit: profile.uit,
+            version: 1, type: "live", visibility,
+            private_mode: visibility === "private" ? privateMode : null,
+            owner_uit: profile.uit,
             bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
             versioned: false, published_at: new Date().toISOString(),
           },
           directory: {
-            version: 1, type: "live",
+            version: 1, type: "live", visibility,
             source: { uit: profile.uit, bID: "#" + requestedBid },
           },
         };
@@ -327,6 +354,12 @@ Deno.serve(async (req: Request) => {
             Bucket: b2Bucket, Key: storagePrefix, Body: new Uint8Array(0),
             ContentType: "application/x-directory",
           }));
+          if (thumbnailInput && thumbnailKey) {
+            await s3.send(new PutObjectCommand({
+              Bucket: b2Bucket, Key: thumbnailKey, Body: thumbnailInput.bytes,
+              ContentType: thumbnailInput.contentType,
+            }));
+          }
           const jsonFiles: Record<string, unknown> = {
             "config.json": metadata.config,
             "directory.json": metadata.directory,
@@ -392,7 +425,11 @@ Deno.serve(async (req: Request) => {
             content_hash: contentHash, bucket_name: bucketRow.name,
             owner_username: username, owner_uit: profile.uit,
             storage_prefix: storagePrefix,
-            metadata: { version: 1, versioned: true, contentHash },
+            metadata: {
+            version: 1, versioned: true, contentHash, visibility,
+            privateMode: visibility === "private" ? privateMode : null,
+            thumbnailKey: thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null,
+          },
           }).select("id").single();
         if (!error) {
           publication = data;
@@ -409,6 +446,12 @@ Deno.serve(async (req: Request) => {
       if (!publication) throw new Error("Could not allocate a unique snapshot identity.");
 
       try {
+        if (thumbnailInput) {
+          await s3.send(new PutObjectCommand({
+            Bucket: b2Bucket, Key: storagePrefix + "thumbnail." + thumbnailInput.extension,
+            Body: thumbnailInput.bytes, ContentType: thumbnailInput.contentType,
+          }));
+        }
         await s3.send(new PutObjectCommand({
           Bucket: b2Bucket, Key: storagePrefix + "content/",
           Body: new Uint8Array(0), ContentType: "application/x-directory",
@@ -432,7 +475,8 @@ Deno.serve(async (req: Request) => {
         const publishedAt = new Date().toISOString();
         const jsonFiles: Record<string, unknown> = {
           "config.json": {
-            version: 1, type: "one-time", versioned: true,
+            version: 1, type: "one-time", versioned: true, visibility,
+            private_mode: visibility === "private" ? privateMode : null,
             snapshot_id: snapshotId, owner_uit: profile.uit,
             bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
             content_sha256: contentHash, published_at: publishedAt,
