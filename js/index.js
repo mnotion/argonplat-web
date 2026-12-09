@@ -122,11 +122,18 @@ signupForm.addEventListener("submit", async event => {
     });
     if (error) {
       let detail = "";
-      try {
-        const response = error.context instanceof Response ? error.context.clone() : null;
-        const payload = response ? await response.json() : null;
-        detail = payload?.error || payload?.message || "";
-      } catch {}
+      const context = error.context;
+      if (context && typeof context.clone === "function") {
+        const response = context.clone();
+        try {
+          const payload = await response.json();
+          detail = payload?.error || payload?.message || "";
+        } catch {
+          try { detail = (await response.text()).trim(); } catch {}
+        }
+      }
+      if (!detail && Number(context?.status) === 409)
+        detail = "That username is already taken. Choose another username.";
       throw new Error(detail || data?.error || error.message || "Signup failed.");
     }
     if (data?.error) throw new Error(data.error);
