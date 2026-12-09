@@ -49,7 +49,7 @@ function validUsername(username) {
     !/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20E3]/u.test(username);
 }
 async function usernameEmail(username) {
-  const bytes = new TextEncoder().encode(username.toLowerCase());
+  const bytes = new TextEncoder().encode(username);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
   return "u-" + hex + "@auth.coolanas.com";
@@ -120,7 +120,16 @@ signupForm.addEventListener("submit", async event => {
     const {data,error} = await client.functions.invoke("coolanas-auth", {
       body:{action:"signup",username,password}
     });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Signup failed.");
+    if (error) {
+      let detail = "";
+      try {
+        const response = error.context instanceof Response ? error.context.clone() : null;
+        const payload = response ? await response.json() : null;
+        detail = payload?.error || payload?.message || "";
+      } catch {}
+      throw new Error(detail || data?.error || error.message || "Signup failed.");
+    }
+    if (data?.error) throw new Error(data.error);
     await finishLogin(username,password);
     redirecting = true;
   } catch (error) {
