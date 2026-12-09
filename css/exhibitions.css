@@ -4131,3 +4131,35 @@ html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
   cursor:not-allowed;
   opacity:.58;
 }
+
+/* Final interaction overrides: the previous animated accordion rules collapsed
+   controls to zero height on touch browsers, leaving visible labels but
+   inaccessible buttons and inputs. */
+#card-settings-overlay .settings-section-content {
+  display:none !important;
+  grid-template-rows:none !important;
+  opacity:1 !important;
+  overflow:visible !important;
+  height:auto !important;
+  min-height:0 !important;
+  padding:0 0 16px !important;
+  pointer-events:auto !important;
+}
+#card-settings-overlay .settings-section[open] > .settings-section-content {
+  display:block !important;
+  grid-template-rows:none !important;
+  opacity:1 !important;
+  height:auto !important;
+  overflow:visible !important;
+  padding:0 0 16px !important;
+}
+#card-settings-overlay .settings-section > summary {
+  position:relative;
+  z-index:2;
+  pointer-events:auto !important;
+}
+#card-settings-overlay .settings-section-content button,
+#card-settings-overlay .settings-section-content input {
+  pointer-events:auto !important;
+  touch-action:manipulation;
+}
