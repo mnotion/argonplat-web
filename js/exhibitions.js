@@ -198,7 +198,7 @@ function renderShopBucketRegistry(buckets) {
     return;
   }
 
-  for (const bucket of publishableBuckets) {
+  for (const bucket of shopBucketRegistry) {
     const card = document.createElement("article");
     card.className = "shop-bucket-row";
     card.setAttribute("role", "listitem");
@@ -355,7 +355,13 @@ function renderShopCatalog() {
       await loadListingFiles(listing,details,feedback,"");
     });
     const fork=document.createElement("button");fork.type="button";fork.className="shop-listing-open";fork.textContent=listing.type==="live"?"Fork":"Download";
-    fork.addEventListener("click",async()=>{if(listing.type!=="live"){open.click();return;}fork.disabled=true;fork.textContent="Forking…";try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork",publicationId:listing.id}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not fork.");fork.textContent="Forked";await refreshForkedShopBuckets();}catch(e){fork.disabled=false;fork.textContent="Fork";alert(e.message||"Could not fork.");}});
+    fork.addEventListener("click",async()=>{
+      if(listing.type==="live"){fork.disabled=true;fork.textContent="Forking…";try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork",publicationId:listing.id}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not fork.");fork.textContent="Forked";await refreshForkedShopBuckets();}catch(e){fork.disabled=false;fork.textContent="Fork";alert(e.message||"Could not fork.");}return;}
+      let accessCode="";
+      if(listing.visibility==="private"){accessCode=prompt("Enter the access code for this bucket:")||"";if(!accessCode)return;}
+      fork.disabled=true;fork.textContent="Preparing ZIP…";
+      try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"download_zip",publicationId:listing.id,accessCode}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not prepare ZIP.");const a=document.createElement("a");a.href=data.url;a.download=data.filename||"bucket.zip";document.body.append(a);a.click();a.remove();fork.textContent="Download";}catch(e){fork.disabled=false;fork.textContent="Download";alert(e.message||"Could not download ZIP.");}
+    });
     body.append(title,owner,identifiers,meta,open,fork,details);card.append(body);shopListings.append(card);
   }
 }
@@ -518,7 +524,7 @@ function openPublishWizard() {
   document.getElementById("publish-close").focus();
 
   // Refresh only if the registry cache is stale; never delay opening the modal.
-  refreshShopBackend().then(() => {
+  refreshShopBackend({force:true}).then(() => {
     if (!publishOverlay.hidden && publishStep === 0 && !selectedPublishBucket) {
       renderPublishBuckets();
       renderPublishWizard();
