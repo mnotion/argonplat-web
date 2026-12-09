@@ -332,10 +332,10 @@ Deno.serve(async (req: Request) => {
 
       const [{ data: identities, error: identityError }, { data: publications, error: publicationError }] =
         await Promise.all([
-          admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_internal_number", internalUserNumber),
+          admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_id", userId),
           admin.from("coolanas_bucket_shop_publications")
             .select("bucket_id,bid,publication_type,snapshot_id,status,created_at,metadata")
-            .eq("owner_internal_number", internalUserNumber).order("created_at", { ascending: false }),
+            .eq("owner_id", userId).order("created_at", { ascending: false }),
         ]);
       if (identityError) throw identityError;
       if (publicationError) throw publicationError;
