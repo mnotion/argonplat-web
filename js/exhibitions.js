@@ -938,6 +938,16 @@ function openCardSettings(item) {
   settingsOverlay.hidden = false;
   closeNavPanels();
 }
+main.addEventListener("click", event => {
+  const settingsButton = event.target.closest?.(".settings-dot");
+  if (!settingsButton || !main.contains(settingsButton)) return;
+  const card = settingsButton.closest(".file-card");
+  const item = items.find(value => value.id === card?.dataset.id);
+  if (!item || activeSharedBucket) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openCardSettings(item);
+}, true);
 document.getElementById("card-settings-close").addEventListener("click", closeCardSettings);
 document.getElementById("card-settings-cancel").addEventListener("click", closeCardSettings);
 settingsOverlay.addEventListener("click", event => {
@@ -2249,28 +2259,48 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
   document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   if (previousSignature !== nextSignature && !activeSharedBucket) renderItems();
 }
-document.getElementById("exhibition-create-form").addEventListener("submit", async (event) => {
+let creatingBucket = false;
+async function createBucketFromForm(event) {
   event.preventDefault();
-  const input = document.getElementById("exhibition-name"),
-        error = document.getElementById("exhibition-error");
-  const name = input.value.trim();
-  if (!name) return;
-  error.textContent = "";
+  if (creatingBucket) return;
+  const input = document.getElementById("exhibition-name");
+  const error = document.getElementById("exhibition-error");
   const button = document.getElementById("exhibition-create-button");
+  const name = input.value.trim();
+
+  if (!name) {
+    error.textContent = "Enter a name for this bucket.";
+    input.focus();
+    return;
+  }
+  error.textContent = "";
+  creatingBucket = true;
   button.disabled = true;
+
   try {
     const result = await filesAction("create_exhibition", {name});
+    if (!result?.item) throw new Error("The server did not return the new bucket.");
     upsertItem(result.item);
     input.value = "";
     await refreshExhibitions({force: true});
   } catch (err) {
     error.textContent = err.message || "Could not create bucket.";
   } finally {
+    creatingBucket = false;
     const atBucketLimit = exhibitionRecords.length >= 20;
     input.disabled = atBucketLimit;
     button.disabled = atBucketLimit;
     document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   }
+}
+const createBucketForm = document.getElementById("exhibition-create-form");
+const createBucketButton = document.getElementById("exhibition-create-button");
+createBucketForm.addEventListener("submit", createBucketFromForm);
+createBucketButton.addEventListener("click", event => {
+  // Handle the button's activation directly. Keyboard submission still uses
+  // the form submit handler above.
+  event.preventDefault();
+  void createBucketFromForm(event);
 });
 const addToggle = addWrap.querySelector("#add-toggle");
 const addMenu = addWrap.querySelector("#add-menu");
