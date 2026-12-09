@@ -235,6 +235,29 @@ Deno.serve(async (req: Request) => {
         snapshotId:publication.snapshot_id?.trim()||null,live:publication.publication_type==="live",files},origin);
     }
 
+    if (action === "fork") {
+      const publicationId=cleanUuid(body.publicationId);
+      if(!publicationId)return json(400,{error:"Invalid listing."},origin);
+      const {data:p,error:e}=await admin.from("coolanas_bucket_shop_publications").select("id,owner_id,publication_type,status,metadata,bucket_name,owner_username,bid,snapshot_id").eq("id",publicationId).eq("status","published").single();
+      if(e||!p)return json(404,{error:"This listing is unavailable."},origin);
+      if(p.owner_id===userId)return json(400,{error:"You cannot fork your own bucket."},origin);
+      if(p.publication_type!=="live")return json(400,{error:"One-time uploads are fixed downloads, not live forks."},origin);
+      if((p.metadata?.visibility??"public")!=="public")return json(403,{error:"Only public listings can be forked."},origin);
+      const {data:fork,error}=await admin.from("coolanas_bucket_shop_forks").upsert({publication_id:publicationId,owner_id:userId},{onConflict:"publication_id,owner_id"}).select("id,publication_id,created_at").single();
+      if(error)throw error;
+      return json(200,{success:true,fork:{...fork,bucketName:p.bucket_name,ownerUsername:p.owner_username,bID:"#"+p.bid}},origin);
+    }
+    if (action === "my_forks") {
+      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,bucket_name,owner_username,bid,publication_type,snapshot_id,status)").eq("owner_id",userId).order("created_at",{ascending:false});
+      if(error)throw error;
+      return json(200,{forks:(data??[]).filter((r:any)=>r.publication?.status==="published").map((r:any)=>({id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:r.publication.bucket_name,ownerUsername:r.publication.owner_username,bID:"#"+r.publication.bid,type:r.publication.publication_type,snapshotId:r.publication.snapshot_id?.trim()||null}))},origin);
+    }
+    if (action === "unfork") {
+      const forkId=cleanUuid(body.forkId);if(!forkId)return json(400,{error:"Invalid fork."},origin);
+      const {error}=await admin.from("coolanas_bucket_shop_forks").delete().eq("id",forkId).eq("owner_id",userId);
+      if(error)throw error;return json(200,{success:true},origin);
+    }
+
     if (action === "lookup_uit") {
       const lookupUsername = typeof body.username === "string" ? body.username.trim() : "";
       if (!lookupUsername || lookupUsername.length > 100 || /[\\u0000-\\u001f\\u007f]/.test(lookupUsername)) {
