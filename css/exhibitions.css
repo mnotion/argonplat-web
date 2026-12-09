@@ -4384,3 +4384,5 @@ html.dark-mode .shop-listing-access { background:#183b2b; color:#91d5b1; }
 #publish-steps-viewport > .publish-step[data-publish-step="1"].is-active .publish-choice.is-selected {
   border-color:#8b969d !important; background:#f3f5f6 !important; box-shadow:0 0 0 1px rgba(80,95,105,.12);
 }
+
+#shop-forked-title{margin-top:26px}.shop-listing-open:disabled{opacity:.6;cursor:wait}
