@@ -12,12 +12,12 @@
   const loads = new Map();
   const retryTimers = new Map();
 
-  const apply = () => {
-    mode = "light";
-    root.classList.remove("dark-mode");
-    root.dataset.theme = "light";
+  const apply = (nextMode = mode) => {
+    mode = nextMode === "dark" ? "dark" : "light";
+    root.classList.toggle("dark-mode", mode === "dark");
+    root.dataset.theme = mode;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = "#ffffff";
+    if (meta) meta.content = mode === "dark" ? "#17191d" : "#ffffff";
     window.dispatchEvent(new CustomEvent("coolanas:themechange", {detail:{mode}}));
   };
 
@@ -46,9 +46,12 @@
     }
   };
 
-  const set = () => {
-    apply();
-    if (userId) void persistTheme("light");
+  const set = (nextMode) => {
+    apply(nextMode);
+    if (userId) void persistTheme(mode);
+    else {
+      try { localStorage.setItem("coolanas-theme", mode); } catch {}
+    }
   };
 
   async function flushThemeOnExit() {
@@ -109,9 +112,13 @@
     if (!navigator.onLine || !supabase) {
       userId = nextUserId;
       ready = true;
-      apply();
-      try { localStorage.setItem("coolanas-theme:" + nextUserId, "light"); } catch {}
-      return {theme:"light", offline:true};
+      let cachedTheme = "light";
+      try {
+        cachedTheme = localStorage.getItem("coolanas-theme:" + nextUserId) ||
+          localStorage.getItem("coolanas-theme") || "light";
+      } catch {}
+      apply(cachedTheme);
+      return {theme:mode, offline:true};
     }
     await clientReady;
     const {error: sessionSetError} = await supabase.auth.setSession({
@@ -138,10 +145,14 @@
       const cloudTheme = settings.theme === "dark" || settings.theme === "light"
         ? settings.theme : null;
       const importPending = data?.legacyImportPending === true;
-      // Light is the sole supported appearance; overwrite any older saved dark preference.
-      apply();
-      try { localStorage.setItem("coolanas-theme:" + nextUserId, "light"); } catch {}
-      if (!importPending && cloudTheme !== "light") await persistTheme("light");
+      let cachedTheme = "light";
+      try {
+        cachedTheme = localStorage.getItem("coolanas-theme:" + nextUserId) ||
+          localStorage.getItem("coolanas-theme") || "light";
+      } catch {}
+      apply(cloudTheme || cachedTheme);
+      try { localStorage.setItem("coolanas-theme:" + nextUserId, mode); } catch {}
+      if (!importPending && !cloudTheme) await persistTheme(mode);
       ready = true;
       if (!importPending) retryTimers.delete(nextUserId);
       window.dispatchEvent(new CustomEvent("coolanas:settingsready", {
