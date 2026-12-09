@@ -2242,7 +2242,7 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
   // the same empty result as the initial state.
   document.getElementById("bucket-title").textContent =
       "My Stuff • " + formatStorage(exhibitionTotalBytes);
-  const atBucketLimit = exhibitionRecords.length >= 3;
+  const atBucketLimit = exhibitionRecords.length >= 20;
   document.getElementById("exhibition-create-form").hidden = false;
   document.getElementById("exhibition-name").disabled = atBucketLimit;
   document.getElementById("exhibition-create-button").disabled = atBucketLimit;
@@ -2266,7 +2266,7 @@ document.getElementById("exhibition-create-form").addEventListener("submit", asy
   } catch (err) {
     error.textContent = err.message || "Could not create bucket.";
   } finally {
-    const atBucketLimit = exhibitionRecords.length >= 3;
+    const atBucketLimit = exhibitionRecords.length >= 20;
     input.disabled = atBucketLimit;
     button.disabled = atBucketLimit;
     document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
