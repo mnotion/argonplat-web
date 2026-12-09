@@ -4163,3 +4163,89 @@ html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
   pointer-events:auto !important;
   touch-action:manipulation;
 }
+
+/* My Stuff interaction hardening. Keep actionable controls above card effects
+   and preserve normal tap handling outside an active drag-selection gesture. */
+.add-wrap[hidden] {
+  display:none !important;
+}
+.add-wrap,
+.add-wrap button,
+.add-wrap label {
+  pointer-events:auto !important;
+  touch-action:manipulation;
+}
+.add-menu {
+  z-index:40;
+}
+.add-menu .add-option {
+  min-height:42px;
+  cursor:pointer;
+  pointer-events:auto !important;
+  touch-action:manipulation;
+}
+#exhibitions-header,
+#exhibitions-header form,
+#exhibition-name,
+#exhibition-create-button {
+  position:relative;
+  z-index:2;
+  pointer-events:auto !important;
+}
+#exhibition-create-button {
+  min-height:42px;
+  touch-action:manipulation;
+}
+.file-card .settings-dot,
+.file-card .share-dot {
+  z-index:12;
+  pointer-events:auto !important;
+  touch-action:manipulation;
+}
+#card-settings-overlay:not([hidden]) {
+  display:flex !important;
+  position:fixed;
+  inset:0;
+  z-index:1200 !important;
+  pointer-events:auto !important;
+}
+#card-settings-overlay .card-settings-panel,
+#card-settings-overlay .settings-section,
+#card-settings-overlay .settings-section > summary,
+#card-settings-overlay .settings-section-content,
+#card-settings-overlay .settings-section-content button,
+#card-settings-overlay .settings-section-content input {
+  pointer-events:auto !important;
+}
+#card-settings-overlay .settings-section > summary,
+#card-settings-overlay .settings-section-content button,
+#card-settings-overlay .settings-section-content input {
+  touch-action:manipulation;
+}
+#card-settings-overlay[hidden],
+#profile-backdrop[hidden],
+#profile-drawer[hidden],
+.upload-overlay[hidden],
+.file-viewer[hidden],
+.confirm-overlay[hidden],
+.argon-sync-screen[hidden] {
+  display:none !important;
+}
+#file-picker,
+#folder-picker {
+  position:fixed !important;
+  left:0 !important;
+  top:0 !important;
+  width:1px !important;
+  height:1px !important;
+  opacity:0 !important;
+  overflow:hidden !important;
+  clip-path:inset(50%) !important;
+  pointer-events:auto !important;
+}
+.files-list {
+  touch-action:auto;
+}
+body.selection-drag-mode .files-list {
+  touch-action:none;
+}
