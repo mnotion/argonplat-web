@@ -154,6 +154,15 @@ Deno.serve(async (req: Request) => {
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("username,uit").eq("id", userId).single();
     if (profileError || !profile) return json(409, { error: "Your account identity is not ready yet." }, origin);
+    const {data: internalIdentity, error: internalIdentityError} = await admin
+      .from("coolanas_user_internal_ids")
+      .select("internal_user_number")
+      .eq("user_id", userId)
+      .single();
+    if (internalIdentityError || !internalIdentity?.internal_user_number) {
+      return json(409, { error: "Your internal account identity is not ready yet." }, origin);
+    }
+    const internalUserNumber = String(internalIdentity.internal_user_number).trim();
 
     if (action === "lookup_uit") {
       const lookupUsername = typeof body.username === "string" ? body.username.trim() : "";
@@ -185,10 +194,10 @@ Deno.serve(async (req: Request) => {
 
       const [{ data: identities, error: identityError }, { data: publications, error: publicationError }] =
         await Promise.all([
-          admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_id", userId),
+          admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_internal_number", internalUserNumber),
           admin.from("coolanas_bucket_shop_publications")
             .select("bucket_id,bid,publication_type,snapshot_id,status,created_at")
-            .eq("owner_id", userId).order("created_at", { ascending: false }),
+            .eq("owner_internal_number", internalUserNumber).order("created_at", { ascending: false }),
         ]);
       if (identityError) throw identityError;
       if (publicationError) throw publicationError;
@@ -233,7 +242,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: identity, error: identityError } = await admin.from("coolanas_bucket_identities")
-        .select("bucket_id,bid").eq("owner_id", userId).eq("bid", requestedBid).single();
+        .select("bucket_id,bid").eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("bid", requestedBid).single();
       if (identityError || !identity) return json(404, { error: "That bID is not assigned to one of your buckets." }, origin);
 
       const { data: bucketRow, error: bucketError } = await admin.from("coolanas_files")
@@ -252,7 +261,7 @@ Deno.serve(async (req: Request) => {
       if (publicationType === "live") {
         const { data: existing, error: existingError } = await admin.from("coolanas_bucket_shop_publications")
           .select("owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status")
-          .eq("owner_id", userId).eq("bucket_id", bucketRow.id)
+          .eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("bucket_id", bucketRow.id)
           .eq("publication_type", "live").eq("status", "published").maybeSingle();
         if (existingError) throw existingError;
         if (existing) {
@@ -322,7 +331,7 @@ Deno.serve(async (req: Request) => {
       const contentEntries = await loadBucketTree(admin, userId, bucketRow.id, bucketPrefix);
       const contentHash = await hashBucketContent(contentEntries);
       const { data: duplicate, error: duplicateError } = await admin.from("coolanas_bucket_shop_publications")
-        .select("snapshot_id").eq("owner_id", userId).eq("publication_type", "one-time")
+        .select("snapshot_id").eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("publication_type", "one-time")
         .eq("content_hash", contentHash).eq("status", "published").maybeSingle();
       if (duplicateError) throw duplicateError;
       if (duplicate) {
