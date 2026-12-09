@@ -110,6 +110,16 @@ $$;
 revoke all on function public.coolanas_lookup_uit_by_username(text) from public, anon, authenticated;
 grant execute on function public.coolanas_lookup_uit_by_username(text) to service_role;
 
+-- Trigger and allocation functions are internal-only; ordinary clients cannot call them.
+revoke all on function private.generate_coolanas_token(integer) from public, anon, authenticated;
+revoke all on function private.ensure_coolanas_user_identity(uuid) from public, anon, authenticated;
+revoke all on function private.assign_profile_uit() from public, anon, authenticated;
+revoke all on function private.prevent_profile_uit_change() from public, anon, authenticated;
+revoke all on function private.ensure_coolanas_bucket_identity(uuid) from public, anon, authenticated;
+revoke all on function private.assign_coolanas_bucket_identity() from public, anon, authenticated;
+revoke all on function private.prevent_bucket_identity_change() from public, anon, authenticated;
+revoke all on function private.mark_live_shop_publications_source_deleted() from public, anon, authenticated;
+
 create table if not exists public.coolanas_bucket_identities (
   bucket_id uuid primary key references public.coolanas_files(id) on delete cascade,
   owner_id uuid not null references auth.users(id) on delete cascade,
