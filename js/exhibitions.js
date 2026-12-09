@@ -198,7 +198,7 @@ function renderShopBucketRegistry(buckets) {
     return;
   }
 
-  for (const bucket of buckets) {
+  for (const bucket of publishableBuckets) {
     const card = document.createElement("article");
     card.className = "shop-bucket-row";
     card.setAttribute("role", "listitem");
@@ -410,10 +410,29 @@ const publishStepTitles = ["Select a bucket to publish", "Set up access and disc
 function renderPublishBuckets() {
   publishBucketGrid.replaceChildren();
   const buckets = [...shopBucketRegistry].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-  if (!buckets.length) {
-    const empty = document.createElement("p");
+  const publishableBuckets = buckets.filter(bucket => bucket?.bucketId && bucket?.bID);
+  if (!publishableBuckets.length) {
+    const empty = document.createElement("div");
     empty.className = "publish-bucket-empty";
-    empty.textContent = "No buckets are registered yet. Create a bucket in My Stuff first.";
+    const heading = document.createElement("strong");
+    heading.textContent = buckets.length
+      ? "Your buckets are still being set up"
+      : "You haven't created a bucket yet";
+    const copy = document.createElement("p");
+    copy.textContent = buckets.length
+      ? "There are no buckets ready to publish. Refresh the page or create a new bucket in My Stuff."
+      : "Create a bucket in My Stuff first. It will appear here automatically once it has been saved.";
+    const create = document.createElement("button");
+    create.type = "button";
+    create.className = "publish-empty-create";
+    create.textContent = "Create a bucket";
+    create.addEventListener("click", () => {
+      closePublishWizard();
+      const input = document.getElementById("exhibition-name");
+      input?.focus();
+      input?.scrollIntoView({behavior:"smooth",block:"center"});
+    });
+    empty.append(heading, copy, create);
     publishBucketGrid.append(empty);
     publishNext.disabled = true;
     return;
@@ -445,7 +464,9 @@ function renderPublishBuckets() {
 
 function renderPublishWizard() {
   publishStepsViewport.querySelectorAll("[data-publish-step]").forEach(section => {
-    section.hidden = Number(section.dataset.publishStep) !== publishStep;
+    const active = Number(section.dataset.publishStep) === publishStep;
+    section.hidden = !active;
+    section.classList.toggle("is-active", active);
   });
   publishTitle.textContent = publishStepTitles[publishStep];
   publishBack.hidden = publishStep === 0;
