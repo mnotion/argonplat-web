@@ -444,40 +444,23 @@ const publishStepTitles = ["Select a bucket to publish", "Set up access and disc
 
 function renderPublishBuckets() {
   publishBucketGrid.replaceChildren();
-  const buckets = [...shopBucketRegistry].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-  const publishableBuckets = buckets.filter(bucket => bucket?.bucketId && bucket?.bID);
-  if (!publishableBuckets.length) {
+  // Fetch the actual My Stuff records. Do not filter them through the Shop
+  // publication registry: a bucket must be selectable before it is published.
+  const buckets = [...(Array.isArray(exhibitionRecords) ? exhibitionRecords : [])]
+    .filter(item => item && item.id && item.item_type === "folder")
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  if (!buckets.length) {
     const empty = document.createElement("div");
     empty.className = "publish-bucket-empty";
     const heading = document.createElement("strong");
-    const myStuffHasBuckets = Array.isArray(exhibitionRecords) && exhibitionRecords.length > 0;
-    heading.textContent = buckets.length || myStuffHasBuckets
-      ? "Your buckets are still being connected"
-      : "You haven't created a bucket yet";
+    heading.textContent = "You haven't created a bucket yet";
     const copy = document.createElement("p");
-    copy.textContent = buckets.length || myStuffHasBuckets
-      ? "Your bucket exists in My Stuff, but the Shop registry has not returned its publishing identity yet. Close this window and try again."
-      : "Create a bucket in My Stuff first. It will appear here automatically once it has been saved.";
+    copy.textContent = "Create a bucket in My Stuff first. It will appear here automatically once it has been saved.";
     const create = document.createElement("button");
     create.type = "button";
     create.className = "publish-empty-create";
-    create.textContent = myStuffHasBuckets ? "Refresh buckets" : "Create a bucket";
-    create.addEventListener("click", async () => {
-      if (myStuffHasBuckets) {
-        create.disabled = true;
-        create.textContent = "Refreshing…";
-        try {
-          await refreshExhibitions({force:true, silent:true});
-          await refreshShopBackend({force:true});
-          renderPublishBuckets();
-          renderPublishWizard();
-        } catch (error) {
-          publishFeedback.textContent = error.message || "Could not refresh buckets.";
-        } finally {
-          create.disabled = false;
-        }
-        return;
-      }
+    create.textContent = "Create a bucket";
+    create.addEventListener("click", () => {
       closePublishWizard();
       const input = document.getElementById("exhibition-name");
       input?.focus();
@@ -488,19 +471,18 @@ function renderPublishBuckets() {
     publishNext.disabled = true;
     return;
   }
-  for (const bucket of publishableBuckets) {
+  for (const bucket of buckets) {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.className = "publish-bucket-tile";
-    tile.dataset.bucketId = bucket.bucketId || "";
-    tile.disabled = !bucket.bID || !bucket.bucketId;
+    tile.dataset.bucketId = bucket.id;
     tile.setAttribute("aria-pressed", "false");
     tile.append(document.createRange().createContextualFragment(bucketSvg));
     const label = document.createElement("span");
     label.textContent = bucket.name || "Untitled bucket";
     tile.append(label);
     tile.addEventListener("click", () => {
-      selectedPublishBucket = bucket.bucketId;
+      selectedPublishBucket = bucket.id;
       publishBucketGrid.querySelectorAll(".publish-bucket-tile").forEach(option => {
         const active = option.dataset.bucketId === selectedPublishBucket;
         option.classList.toggle("is-selected", active);
@@ -557,18 +539,16 @@ function openPublishWizard() {
   requestAnimationFrame(() => publishOverlay.classList.add("is-open"));
   document.getElementById("publish-close").focus();
 
-  // Refresh My Stuff first, then Shop identities. Do not reuse an older
-  // in-flight registry request: that can leave a newly-created bucket invisible.
+  // Load My Stuff directly. The selector must not wait for Shop registry data.
   (async () => {
     try {
       await refreshExhibitions({force:true, silent:true});
-      await refreshShopBackend({force:true});
       if (!publishOverlay.hidden && publishStep === 0 && !selectedPublishBucket) {
         renderPublishBuckets();
         renderPublishWizard();
       }
     } catch (error) {
-      publishFeedback.textContent = error.message || "Could not refresh your buckets.";
+      publishFeedback.textContent = error.message || "Could not load your buckets.";
     }
   })();
 }
@@ -599,9 +579,10 @@ publishNext?.addEventListener("click", () => {
 });
 
 publishFinish?.addEventListener("click", async () => {
-  const bucket = shopBucketRegistry.find(item => item.bucketId === selectedPublishBucket);
-  if (!bucket?.bID) {
-    publishFeedback.textContent = "This bucket does not have a bID yet. Refresh the registry and try again.";
+  const sourceBucket = (Array.isArray(exhibitionRecords) ? exhibitionRecords : [])
+    .find(item => item.id === selectedPublishBucket);
+  if (!sourceBucket) {
+    publishFeedback.textContent = "That bucket is no longer in My Stuff. Reopen Publish and select it again.";
     return;
   }
   const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
@@ -627,8 +608,13 @@ publishFinish?.addEventListener("click", async () => {
   try {
     const {data: {session: activeSession}, error: sessionError} = await supabase.auth.getSession();
     if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
+    const {data:identity, error:identityError} = await supabase.functions.invoke(shopFunction, {
+      body: {action:"ensure_bucket_identity", bucketId:sourceBucket.id},
+      headers: {Authorization: "Bearer " + activeSession.access_token}
+    });
+    if (identityError || identity?.error || !identity?.bID) throw new Error(identity?.error || identityError?.message || "Could not prepare this bucket for publishing.");
     const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "publish", bID: bucket.bID, type, visibility, privateMode, thumbnail},
+      body: {action: "publish", bID: identity.bID, type, visibility, privateMode, thumbnail},
       headers: {Authorization: "Bearer " + activeSession.access_token}
     });
     if (error) {
