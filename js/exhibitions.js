@@ -446,8 +446,23 @@ function renderPublishBuckets() {
     const create = document.createElement("button");
     create.type = "button";
     create.className = "publish-empty-create";
-    create.textContent = "Create a bucket";
-    create.addEventListener("click", () => {
+    create.textContent = myStuffHasBuckets ? "Refresh buckets" : "Create a bucket";
+    create.addEventListener("click", async () => {
+      if (myStuffHasBuckets) {
+        create.disabled = true;
+        create.textContent = "Refreshing…";
+        try {
+          await refreshExhibitions({force:true, silent:true});
+          await refreshShopBackend({force:true});
+          renderPublishBuckets();
+          renderPublishWizard();
+        } catch (error) {
+          publishFeedback.textContent = error.message || "Could not refresh buckets.";
+        } finally {
+          create.disabled = false;
+        }
+        return;
+      }
       closePublishWizard();
       const input = document.getElementById("exhibition-name");
       input?.focus();
