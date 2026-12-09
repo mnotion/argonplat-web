@@ -358,7 +358,7 @@ function renderShopCatalog() {
     fork.addEventListener("click",async()=>{
       if(listing.type==="live"){fork.disabled=true;fork.textContent="Forking…";try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork",publicationId:listing.id}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not fork.");fork.textContent="Forked";await refreshForkedShopBuckets();}catch(e){fork.disabled=false;fork.textContent="Fork";alert(e.message||"Could not fork.");}return;}
       let accessCode="";
-      if(listing.visibility==="private"){accessCode=prompt("Enter the access code for this bucket:")||"";if(!accessCode)return;}
+      if(listing.accessRequired){accessCode=prompt("Enter the access code for this bucket:")||"";if(!accessCode)return;}
       fork.disabled=true;fork.textContent="Preparing ZIP…";
       try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"download_zip",publicationId:listing.id,accessCode}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not prepare ZIP.");const a=document.createElement("a");a.href=data.url;a.download=data.filename||"bucket.zip";document.body.append(a);a.click();a.remove();fork.textContent="Download";}catch(e){fork.disabled=false;fork.textContent="Download";alert(e.message||"Could not download ZIP.");}
     });
