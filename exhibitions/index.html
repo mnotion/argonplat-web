@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=publish-upload-mode-2">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=bucket-shop-foundation-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -135,30 +135,41 @@
 </section>
 
 <section class="bucket-view bucket-shop-view" id="shop-view" hidden aria-label="Shop">
-  <div class="shop-layout">
-    <aside class="shop-sidebar" aria-label="Shop categories">
-      <p class="shop-sidebar-label">Browse</p>
-      <button type="button" class="shop-filter-option" data-shop-filter="singles" aria-pressed="false">Singles</button>
-      <button type="button" class="shop-filter-option" data-shop-filter="free" aria-pressed="false">Free</button>
-      <button type="button" class="shop-filter-option" data-shop-filter="paid" aria-pressed="false">Paid</button>
-    </aside>
-    <div class="shop-main">
-      <div class="shop-toolbar">
-        <label class="visually-hidden" for="shop-search">Search buckets</label>
-        <input id="shop-search" type="search" placeholder="Search buckets…" autocomplete="off">
-        <button id="shop-publish-button" class="shop-publish-button" type="button" aria-label="Publish a bucket" title="Publish a bucket">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path><path d="M4 15.5v4A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-4"></path></svg>
-        </button>
+  <div class="shop-foundation">
+    <header class="shop-foundation-header">
+      <div>
+        <span class="shop-foundation-eyebrow">PUBLIC DIRECTORY</span>
+        <h1>Bucket Shop</h1>
+        <p>Identity and publication registry</p>
       </div>
-      
-      <div class="shop-listings" id="shop-listings" role="region" aria-live="polite">
-        <div class="shop-empty-state">
-          <div class="shop-empty-icon" aria-hidden="true"><img src="/assets/images/bucket-photo.svg?v=1" alt=""></div>
-          <h2 id="shop-empty-title">Nothing listed yet</h2>
-          <p id="shop-empty-description">Buckets will appear here when they are available in the shop.</p>
-        </div>
+      <span class="shop-backend-status" id="shop-backend-status" data-state="loading">Connecting…</span>
+    </header>
+
+    <div class="shop-identity-card">
+      <div>
+        <span>Username</span>
+        <strong id="shop-username">Loading…</strong>
+      </div>
+      <div>
+        <span>UIT</span>
+        <strong id="shop-uit">Loading…</strong>
       </div>
     </div>
+
+    <section class="shop-bucket-section" aria-labelledby="shop-bucket-heading">
+      <div class="shop-bucket-heading">
+        <div>
+          <h2 id="shop-bucket-heading">Your bucket identifiers</h2>
+          <p>Every top-level bucket has a permanent bID, whether published or not.</p>
+        </div>
+      </div>
+      <div class="shop-bucket-list" id="shop-bucket-list" role="list">
+        <p class="shop-bucket-empty">Connecting to the registry…</p>
+      </div>
+    </section>
+
+    <p class="shop-backend-feedback" id="shop-backend-feedback" role="status" aria-live="polite"></p>
+    <p class="shop-foundation-note">This is the initial backend view. Publishing controls, public discovery, forking and downloading will be built separately.</p>
   </div>
 </section>
 
@@ -214,59 +225,6 @@
       <div class="settings-footer"><button class="confirm-button" id="card-settings-cancel" type="button">Done</button></div>
     </section>
   </div>
-  <div class="publish-overlay" id="publish-overlay" hidden>
-    <section class="publish-modal" role="dialog" aria-modal="true" aria-labelledby="publish-title" >
-      <header class="publish-modal-header">
-        <h2 id="publish-title">Select a bucket to publish</h2>
-        <button class="publish-close" id="publish-close" type="button" aria-label="Close publishing">×</button>
-      </header>
-      <div class="publish-steps-viewport" id="publish-steps-viewport">
-      <div class="publish-step" data-publish-step="0">
-        <div class="publish-bucket-grid" id="publish-bucket-grid"></div>
-      </div>
-      <div class="publish-step" data-publish-step="1" hidden>
-        <div class="publish-field">
-          <div class="publish-choice-grid">
-            <label class="publish-choice"><input type="radio" name="publish-visibility" value="public" checked><span><strong>Public</strong><small>Anyone can discover and access it</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Private / Code</strong><small>Keep it private or allow access with a code</small></span></label>
-          </div>
-        </div>
-        <div class="publish-field publish-upload-mode-field">
-          <h3>Upload type</h3>
-          <div class="publish-choice-grid">
-            <label class="publish-choice"><input type="radio" name="publish-upload-mode" value="live"><span><strong>Live upload</strong><small>Everyone always sees the latest version. Changes you make to this bucket are reflected for everyone with access.</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-upload-mode" value="one-time" checked><span><strong>One-time upload</strong><small>Share a fixed version. Changes you make to your bucket later won't change the version people received.</small></span></label>
-          </div>
-        </div>
-        <div class="publish-field" id="publish-private-options" hidden>
-          <h3>Private access</h3>
-          <div class="publish-choice-grid">
-            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="only-me" checked><span><strong>Only me</strong><small>Only you can access this bucket</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
-          </div>
-        </div>
-      </div>
-      <div class="publish-step" data-publish-step="2" hidden>
-        <div class="publish-field publish-thumbnail-field">
-          <h3>Pick a thumbnail</h3>
-          <p class="publish-thumbnail-help">Choose an image to represent this bucket in the public.</p>
-          <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/*">
-          <label class="publish-thumbnail-picker" for="publish-thumbnail-input" id="publish-thumbnail-picker">
-            <span class="publish-thumbnail-placeholder" id="publish-thumbnail-placeholder">＋</span>
-            <img id="publish-thumbnail-image" alt="Selected bucket thumbnail" hidden>
-            <span class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy">Choose an image</span>
-          </label>
-          <p class="publish-thumbnail-filename" id="publish-thumbnail-filename" aria-live="polite">No thumbnail selected</p>
-        </div>
-      </div>      </div>
-      <footer class="publish-modal-footer">
-        <button class="publish-back" id="publish-back" type="button" hidden>Back</button>
-        <span class="publish-footer-spacer"></span>
-        <button class="publish-next" id="publish-next" type="button" disabled>Next</button>
-        <button class="publish-finish" id="publish-finish" type="button" hidden>Publish</button>
-      </footer>
-    </section>
-  </div>
   <div class="confirm-overlay" id="confirm-overlay" hidden><section class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"><h2 class="confirm-title" id="confirm-title">Delete item?</h2><p class="confirm-message" id="confirm-message"></p><div class="confirm-actions"><button class="confirm-button" id="confirm-cancel" type="button">Cancel</button><button class="confirm-button danger" id="confirm-delete" type="button">Delete</button></div></section></div>
   <aside class="bucket-share-panel" id="bucket-share-panel" aria-label="Share bucket" hidden>
     <div class="share-panel-head"><h2 id="bucket-share-title">Share bucket</h2><button class="close-button" id="bucket-share-close" type="button" aria-label="Close">×</button></div>
@@ -292,6 +250,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=publish-upload-mode-2"></script>
+  <script type="module" src="/js/exhibitions.js?v=bucket-shop-foundation-1"></script>
 </body>
 </html>
