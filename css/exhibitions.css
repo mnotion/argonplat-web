@@ -4386,3 +4386,18 @@ html.dark-mode .shop-listing-access { background:#183b2b; color:#91d5b1; }
 }
 
 #shop-forked-title{margin-top:26px}.shop-listing-open:disabled{opacity:.6;cursor:wait}
+
+
+/* Publishing failures must remain visible inside the modal. */
+.publish-feedback {
+  width:min(100%,560px);
+  margin:12px auto 0;
+  color:#b42318;
+  font-size:12px;
+  line-height:1.5;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.publish-feedback[hidden],
+.shop-foundation[hidden] { display:none !important; }
+html.dark-mode .publish-feedback { color:#ff8b82; }
