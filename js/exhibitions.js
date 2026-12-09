@@ -168,7 +168,7 @@ function setBucketView(view) {
   });
   document.body.dataset.bucketView = view;
   if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
-  if (view === "shop") { void refreshShopBackend(); void refreshShopCatalog(); }
+  if (view === "shop") { void refreshShopCatalog(); }
 }
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-bucket-view]");
@@ -437,7 +437,7 @@ const publishStepsViewport = document.getElementById("publish-steps-viewport");
 const publishNext = document.getElementById("publish-next");
 const publishBack = document.getElementById("publish-back");
 const publishFinish = document.getElementById("publish-finish");
-const publishFeedback = document.getElementById("shop-backend-feedback");
+const publishFeedback = document.getElementById("publish-feedback");
 let publishStep = 0;
 let selectedPublishBucket = null;
 const publishStepTitles = ["Select a bucket to publish", "Set up access and discovery", "Customise your bucket"];
@@ -593,19 +593,20 @@ publishFinish?.addEventListener("click", async () => {
     publishFeedback.textContent = "Thumbnail must be PNG, JPEG, WebP or GIF and no larger than 2 MB.";
     return;
   }
-  let thumbnail = null;
-  if (thumbnailFile) {
-    thumbnail = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve({name: thumbnailFile.name, type: thumbnailFile.type, dataUrl: reader.result});
-      reader.onerror = () => reject(new Error("Could not read the thumbnail image."));
-      reader.readAsDataURL(thumbnailFile);
-    });
-  }
   publishFinish.disabled = true;
   publishFinish.textContent = "Publishing…";
   publishFeedback.textContent = "";
+  publishFeedback.hidden = true;
   try {
+    let thumbnail = null;
+    if (thumbnailFile) {
+      thumbnail = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({name: thumbnailFile.name, type: thumbnailFile.type, dataUrl: reader.result});
+        reader.onerror = () => reject(new Error("Could not read the selected thumbnail. Choose the image again."));
+        reader.readAsDataURL(thumbnailFile);
+      });
+    }
     const {data: {session: activeSession}, error: sessionError} = await supabase.auth.getSession();
     if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
     const {data:identity, error:identityError} = await supabase.functions.invoke(shopFunction, {
@@ -623,7 +624,7 @@ publishFinish?.addEventListener("click", async () => {
         const response = error.context;
         if (response && typeof response.clone === "function") {
           const detail = await response.clone().json();
-          message = detail.error || detail.details || message;
+          message = [detail.error, detail.details].filter(Boolean).join(" — ") || message;
         }
       } catch {}
       throw new Error(message);
@@ -633,9 +634,10 @@ publishFinish?.addEventListener("click", async () => {
       ? (privateMode === "code" ? "Private listing published. Access code: " + (data?.listing?.accessCode || "not returned") : "Private / Only me listing saved to your account.")
       : (type === "live" ? "Public live listing published. It resolves the latest source bucket contents whenever opened." : "Public one-time snapshot published. Its files are fixed to this version.");
     closePublishWizard();
-    await Promise.all([refreshShopBackend({force: true}), refreshShopCatalog()]);
+    await refreshShopCatalog();
   } catch (error) {
-    publishFeedback.textContent = error.message || "Publishing failed.";
+    publishFeedback.textContent = "Publishing failed: " + (error.message || "Unknown error. Please try again.");
+    publishFeedback.hidden = false;
     publishFinish.disabled = false;
     publishFinish.textContent = "Retry";
   }
