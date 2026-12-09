@@ -298,6 +298,21 @@ function shopEmptyState(title, description) {
   return empty;
 }
 
+async function refreshForkedShopBuckets(){
+ const grid=document.getElementById("shop-forked-list"),title=document.getElementById("shop-forked-title");if(!grid)return;
+ try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"my_forks"}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load forks.");
+ const forks=Array.isArray(data?.forks)?data.forks:[];grid.replaceChildren();title.hidden=!forks.length;
+ if(!forks.length){const empty=document.createElement("p");empty.className="shared-bucket-empty";empty.textContent="You haven't forked any buckets yet";grid.append(empty);return;}
+ for(const fork of forks){const card=document.createElement("article");card.className="shared-bucket-card-owner";
+ const open=document.createElement("button");open.type="button";open.className="shared-bucket-card-open";
+ const name=document.createElement("span");name.className="shared-bucket-name";name.textContent=fork.bucketName||"Untitled bucket";
+ const owner=document.createElement("span");owner.className="shared-bucket-owner";owner.textContent="Forked from "+(fork.ownerUsername||"Unknown creator");
+ const bid=document.createElement("span");bid.className="shared-bucket-owner-status";bid.textContent=fork.bID+" · Live";
+ open.append(name,owner,bid);card.append(open);
+ open.addEventListener("click",async()=>{open.disabled=true;try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"resolve",publicationId:fork.publicationId}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load fork.");const w=window.open("about:blank","_blank");if(!w)throw new Error("Allow pop-ups to open fork files.");w.document.title=fork.bucketName;const h=w.document.createElement("h2");h.textContent=fork.bucketName+" · Live";w.document.body.append(h);for(const file of data.files||[]){const a=w.document.createElement("a");a.href=file.url;a.textContent=file.path;a.style.display="block";w.document.body.append(a);}}catch(e){alert(e.message||"Could not open fork.");}finally{open.disabled=false;}});
+ const remove=document.createElement("button");remove.type="button";remove.className="shared-bucket-manage";remove.textContent="Remove";remove.addEventListener("click",async()=>{remove.disabled=true;try{const r=await supabase.functions.invoke(shopFunction,{body:{action:"unfork",forkId:fork.id}});if(r.error||r.data?.error)throw new Error(r.data?.error||r.error?.message);await refreshForkedShopBuckets();}catch(e){remove.disabled=false;alert(e.message||"Could not remove fork.");}});card.append(remove);grid.append(card);}
+ }catch(e){grid.replaceChildren();const p=document.createElement("p");p.className="shared-bucket-empty";p.textContent=e.message||"Could not load forks.";grid.append(p);}
+}
 function renderShopCatalog() {
   if (!shopListings) return;
   const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
@@ -339,7 +354,9 @@ function renderShopCatalog() {
       const feedback=document.createElement("p");feedback.className="shop-listing-detail-feedback";details.append(feedback);
       await loadListingFiles(listing,details,feedback,"");
     });
-    body.append(title,owner,identifiers,meta,open,details);card.append(body);shopListings.append(card);
+    const fork=document.createElement("button");fork.type="button";fork.className="shop-listing-open";fork.textContent=listing.type==="live"?"Fork":"Download";
+    fork.addEventListener("click",async()=>{if(listing.type!=="live"){open.click();return;}fork.disabled=true;fork.textContent="Forking…";try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork",publicationId:listing.id}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not fork.");fork.textContent="Forked";await refreshForkedShopBuckets();}catch(e){fork.disabled=false;fork.textContent="Fork";alert(e.message||"Could not fork.");}});
+    body.append(title,owner,identifiers,meta,open,fork,details);card.append(body);shopListings.append(card);
   }
 }
 async function loadListingFiles(listing,container,feedback,accessCode){
@@ -3303,3 +3320,5 @@ if (exhibitionsTopbar) {
   window.addEventListener("resize", updateExhibitionsTopbar);
   updateExhibitionsTopbar();
 }
+
+document.querySelectorAll('[data-bucket-view="pairs"]').forEach(button=>button.addEventListener("click",()=>refreshForkedShopBuckets()));
