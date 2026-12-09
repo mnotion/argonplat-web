@@ -8,6 +8,8 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
+  GetBucketCorsCommand,
+  PutBucketCorsCommand,
   S3Client,
 } from "npm:@aws-sdk/client-s3@3.1164.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
@@ -1519,6 +1521,36 @@ Deno.serve(async (req) => {
     }
 
     if (action === "create_upload") {
+      // Browser PUTs to signed B2 URLs require an explicit bucket CORS rule.
+      // Merge our site origins into existing rules rather than replacing them.
+      try {
+        let corsRules: any[] = [];
+        try {
+          const currentCors = await s3.send(new GetBucketCorsCommand({Bucket: bucket}));
+          corsRules = currentCors.CORSRules ?? [];
+        } catch (corsError: any) {
+          const code = corsError?.name || corsError?.Code || "";
+          if (code !== "NoSuchCORSConfiguration" && code !== "NoSuchCORSConfigurationException") throw corsError;
+        }
+        const origins = ["https://argonplat.com", "https://www.argonplat.com", "https://coolanas.com", "https://www.coolanas.com"];
+        const hasUploadRule = corsRules.some((rule: any) =>
+          (rule.AllowedMethods ?? []).includes("PUT") &&
+          origins.every(origin => (rule.AllowedOrigins ?? []).includes(origin)) &&
+          (rule.AllowedHeaders ?? []).includes("*"));
+        if (!hasUploadRule) {
+          corsRules.push({
+            AllowedOrigins: origins,
+            AllowedMethods: ["PUT", "GET", "HEAD"],
+            AllowedHeaders: ["*"],
+            ExposeHeaders: ["ETag", "x-amz-request-id"],
+            MaxAgeSeconds: 3600,
+          });
+          await s3.send(new PutBucketCorsCommand({Bucket: bucket, CORSConfiguration: {CORSRules: corsRules}}));
+        }
+      } catch (corsError) {
+        console.error("Could not configure B2 browser upload CORS:", corsError);
+        return json(503, {error:"Backblaze browser-upload CORS could not be configured. The B2 application key needs bucket-configuration permission.", code:"B2_CORS_CONFIGURATION_FAILED"});
+      }
       const name = cleanName(body.name);
       if (!name) return json(400, { error: "File name is invalid." });
       await assertParent(parentId);
