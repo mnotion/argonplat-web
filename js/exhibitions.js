@@ -52,8 +52,10 @@ function applyFilesTheme(mode) {
   document.documentElement.dataset.theme = resolvedMode;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = resolvedMode === "dark" ? "#17191d" : "#ffffff";
-  if (filesThemeToggle)
-    filesThemeToggle.textContent = resolvedMode === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  const nextLabel = resolvedMode === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  if (filesThemeToggle) filesThemeToggle.textContent = nextLabel;
+  const accountThemeToggle = document.getElementById("theme-toggle");
+  if (accountThemeToggle) accountThemeToggle.textContent = nextLabel;
 }
 applyFilesTheme(window.CoolanasTheme?.get() || "light");
 window.addEventListener("coolanas:themechange", event => applyFilesTheme(event.detail?.mode || "light"));
