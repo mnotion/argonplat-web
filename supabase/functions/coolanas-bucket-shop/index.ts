@@ -244,6 +244,7 @@ Deno.serve(async (req: Request) => {
       return json(200, {
         profile: { username: profile.username, uit: profile.uit },
         buckets: bucketRows.map((row: any) => ({
+          bucketId: row.id,
           name: row.name,
           bID: identityByBucket.has(row.id) ? "#" + identityByBucket.get(row.id) : null,
           publications: publicationsByBucket.get(row.id) ?? [],
