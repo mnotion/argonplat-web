@@ -199,10 +199,10 @@
   <div class="confirm-overlay" id="card-settings-overlay" hidden>
     <section class="confirm-panel card-settings-panel" role="dialog" aria-modal="true" aria-labelledby="card-settings-title">
       <div class="settings-header"><div><h2 id="card-settings-title">Card settings</h2></div><button class="close-button" id="card-settings-close" type="button" aria-label="Close">×</button></div>
-      <div class="settings-accordion">
-        <details class="settings-section" id="folder-color-section">
-          <summary><span class="settings-section-title">Folder colour</span></summary>
-          <div class="settings-section-content">
+      <div class="settings-accordion" id="card-settings-accordion">
+        <section class="settings-section" id="folder-color-section" hidden>
+          <button class="settings-section-toggle" type="button" data-settings-toggle="folder-color-content" aria-expanded="false"><span class="settings-section-title">Folder colour</span><span class="settings-chevron" aria-hidden="true"></span></button>
+          <div class="settings-section-content" id="folder-color-content" hidden>
             <div class="color-options" id="folder-color-options">
               <button type="button" class="color-choice" data-color="#e6b325" aria-label="Yellow" title="Yellow" style="--swatch:#e6b325"></button>
               <button type="button" class="color-choice" data-color="#3b82f6" aria-label="Blue" title="Blue" style="--swatch:#3b82f6"></button>
@@ -212,15 +212,15 @@
               <button type="button" class="color-choice" data-color="#6b7280" aria-label="Gray" title="Gray" style="--swatch:#6b7280"></button>
             </div>
           </div>
-        </details>
-        <details class="settings-section" id="tag-section">
-          <summary><span class="settings-section-title">Tag</span></summary>
-          <div class="settings-section-content"><input class="search-input" id="card-tag-input" type="text" maxlength="32" placeholder="Add a tag"></div>
-        </details>
-        <details class="settings-section settings-danger-section" id="delete-section">
-          <summary><span class="settings-section-title">Delete item</span></summary>
-          <div class="settings-section-content"><p class="settings-delete-copy">This will delete this item and its contents, if it is a folder.</p><button class="confirm-button danger" id="card-settings-delete" type="button">Delete item</button></div>
-        </details>
+        </section>
+        <section class="settings-section" id="tag-section">
+          <button class="settings-section-toggle" type="button" data-settings-toggle="tag-content" aria-expanded="false"><span class="settings-section-title">Tag</span><span class="settings-chevron" aria-hidden="true"></span></button>
+          <div class="settings-section-content" id="tag-content" hidden><input class="search-input" id="card-tag-input" type="text" maxlength="32" placeholder="Add a tag"></div>
+        </section>
+        <section class="settings-section settings-danger-section" id="delete-section">
+          <button class="settings-section-toggle" type="button" data-settings-toggle="delete-content" aria-expanded="false"><span class="settings-section-title">Delete item</span><span class="settings-chevron" aria-hidden="true"></span></button>
+          <div class="settings-section-content" id="delete-content" hidden><p class="settings-delete-copy">This will delete this item and its contents, if it is a folder.</p><button class="confirm-button danger" id="card-settings-delete" type="button">Delete item</button></div>
+        </section>
       </div>
       <div class="settings-footer"><button class="confirm-button" id="card-settings-cancel" type="button">Done</button></div>
     </section>
