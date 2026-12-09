@@ -314,6 +314,32 @@ Deno.serve(async (req: Request) => {
       return json(200, { uit: typeof uit === "string" ? uit : null }, origin);
     }
 
+    if (action === "ensure_bucket_identity") {
+      const bucketId = cleanUuid(body.bucketId);
+      if (!bucketId) return json(400, {error:"Invalid bucket."}, origin);
+      const {data:bucket,error:bucketError}=await admin.from("coolanas_files")
+        .select("id,name,parent_id,item_type").eq("id",bucketId).eq("owner_id",userId).single();
+      if(bucketError||!bucket||bucket.item_type!=="folder")return json(404,{error:"Bucket not found in your account."},origin);
+      const {data:root,error:rootError}=await admin.from("coolanas_files")
+        .select("id").eq("owner_id",userId).eq("item_type","folder").eq("name","exhibitions").is("parent_id",null).single();
+      if(rootError||!root||bucket.parent_id!==root.id)return json(403,{error:"This folder is not a My Stuff bucket."},origin);
+      const {data:existing,error:existingError}=await admin.from("coolanas_bucket_identities")
+        .select("bucket_id,bid").eq("bucket_id",bucketId).eq("owner_id",userId).maybeSingle();
+      if(existingError)throw existingError;
+      if(existing)return json(200,{bucketId:bucket.id,name:bucket.name,bID:"#"+existing.bid},origin);
+      let created:any=null;
+      for(let attempt=0;attempt<30&&!created;attempt++){
+        const bid=token6();
+        const {data,error}=await admin.from("coolanas_bucket_identities").insert({
+          bucket_id:bucket.id,owner_id:userId,owner_internal_number:internalUserNumber,bid,
+        }).select("bucket_id,bid").single();
+        if(!error)created=data;
+        else if(error.code!=="23505")throw error;
+      }
+      if(!created)return json(500,{error:"Could not assign a publishing identity to this bucket."},origin);
+      return json(200,{bucketId:bucket.id,name:bucket.name,bID:"#"+created.bid},origin);
+    }
+
     if (action === "bootstrap") {
       const { data: root, error: rootError } = await admin.from("coolanas_files")
         .select("id").eq("owner_id", userId).eq("item_type", "folder")
