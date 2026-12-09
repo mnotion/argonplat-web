@@ -475,7 +475,15 @@ function renderPublishWizard() {
   publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
 }
 
+let publishCloseTimer = null;
+
 function openPublishWizard() {
+  if (publishCloseTimer) {
+    window.clearTimeout(publishCloseTimer);
+    publishCloseTimer = null;
+  }
+  publishOverlay.hidden = false;
+  publishOverlay.classList.remove("is-open");
   publishFeedback.textContent = "";
   publishFinish.disabled = false;
   publishFinish.textContent = "Publish";
@@ -500,18 +508,31 @@ function openPublishWizard() {
 
   // Refresh only if the registry cache is stale; never delay opening the modal.
   refreshShopBackend().then(() => {
-    if (!publishOverlay.hidden && publishStep === 0) renderPublishBuckets();
+    if (!publishOverlay.hidden && publishStep === 0 && !selectedPublishBucket) {
+      renderPublishBuckets();
+      renderPublishWizard();
+    }
+  }).catch(error => {
+    publishFeedback.textContent = error.message || "Could not refresh your buckets.";
   });
 }
 
 function closePublishWizard() {
   publishOverlay.classList.remove("is-open");
   document.body.classList.remove("publish-modal-open");
-  window.setTimeout(() => { publishOverlay.hidden = true; }, 180);
+  if (publishCloseTimer) window.clearTimeout(publishCloseTimer);
+  publishCloseTimer = window.setTimeout(() => {
+    publishOverlay.hidden = true;
+    publishCloseTimer = null;
+  }, 180);
 }
 
 document.getElementById("shop-publish-button")?.addEventListener("click", () => {
-  openPublishWizard().catch(error => { publishFeedback.textContent = error.message || "Could not open the publishing wizard."; });
+  try {
+    openPublishWizard();
+  } catch (error) {
+    publishFeedback.textContent = error?.message || "Could not open the publishing wizard.";
+  }
 });
 document.getElementById("publish-close")?.addEventListener("click", closePublishWizard);
 publishOverlay?.addEventListener("click", event => { if (event.target === publishOverlay) closePublishWizard(); });
