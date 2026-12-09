@@ -99,7 +99,9 @@
     if (document.hidden) void flushThemeOnExit();
   });
 
-  apply("light");
+  let initialTheme = "light";
+  try { initialTheme = localStorage.getItem("coolanas-theme") === "dark" ? "dark" : "light"; } catch {}
+  apply(initialTheme);
   window.CoolanasTheme = {
     get: () => mode,
     set,
