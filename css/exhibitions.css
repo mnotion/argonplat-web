@@ -4249,3 +4249,81 @@ html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
 body.selection-drag-mode .files-list {
   touch-action:none;
 }
+
+
+/* Restored Shop catalogue result cards. */
+.shop-listings[aria-busy="true"] { opacity:.72; }
+.shop-listing-card {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:18px;
+  margin:14px 0;
+  padding:18px 20px;
+  border:1px solid rgba(40,48,56,.14);
+  border-radius:13px;
+  background:rgba(255,255,255,.82);
+  box-shadow:0 2px 9px rgba(20,25,35,.035);
+}
+.shop-listing-body { min-width:0; width:100%; }
+.shop-listing-body h2 {
+  margin:0;
+  color:#30363a;
+  font-size:17px;
+  font-weight:650;
+  overflow-wrap:anywhere;
+}
+.shop-listing-owner {
+  margin:5px 0 12px;
+  color:#7b8388;
+  font-size:13px;
+}
+.shop-listing-identifiers,
+.shop-listing-meta {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.shop-listing-identifiers code {
+  padding:5px 8px;
+  border:1px solid #e0e4e6;
+  border-radius:7px;
+  background:#f6f7f7;
+  color:#586168;
+  font-size:11px;
+  overflow-wrap:anywhere;
+}
+.shop-listing-meta { margin-top:13px; }
+.shop-listing-type,
+.shop-listing-access {
+  display:inline-flex;
+  align-items:center;
+  min-height:25px;
+  padding:4px 9px;
+  border-radius:999px;
+  background:#eef1f2;
+  color:#59636a;
+  font-size:11px;
+  font-weight:650;
+}
+.shop-listing-access { background:#e8f5ee; color:#187a50; }
+.shop-foundation { border-top:1px solid rgba(40,48,56,.14); padding-top:4px; }
+html.dark-mode .shop-listing-card {
+  border-color:#41474c;
+  background:#202329;
+}
+html.dark-mode .shop-listing-body h2 { color:#e4e7e9; }
+html.dark-mode .shop-listing-owner { color:#9da4a9; }
+html.dark-mode .shop-listing-identifiers code {
+  border-color:#41474c;
+  background:#292d31;
+  color:#c3c7cb;
+}
+html.dark-mode .shop-listing-type { background:#292d31; color:#c3c7cb; }
+html.dark-mode .shop-listing-access { background:#183b2b; color:#91d5b1; }
+@media (max-width:640px) {
+  .shop-listing-card { margin:10px 0; padding:14px; }
+  .shop-listing-body h2 { font-size:16px; }
+  .shop-listing-identifiers { gap:6px; }
+}
