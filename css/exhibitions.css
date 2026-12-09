@@ -4110,3 +4110,14 @@ html.dark-mode .publish-thumbnail-filename { color:#a0aab0; }
 #file-picker, #folder-picker {
   pointer-events:auto;
 }
+
+.exhibition-limit-note {
+  margin:8px 0 0;
+  color:var(--theme-muted,#77808c);
+  font-size:12px;
+}
+#exhibition-name:disabled,
+#exhibition-create-button:disabled {
+  cursor:not-allowed;
+  opacity:.58;
+}
