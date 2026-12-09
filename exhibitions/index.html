@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-account-mode-4"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=settings-disclosure-1">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=shop-marketplace-restore-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -135,6 +135,31 @@
 </section>
 
 <section class="bucket-view bucket-shop-view" id="shop-view" hidden aria-label="Shop">
+  <div class="shop-layout">
+    <aside class="shop-sidebar" aria-label="Shop categories">
+      <p class="shop-sidebar-label">Browse</p>
+      <button type="button" class="shop-filter-option" data-shop-filter="singles" aria-pressed="false">Singles</button>
+      <button type="button" class="shop-filter-option" data-shop-filter="free" aria-pressed="false">Free</button>
+      <button type="button" class="shop-filter-option" data-shop-filter="paid" aria-pressed="false">Paid</button>
+    </aside>
+    <div class="shop-main">
+      <div class="shop-toolbar">
+        <label class="visually-hidden" for="shop-search">Search buckets</label>
+        <input id="shop-search" type="search" placeholder="Search buckets…" autocomplete="off">
+        <button id="shop-publish-button" class="shop-publish-button" type="button" aria-label="Publish a bucket" title="Publish a bucket">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path><path d="M4 15.5v4A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-4"></path></svg>
+        </button>
+      </div>
+      
+      <div class="shop-listings" id="shop-listings" role="region" aria-live="polite">
+        <div class="shop-empty-state">
+          <div class="shop-empty-icon" aria-hidden="true"><img src="/assets/images/bucket-photo.svg?v=1" alt=""></div>
+          <h2 id="shop-empty-title">Nothing listed yet</h2>
+          <p id="shop-empty-description">Buckets will appear here when they are available in the shop.</p>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="shop-foundation">
     <header class="shop-foundation-header">
       <div>
@@ -169,7 +194,7 @@
     </section>
 
     <p class="shop-backend-feedback" id="shop-backend-feedback" role="status" aria-live="polite"></p>
-    <p class="shop-foundation-note">This is the initial backend view. Publishing controls, public discovery, forking and downloading will be built separately.</p>
+    <p class="shop-foundation-note">Registry identifiers and publication status are managed by the Bucket Shop backend.</p>
   </div>
 </section>
 
@@ -250,6 +275,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=settings-disclosure-1"></script>
+  <script type="module" src="/js/exhibitions.js?v=shop-marketplace-restore-1"></script>
 </body>
 </html>
