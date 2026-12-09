@@ -405,6 +405,7 @@ Deno.serve(async (req: Request) => {
           bID: identityByBucket.has(row.id) ? "#" + identityByBucket.get(row.id) : null,
           publications: publicationsByBucket.get(row.id) ?? [],
         })),
+        debug: { rootFound: Boolean(root?.id), bucketCount: bucketRows.length, identityCount: identityByBucket.size },
       }, origin);
     }
 
