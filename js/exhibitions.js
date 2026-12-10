@@ -414,13 +414,37 @@ function renderShopCatalog() {
       download.disabled = true;
       download.setAttribute("aria-busy", "true");
       try {
-        const data = await invokeShopAction({action:"download_zip",publicationId:listing.id,accessCode});
-        const link = document.createElement("a");
-        link.href = data.url;
-        link.download = data.filename || "bucket.zip";
-        document.body.append(link);
-        link.click();
-        link.remove();
+        const {data:{session},error:sessionError} = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+        const frameName = "shop-download-" + crypto.randomUUID();
+        const frame = document.createElement("iframe");
+        frame.name = frameName;
+        frame.hidden = true;
+        document.body.append(frame);
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.target = frameName;
+        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction + "?apikey=" + encodeURIComponent(SUPABASE_PUBLISHABLE_KEY);
+        form.enctype = "application/x-www-form-urlencoded";
+        form.hidden = true;
+        const fields = {
+          action:"download_zip",
+          publicationId:listing.id,
+          accessCode,
+          transport:"browser-download",
+          accessToken:session.access_token,
+        };
+        for (const [name,value] of Object.entries(fields)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = value;
+          form.append(input);
+        }
+        document.body.append(form);
+        form.submit();
+        form.remove();
+        window.setTimeout(() => frame.remove(), 60000);
       } catch (error) {
         alert(error.message || "Could not download bucket.");
       } finally {
@@ -431,7 +455,7 @@ function renderShopCatalog() {
 
     actions.append(download);
 
-    if (listing.type === "live" && !listing.isOwner && !listing.accessRequired) {
+    if (listing.type === "live") {
     const fork = document.createElement("button");
     fork.type = "button";
     fork.className = "shop-listing-action";
@@ -453,6 +477,14 @@ function renderShopCatalog() {
     });
 
     actions.append(fork);
+    }
+    if (listing.type === "live") {
+      const liveTag = document.createElement("span");
+      liveTag.className = "shop-listing-live-tag";
+      liveTag.textContent = "LIVE";
+      liveTag.title = "Live bucket";
+      liveTag.setAttribute("aria-label", "Live bucket");
+      title.append(" ", liveTag);
     }
     card.append(artwork,title,actions);
     shopListings.append(card);
