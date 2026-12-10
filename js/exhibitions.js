@@ -386,6 +386,9 @@ function renderShopCatalog() {
       const icon = document.createElement("div");
       icon.className = "shop-listing-bucket-icon";
       icon.innerHTML = bucketSvg;
+      if (typeof listing.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(listing.folderColor)) {
+        icon.style.color = listing.folderColor;
+      }
       artwork.append(icon);
     }
 
