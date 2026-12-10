@@ -181,6 +181,7 @@ Deno.serve(async (req: Request) => {
           id: row.id, ownerUit: row.owner_uit, bID: "#" + row.bid,
           type: row.publication_type, snapshotId: row.snapshot_id?.trim() || null,
           bucketName: row.bucket_name, ownerUsername: row.owner_username,
+          description: typeof row.metadata?.description === "string" ? row.metadata.description : "",
           folderColor: typeof bucketColors.get(row.bucket_id) === "string" ? bucketColors.get(row.bucket_id) : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: Boolean(viewerUit && row.owner_uit === viewerUit),
@@ -551,6 +552,7 @@ Deno.serve(async (req: Request) => {
       }
       const visibility = body.visibility === "private" ? "private" : "public";
       const privateMode = body.privateMode === "code" ? "code" : "only-me";
+      const description = typeof body.description === "string" ? body.description.trim().slice(0, 500) : "";
       const accessCode = visibility === "private" && privateMode === "code" ? generateAccessCode() : null;
       const accessCodeHash = accessCode ? await hashAccessCode(accessCode) : null;
       let thumbnailInput: { contentType: string; bytes: Uint8Array; extension: string } | null = null;
@@ -607,7 +609,7 @@ Deno.serve(async (req: Request) => {
         const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
         const thumbnailKey = thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null;
         const metadata = {
-          visibility, privateMode: visibility === "private" ? privateMode : null, accessCodeHash, thumbnailKey,
+          visibility, privateMode: visibility === "private" ? privateMode : null, accessCodeHash, thumbnailKey, description,
           config: {
             version: 1, type: "live", visibility,
             private_mode: visibility === "private" ? privateMode : null,
@@ -714,7 +716,7 @@ Deno.serve(async (req: Request) => {
             owner_username: username, owner_uit: profile.uit,
             storage_prefix: storagePrefix,
             metadata: {
-            version: 1, versioned: true, contentHash, visibility,
+            version: 1, versioned: true, contentHash, visibility, description,
             privateMode: visibility === "private" ? privateMode : null, accessCodeHash,
             thumbnailKey: thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null,
           },
