@@ -436,7 +436,7 @@ function renderShopCatalog() {
     });
 
     actions.append(download,fork);
-    card.append(title,artwork,actions);
+    card.append(artwork,title,actions);
     shopListings.append(card);
   }
 }
