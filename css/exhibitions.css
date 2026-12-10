@@ -4746,3 +4746,28 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
   background:#b02a37 !important;
   color:#fff !important;
 }
+
+
+/* Shop action feedback and subtle live-listing tint. */
+#shop-view #shop-listings > .shop-listing-card.is-live {
+  background:rgba(220,53,69,.035) !important;
+  border-color:rgba(220,53,69,.14) !important;
+}
+html.dark-mode #shop-view #shop-listings > .shop-listing-card.is-live {
+  background:rgba(220,53,69,.075) !important;
+  border-color:rgba(220,90,105,.2) !important;
+}
+#shop-view #shop-listings > .shop-listing-card.is-processing > * {
+  opacity:.42;
+  transition:opacity .12s ease;
+}
+#shop-view #shop-listings > .shop-listing-card.is-processing .shop-listing-action[aria-busy="true"] {
+  opacity:.5;
+}
+#shop-view #shop-listings .shop-listing-action:disabled {
+  opacity:.38 !important;
+  cursor:wait !important;
+}
+#shop-view #shop-listings .shop-listing-action.is-complete {
+  opacity:.55;
+}
