@@ -447,7 +447,6 @@ function renderShopCatalog() {
         form.remove();
         // The browser now owns the attachment download and saves it using
         // its configured Downloads location.
-        download.classList.add("is-complete");
         download.title = "Download started";
         // Keep the hidden frame alive while the browser streams the attachment.
       } catch (error) {
@@ -474,7 +473,6 @@ function renderShopCatalog() {
       fork.setAttribute("aria-busy", "true");
       try {
         const data = await invokeShopAction({action:"fork",publicationId:listing.id});
-        fork.classList.add("is-complete");
         fork.setAttribute("aria-label", "Bucket forked");
         await refreshForkedShopBuckets();
       } catch (error) {
