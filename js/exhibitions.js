@@ -369,6 +369,16 @@ function renderShopCatalog() {
     const card = document.createElement("article");
     card.className = "shop-listing-card" + (listing.type === "live" ? " is-live" : "");
 
+    const descriptionText = typeof listing.description === "string" ? listing.description.trim() : "";
+    if (descriptionText) {
+      const description = document.createElement("div");
+      description.className = "shop-listing-description-tooltip";
+      description.textContent = descriptionText;
+      description.setAttribute("role", "tooltip");
+      card.append(description);
+      card.setAttribute("aria-label", (listing.bucketName || "Bucket") + ": " + descriptionText);
+    }
+
     const title = document.createElement("h2");
     title.className = "shop-listing-title";
     title.textContent = listing.bucketName || "Untitled bucket";
@@ -634,6 +644,7 @@ function openPublishWizard() {
   document.getElementById("publish-private-options").hidden = true;
   document.querySelector('input[name="publish-upload-mode"][value="one-time"]').checked = true;
   document.getElementById("publish-thumbnail-input").value = "";
+  document.getElementById("publish-description").value = "";
   document.getElementById("publish-thumbnail-filename").textContent = "No thumbnail selected";
   document.getElementById("publish-thumbnail-image").hidden = true;
   document.getElementById("publish-thumbnail-placeholder").hidden = false;
@@ -722,7 +733,7 @@ publishFinish?.addEventListener("click", async () => {
     });
     if (identityError || identity?.error || !identity?.bID) throw new Error(identity?.error || identityError?.message || "Could not prepare this bucket for publishing.");
     const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "publish", bID: identity.bID, type, visibility, privateMode, thumbnail},
+      body: {action: "publish", bID: identity.bID, type, visibility, privateMode, thumbnail, description: document.getElementById("publish-description")?.value.trim() || ""},
       headers: {Authorization: "Bearer " + activeSession.access_token}
     });
     if (error) {
