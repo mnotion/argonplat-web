@@ -367,7 +367,7 @@ function renderShopCatalog() {
 
   for (const listing of listings) {
     const card = document.createElement("article");
-    card.className = "shop-listing-card";
+    card.className = "shop-listing-card" + (listing.type === "live" ? " is-live" : "");
 
     const title = document.createElement("h2");
     title.className = "shop-listing-title";
@@ -412,6 +412,7 @@ function renderShopCatalog() {
         if (!accessCode) return;
       }
       download.disabled = true;
+      card.classList.add("is-processing");
       download.setAttribute("aria-busy", "true");
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
@@ -444,11 +445,16 @@ function renderShopCatalog() {
         document.body.append(form);
         form.submit();
         form.remove();
+        // The browser now owns the attachment download and saves it using
+        // its configured Downloads location.
+        download.classList.add("is-complete");
+        download.title = "Download started";
         // Keep the hidden frame alive while the browser streams the attachment.
       } catch (error) {
         alert(error.message || "Could not download bucket.");
       } finally {
         download.disabled = false;
+        card.classList.remove("is-processing");
         download.removeAttribute("aria-busy");
       }
     });
@@ -463,6 +469,8 @@ function renderShopCatalog() {
     fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
     fork.title = "Fork bucket";
     fork.addEventListener("click", async () => {
+      fork.disabled = true;
+      card.classList.add("is-processing");
       fork.setAttribute("aria-busy", "true");
       try {
         const data = await invokeShopAction({action:"fork",publicationId:listing.id});
@@ -471,23 +479,16 @@ function renderShopCatalog() {
         await refreshForkedShopBuckets();
       } catch (error) {
         alert(error.message || "Could not fork bucket.");
+      } catch (error) {
+        throw error;
       } finally {
+        fork.disabled = false;
+        card.classList.remove("is-processing");
         fork.removeAttribute("aria-busy");
       }
     });
 
     actions.append(fork);
-    }
-    if (listing.type === "live") {
-      const liveButton = document.createElement("button");
-      liveButton.type = "button";
-      liveButton.className = "shop-listing-action shop-listing-live-action";
-      liveButton.textContent = "LIVE";
-      liveButton.title = "Live bucket";
-      liveButton.setAttribute("aria-label", "Live bucket");
-      liveButton.setAttribute("aria-describedby", "");
-      liveButton.addEventListener("click", () => {});
-      actions.append(liveButton);
     }
     card.append(artwork,title,actions);
     shopListings.append(card);
