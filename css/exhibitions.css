@@ -4718,3 +4718,31 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
   line-height:1.2;
   cursor:help;
 }
+
+
+/* The live status is a visible third action, not a tiny title badge. */
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-actions {
+  gap:7px !important;
+}
+#shop-view #shop-listings .shop-listing-live-action {
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px !important;
+  height:42px !important;
+  min-height:42px !important;
+  max-height:42px !important;
+  padding:3px !important;
+  border-color:#dc3545 !important;
+  background:#dc3545 !important;
+  color:#fff !important;
+  font-size:9px !important;
+  font-weight:800 !important;
+  letter-spacing:.02em !important;
+  cursor:help !important;
+  pointer-events:auto !important;
+}
+#shop-view #shop-listings .shop-listing-live-action:hover {
+  border-color:#b02a37 !important;
+  background:#b02a37 !important;
+  color:#fff !important;
+}
