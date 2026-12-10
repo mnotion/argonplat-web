@@ -4678,3 +4678,7 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
     max-height:38px !important;
   }
 }
+
+
+/* Shop bucket artwork inherits each bucket's own My Stuff folder colour. */
+.shop-listing-bucket-icon { color:#818b92; }
