@@ -10,7 +10,7 @@ import {
   S3Client,
 } from "npm:@aws-sdk/client-s3@3.1164.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
-import { zipSync } from "npm:fflate@0.8.2";
+import { Zip, ZipPassThrough } from "npm:fflate@0.8.2";
 
 const allowedOrigins = new Set([
   "https://argonplat.com",
@@ -126,7 +126,10 @@ Deno.serve(async (req: Request) => {
   });
 
   try {
-    const body = await req.json();
+    const requestType = req.headers.get("content-type") || "";
+    const body = requestType.includes("application/x-www-form-urlencoded")
+      ? Object.fromEntries(new URLSearchParams(await req.text()).entries())
+      : await req.json();
     const action = typeof body?.action === "string" ? body.action : "";
 
     // The catalog is deliberately public. All account-specific operations below
@@ -192,7 +195,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const authorization = req.headers.get("authorization") ?? "";
-    const accessToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    const headerToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    const formDownloadToken = action === "download_zip" && body?.transport === "browser-download" &&
+      typeof body?.accessToken === "string" ? body.accessToken : "";
+    const accessToken = headerToken || formDownloadToken;
     if (!accessToken) return json(401, { error: "Sign-in required." }, origin);
 
     const authClient = createClient(supabaseUrl, anonKey, {
@@ -266,30 +272,66 @@ Deno.serve(async (req: Request) => {
           ? "This bucket currently contains no files to download."
           : "This published snapshot contains no files to download. Publish the bucket again after adding files."},origin);
       }
-      let totalBytes = 0;
-      const archiveEntries:Record<string,Uint8Array> = {};
-      for (const object of files) {
-        const key = object.Key;
-        const path = object.relativePath;
-        if (!path || path.split("/").some((part:string) => part === "." || part === "..")) continue;
-        const response = await s3.send(new GetObjectCommand({Bucket:b2Bucket,Key:key}));
-        const bytes = await response.Body?.transformToByteArray();
-        if (!bytes) continue;
-        totalBytes += bytes.byteLength;
-        if (totalBytes > 100 * 1024 * 1024) {
-          return json(413,{error:"This bucket is larger than the 100 MB ZIP download limit."},origin);
-        }
-        archiveEntries[path] = bytes;
-      }
-      if (!Object.keys(archiveEntries).length) return json(409,{error:"No downloadable files were found."},origin);
-      const archive = zipSync(archiveEntries,{level:0});
       const safeName = String(publication.bucket_name || "bucket").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(0,80) || "bucket";
-      const zipKey = "tmp/shop-downloads/" + userId + "/" + crypto.randomUUID() + ".zip";
-      await s3.send(new PutObjectCommand({Bucket:b2Bucket,Key:zipKey,Body:archive,ContentType:"application/zip"}));
-      const url = await getSignedUrl(s3,new GetObjectCommand({
-        Bucket:b2Bucket,Key:zipKey,ResponseContentDisposition:"attachment; filename=\"" + safeName + ".zip\"",
-      }),{expiresIn:900});
-      return json(200,{url,filename:safeName+".zip",fileCount:Object.keys(archiveEntries).length,sizeBytes:archive.byteLength},origin);
+      const validFiles = files.filter((object:any) => {
+        const path = object.relativePath;
+        return typeof path === "string" && path.length > 0 &&
+          !path.split("/").some((part:string) => part === "." || part === "..");
+      });
+      if (!validFiles.length) return json(409,{error:"No downloadable files were found."},origin);
+
+      // Stream the ZIP directly to the browser. The browser receives the
+      // attachment headers immediately; file bytes are read and archived
+      // incrementally instead of buffering the entire bucket in Edge memory.
+      const zipStream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const archive = new Zip((error, chunk, final) => {
+            if (error) { controller.error(error); return; }
+            if (chunk?.length) controller.enqueue(chunk);
+            if (final) controller.close();
+          });
+          try {
+            let totalBytes = 0;
+            for (const object of validFiles) {
+              const response = await s3.send(new GetObjectCommand({Bucket:b2Bucket,Key:object.Key}));
+              const source = response.Body?.transformToWebStream?.() ??
+                response.Body as unknown as ReadableStream<Uint8Array> | undefined;
+              if (!source) continue;
+              const entry = new ZipPassThrough(object.relativePath);
+              archive.add(entry);
+              const reader = source.getReader();
+              try {
+                while (true) {
+                  const {value,done} = await reader.read();
+                  if (done) break;
+                  if (value?.byteLength) {
+                    totalBytes += value.byteLength;
+                    if (totalBytes > 500 * 1024 * 1024) {
+                      throw new Error("This bucket exceeds the 500 MB download limit.");
+                    }
+                    entry.push(value,false);
+                  }
+                }
+              } finally {
+                reader.releaseLock();
+              }
+              entry.push(new Uint8Array(0),true);
+            }
+            archive.end();
+          } catch (error) {
+            controller.error(error);
+          }
+        },
+      });
+      return new Response(zipStream,{
+        status:200,
+        headers:{
+          "Content-Type":"application/zip",
+          "Content-Disposition":"attachment; filename=\"" + safeName + ".zip\"",
+          "Cache-Control":"no-store",
+          "X-Content-Type-Options":"nosniff",
+        },
+      });
     }
 
     if (action === "resolve") {
@@ -347,7 +389,6 @@ Deno.serve(async (req: Request) => {
       if(!publicationId)return json(400,{error:"Invalid listing."},origin);
       const {data:p,error:e}=await admin.from("coolanas_bucket_shop_publications").select("id,owner_id,publication_type,status,metadata,bucket_name,owner_username,bid,snapshot_id").eq("id",publicationId).eq("status","published").single();
       if(e||!p)return json(404,{error:"This listing is unavailable."},origin);
-      if(p.owner_id===userId)return json(400,{error:"You cannot fork your own bucket."},origin);
       if(p.publication_type!=="live")return json(400,{error:"One-time uploads are fixed downloads, not live forks."},origin);
       if((p.metadata?.visibility??"public")!=="public")return json(403,{error:"Only public listings can be forked."},origin);
       const {data:fork,error}=await admin.from("coolanas_bucket_shop_forks").upsert({publication_id:publicationId,owner_id:userId},{onConflict:"publication_id,owner_id"}).select("id,publication_id,created_at").single();
