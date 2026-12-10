@@ -429,16 +429,14 @@ function renderShopCatalog() {
       }
     });
 
-    if (listing.type === "live") {
+    if (listing.type === "live" && !listing.isOwner && !listing.accessRequired) {
     const fork = document.createElement("button");
     fork.type = "button";
     fork.className = "shop-listing-action";
     fork.innerHTML = forkSvg;
     fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
-    fork.title = listing.isOwner ? "You cannot fork your own bucket" : listing.type === "live" ? "Fork bucket" : "Only live uploads can be forked";
-    fork.disabled = listing.type !== "live" || listing.accessRequired || listing.isOwner;
+    fork.title = "Fork bucket";
     fork.addEventListener("click", async () => {
-      fork.disabled = true;
       fork.setAttribute("aria-busy", "true");
       try {
         const data = await invokeShopAction({action:"fork",publicationId:listing.id});
@@ -448,7 +446,6 @@ function renderShopCatalog() {
       } catch (error) {
         alert(error.message || "Could not fork bucket.");
       } finally {
-        fork.disabled = listing.type !== "live" || listing.accessRequired || listing.isOwner;
         fork.removeAttribute("aria-busy");
       }
     });
