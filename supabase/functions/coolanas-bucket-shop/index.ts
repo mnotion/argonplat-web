@@ -159,6 +159,13 @@ Deno.serve(async (req: Request) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
         return visibility === "public" || (visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code");
       });
+      const liveBucketIds = visible
+        .filter((row: any) => row.publication_type === "live" && typeof row.bucket_id === "string")
+        .map((row: any) => row.bucket_id);
+      const { data: bucketColorRows } = liveBucketIds.length
+        ? await admin.from("coolanas_files").select("id,folder_color").in("id", liveBucketIds)
+        : { data: [] as any[] };
+      const bucketColors = new Map((bucketColorRows ?? []).map((bucket: any) => [bucket.id, bucket.folder_color]));
       const listings = await Promise.all(visible.map(async (row: any) => {
         const thumbnailKey = row.metadata?.thumbnailKey ?? row.metadata?.config?.thumbnail_key ?? null;
         let thumbnailUrl: string | null = null;
@@ -171,6 +178,7 @@ Deno.serve(async (req: Request) => {
           id: row.id, ownerUit: row.owner_uit, bID: "#" + row.bid,
           type: row.publication_type, snapshotId: row.snapshot_id?.trim() || null,
           bucketName: row.bucket_name, ownerUsername: row.owner_username,
+          folderColor: typeof bucketColors.get(row.bucket_id) === "string" ? bucketColors.get(row.bucket_id) : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: Boolean(viewerUit && row.owner_uit === viewerUit),
           downloadAvailable: row.publication_type === "one-time" &&
