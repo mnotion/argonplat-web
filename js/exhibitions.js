@@ -344,43 +344,100 @@ function renderShopCatalog() {
     const description = activeShopFilter === "paid" ? "Payments are not enabled in Bucket Shop yet." : query ? "There are no published buckets matching “" + query + "”." : "Buckets will appear here when they are published to the Shop.";
     shopListings.append(shopEmptyState(title,description)); return;
   }
+
+  const downloadSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>';
+  const forkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 7v5a4 4 0 0 0 4 4h6"/><path d="M14 13l2 3-2 3"/></svg>';
+
   for (const listing of listings) {
-    const card=document.createElement("article"); card.className="shop-listing-card";
-    if(listing.thumbnailUrl){const thumb=document.createElement("img");thumb.className="shop-listing-thumbnail";thumb.src=listing.thumbnailUrl;thumb.alt="";thumb.loading="lazy";card.append(thumb);}
-    const body=document.createElement("div");body.className="shop-listing-body";
-    const title=document.createElement("h2");title.textContent=listing.bucketName||"Untitled bucket";
-    const owner=document.createElement("p");owner.className="shop-listing-owner";owner.textContent="by "+(listing.ownerUsername||"Unknown creator");
-    const identifiers=document.createElement("div");identifiers.className="shop-listing-identifiers";
-    const bid=document.createElement("code");bid.textContent=listing.bID||"bID unavailable";identifiers.append(bid);
-    if(listing.snapshotId){const snap=document.createElement("code");snap.textContent="Snapshot "+listing.snapshotId;identifiers.append(snap);}
-    const meta=document.createElement("div");meta.className="shop-listing-meta";
-    const type=document.createElement("span");type.className="shop-listing-type";type.textContent=listing.type==="live"?"Live · always current":"One-time · fixed snapshot";
-    const access=document.createElement("span");access.className="shop-listing-access";access.textContent=listing.accessRequired?"Code required":"Free";meta.append(type,access);
-    const open=document.createElement("button");open.type="button";open.className="shop-listing-open";open.textContent="View files";
-    const details=document.createElement("div");details.className="shop-listing-details";details.hidden=true;
-    open.addEventListener("click",async()=>{
-      if(!details.hidden){details.hidden=true;open.textContent="View files";return;}
-      details.hidden=false;details.replaceChildren();open.textContent="Hide files";
-      if(listing.accessRequired){
-        const label=document.createElement("label");label.textContent="Access code";
-        const input=document.createElement("input");input.type="text";input.maxLength=12;input.autocomplete="one-time-code";input.placeholder="Enter 12-character code";
-        const submit=document.createElement("button");submit.type="button";submit.textContent="Unlock";
-        const feedback=document.createElement("p");feedback.className="shop-listing-detail-feedback";
-        details.append(label,input,submit,feedback);
-        submit.addEventListener("click",()=>loadListingFiles(listing,details,feedback,input.value));return;
+    const card = document.createElement("article");
+    card.className = "shop-listing-card";
+
+    const title = document.createElement("h2");
+    title.className = "shop-listing-title";
+    title.textContent = listing.bucketName || "Untitled bucket";
+
+    const artwork = document.createElement("div");
+    artwork.className = "shop-listing-artwork";
+    if (listing.thumbnailUrl) {
+      const thumb = document.createElement("img");
+      thumb.className = "shop-listing-thumbnail";
+      thumb.src = listing.thumbnailUrl;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+      artwork.append(thumb);
+    } else {
+      const icon = document.createElement("div");
+      icon.className = "shop-listing-bucket-icon";
+      icon.innerHTML = bucketSvg;
+      artwork.append(icon);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "shop-listing-actions";
+
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "shop-listing-action";
+    download.innerHTML = downloadSvg;
+    download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
+    download.title = listing.type === "one-time" ? "Download bucket" : "Download is available for one-time uploads";
+    download.disabled = listing.type !== "one-time";
+    download.addEventListener("click", async () => {
+      let accessCode = "";
+      if (listing.accessRequired) {
+        accessCode = prompt("Enter the access code for this bucket:") || "";
+        if (!accessCode) return;
       }
-      const feedback=document.createElement("p");feedback.className="shop-listing-detail-feedback";details.append(feedback);
-      await loadListingFiles(listing,details,feedback,"");
+      download.disabled = true;
+      download.setAttribute("aria-busy", "true");
+      try {
+        const {data,error} = await supabase.functions.invoke(shopFunction, {
+          body: {action:"download_zip",publicationId:listing.id,accessCode}
+        });
+        if (error || data?.error) throw new Error(data?.error || error?.message || "Could not prepare ZIP.");
+        const link = document.createElement("a");
+        link.href = data.url;
+        link.download = data.filename || "bucket.zip";
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } catch (error) {
+        alert(error.message || "Could not download bucket.");
+      } finally {
+        download.disabled = false;
+        download.removeAttribute("aria-busy");
+      }
     });
-    const fork=document.createElement("button");fork.type="button";fork.className="shop-listing-open";fork.textContent=listing.type==="live"?"Fork":"Download";
-    fork.addEventListener("click",async()=>{
-      if(listing.type==="live"){fork.disabled=true;fork.textContent="Forking…";try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork",publicationId:listing.id}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not fork.");fork.textContent="Forked";await refreshForkedShopBuckets();}catch(e){fork.disabled=false;fork.textContent="Fork";alert(e.message||"Could not fork.");}return;}
-      let accessCode="";
-      if(listing.accessRequired){accessCode=prompt("Enter the access code for this bucket:")||"";if(!accessCode)return;}
-      fork.disabled=true;fork.textContent="Preparing ZIP…";
-      try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"download_zip",publicationId:listing.id,accessCode}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not prepare ZIP.");const a=document.createElement("a");a.href=data.url;a.download=data.filename||"bucket.zip";document.body.append(a);a.click();a.remove();fork.textContent="Download";}catch(e){fork.disabled=false;fork.textContent="Download";alert(e.message||"Could not download ZIP.");}
+
+    const fork = document.createElement("button");
+    fork.type = "button";
+    fork.className = "shop-listing-action";
+    fork.innerHTML = forkSvg;
+    fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
+    fork.title = listing.type === "live" ? "Fork bucket" : "Only live uploads can be forked";
+    fork.disabled = listing.type !== "live" || listing.accessRequired;
+    fork.addEventListener("click", async () => {
+      fork.disabled = true;
+      fork.setAttribute("aria-busy", "true");
+      try {
+        const {data,error} = await supabase.functions.invoke(shopFunction, {
+          body: {action:"fork",publicationId:listing.id}
+        });
+        if (error || data?.error) throw new Error(data?.error || error?.message || "Could not fork bucket.");
+        fork.classList.add("is-complete");
+        fork.setAttribute("aria-label", "Bucket forked");
+        await refreshForkedShopBuckets();
+      } catch (error) {
+        alert(error.message || "Could not fork bucket.");
+      } finally {
+        fork.disabled = false;
+        fork.removeAttribute("aria-busy");
+      }
     });
-    body.append(title,owner,identifiers,meta,open,fork,details);card.append(body);shopListings.append(card);
+
+    actions.append(download,fork);
+    card.append(title,artwork,actions);
+    shopListings.append(card);
   }
 }
 async function loadListingFiles(listing,container,feedback,accessCode){
