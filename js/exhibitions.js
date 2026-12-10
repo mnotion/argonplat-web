@@ -479,12 +479,15 @@ function renderShopCatalog() {
     actions.append(fork);
     }
     if (listing.type === "live") {
-      const liveTag = document.createElement("span");
-      liveTag.className = "shop-listing-live-tag";
-      liveTag.textContent = "LIVE";
-      liveTag.title = "Live bucket";
-      liveTag.setAttribute("aria-label", "Live bucket");
-      title.append(" ", liveTag);
+      const liveButton = document.createElement("button");
+      liveButton.type = "button";
+      liveButton.className = "shop-listing-action shop-listing-live-action";
+      liveButton.textContent = "LIVE";
+      liveButton.title = "Live bucket";
+      liveButton.setAttribute("aria-label", "Live bucket");
+      liveButton.setAttribute("aria-describedby", "");
+      liveButton.addEventListener("click", () => {});
+      actions.append(liveButton);
     }
     card.append(artwork,title,actions);
     shopListings.append(card);
