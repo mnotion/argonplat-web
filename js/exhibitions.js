@@ -401,9 +401,9 @@ function renderShopCatalog() {
     download.innerHTML = downloadSvg;
     download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
     download.title = listing.type === "live" ? "Download the current version" : "Download bucket";
-    download.disabled = listing.downloadAvailable === false;
+    download.disabled = false;
     if (listing.downloadAvailable === false) {
-      download.title = "This snapshot contains no files to download";
+      download.title = "Try download; the server will explain if this snapshot is empty";
     }
     download.addEventListener("click", async () => {
       let accessCode = "";
