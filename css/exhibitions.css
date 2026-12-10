@@ -4565,3 +4565,26 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
     padding:8px;
   }
 }
+
+
+/* Shop tile layout correction: stop the catalogue's legacy min-height from
+   stretching the grid row, and enforce artwork → centered name → actions. */
+#shop-view .shop-listings {
+  min-height:0 !important;
+  align-content:start !important;
+  align-items:start !important;
+  grid-auto-rows:max-content !important;
+}
+#shop-view .shop-listing-card {
+  height:auto !important;
+  min-height:0 !important;
+  align-self:start !important;
+}
+#shop-view .shop-listing-artwork { order:1 !important; }
+#shop-view .shop-listing-title {
+  order:2 !important;
+  display:block !important;
+  min-height:0 !important;
+  text-align:center !important;
+}
+#shop-view .shop-listing-actions { order:3 !important; }
