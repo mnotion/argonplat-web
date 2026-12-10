@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
         archiveEntries[path] = bytes;
       }
       if (!Object.keys(archiveEntries).length) return json(409,{error:"No downloadable files were found."},origin);
-      const archive = zipSync(archiveEntries,{level:6});
+      const archive = zipSync(archiveEntries,{level:0});
       const safeName = String(publication.bucket_name || "bucket").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(0,80) || "bucket";
       const zipKey = "tmp/shop-downloads/" + userId + "/" + crypto.randomUUID() + ".zip";
       await s3.send(new PutObjectCommand({Bucket:b2Bucket,Key:zipKey,Body:archive,ContentType:"application/zip"}));
