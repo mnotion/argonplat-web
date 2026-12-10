@@ -672,6 +672,10 @@ Deno.serve(async (req: Request) => {
       // Build a canonical logical tree from the bucket records. The B2 object
       // keys contain internal file IDs, so they must not affect duplicate detection.
       const contentEntries = await loadBucketTree(admin, userId, bucketRow.id, bucketPrefix);
+      const snapshotFileCount = contentEntries.filter(entry => entry.type === "file").length;
+      if (snapshotFileCount === 0) {
+        return json(409, { error: "This bucket has no files to include in a one-time snapshot. Add files, then publish it again." }, origin);
+      }
       const contentHash = await hashBucketContent(contentEntries);
       const { data: duplicate, error: duplicateError } = await admin.from("coolanas_bucket_shop_publications")
         .select("snapshot_id").eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("publication_type", "one-time")
