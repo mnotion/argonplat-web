@@ -400,9 +400,9 @@ function renderShopCatalog() {
     download.className = "shop-listing-action";
     download.innerHTML = downloadSvg;
     download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
-    download.title = listing.type === "one-time" ? "Download bucket" : "Download is available for one-time uploads";
-    download.disabled = listing.type !== "one-time" || listing.downloadAvailable === false;
-    if (listing.type === "one-time" && listing.downloadAvailable === false) {
+    download.title = listing.type === "live" ? "Download the current version" : "Download bucket";
+    download.disabled = listing.downloadAvailable === false;
+    if (listing.downloadAvailable === false) {
       download.title = "This snapshot contains no files to download";
     }
     download.addEventListener("click", async () => {
@@ -429,6 +429,7 @@ function renderShopCatalog() {
       }
     });
 
+    if (listing.type === "live") {
     const fork = document.createElement("button");
     fork.type = "button";
     fork.className = "shop-listing-action";
@@ -453,6 +454,8 @@ function renderShopCatalog() {
     });
 
     actions.append(download,fork);
+    }
+    if (listing.type !== "live") actions.append(download);
     card.append(artwork,title,actions);
     shopListings.append(card);
   }
