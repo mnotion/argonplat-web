@@ -479,8 +479,6 @@ function renderShopCatalog() {
         await refreshForkedShopBuckets();
       } catch (error) {
         alert(error.message || "Could not fork bucket.");
-      } catch (error) {
-        throw error;
       } finally {
         fork.disabled = false;
         card.classList.remove("is-processing");
