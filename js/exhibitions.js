@@ -181,6 +181,23 @@ setBucketView("my-stuff");
 
 
 const shopFunction = "coolanas-bucket-shop";
+
+async function invokeShopAction(body) {
+  const {data,error} = await supabase.functions.invoke(shopFunction,{body});
+  if (error) {
+    let detail = "";
+    const response = error.context;
+    if (response && typeof response.clone === "function") {
+      try {
+        const payload = await response.clone().json();
+        detail = payload?.error || payload?.details || "";
+      } catch {}
+    }
+    throw new Error(detail || data?.error || error.message || "Bucket Shop request failed.");
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
 let shopBucketRegistry = [];
 let shopRefreshInFlight = null;
 let shopLastLoadedAt = 0;
@@ -381,7 +398,10 @@ function renderShopCatalog() {
     download.innerHTML = downloadSvg;
     download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
     download.title = listing.type === "one-time" ? "Download bucket" : "Download is available for one-time uploads";
-    download.disabled = listing.type !== "one-time";
+    download.disabled = listing.type !== "one-time" || listing.downloadAvailable === false;
+    if (listing.type === "one-time" && listing.downloadAvailable === false) {
+      download.title = "This snapshot contains no files to download";
+    }
     download.addEventListener("click", async () => {
       let accessCode = "";
       if (listing.accessRequired) {
@@ -391,10 +411,7 @@ function renderShopCatalog() {
       download.disabled = true;
       download.setAttribute("aria-busy", "true");
       try {
-        const {data,error} = await supabase.functions.invoke(shopFunction, {
-          body: {action:"download_zip",publicationId:listing.id,accessCode}
-        });
-        if (error || data?.error) throw new Error(data?.error || error?.message || "Could not prepare ZIP.");
+        const data = await invokeShopAction({action:"download_zip",publicationId:listing.id,accessCode});
         const link = document.createElement("a");
         link.href = data.url;
         link.download = data.filename || "bucket.zip";
@@ -414,23 +431,20 @@ function renderShopCatalog() {
     fork.className = "shop-listing-action";
     fork.innerHTML = forkSvg;
     fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
-    fork.title = listing.type === "live" ? "Fork bucket" : "Only live uploads can be forked";
-    fork.disabled = listing.type !== "live" || listing.accessRequired;
+    fork.title = listing.isOwner ? "You cannot fork your own bucket" : listing.type === "live" ? "Fork bucket" : "Only live uploads can be forked";
+    fork.disabled = listing.type !== "live" || listing.accessRequired || listing.isOwner;
     fork.addEventListener("click", async () => {
       fork.disabled = true;
       fork.setAttribute("aria-busy", "true");
       try {
-        const {data,error} = await supabase.functions.invoke(shopFunction, {
-          body: {action:"fork",publicationId:listing.id}
-        });
-        if (error || data?.error) throw new Error(data?.error || error?.message || "Could not fork bucket.");
+        const data = await invokeShopAction({action:"fork",publicationId:listing.id});
         fork.classList.add("is-complete");
         fork.setAttribute("aria-label", "Bucket forked");
         await refreshForkedShopBuckets();
       } catch (error) {
         alert(error.message || "Could not fork bucket.");
       } finally {
-        fork.disabled = false;
+        fork.disabled = listing.type !== "live" || listing.accessRequired || listing.isOwner;
         fork.removeAttribute("aria-busy");
       }
     });
