@@ -444,7 +444,7 @@ function renderShopCatalog() {
         document.body.append(form);
         form.submit();
         form.remove();
-        window.setTimeout(() => frame.remove(), 60000);
+        // Keep the hidden frame alive while the browser streams the attachment.
       } catch (error) {
         alert(error.message || "Could not download bucket.");
       } finally {
