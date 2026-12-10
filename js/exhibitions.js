@@ -429,6 +429,8 @@ function renderShopCatalog() {
       }
     });
 
+    actions.append(download);
+
     if (listing.type === "live" && !listing.isOwner && !listing.accessRequired) {
     const fork = document.createElement("button");
     fork.type = "button";
@@ -450,9 +452,8 @@ function renderShopCatalog() {
       }
     });
 
-    actions.append(download,fork);
+    actions.append(fork);
     }
-    if (listing.type !== "live") actions.append(download);
     card.append(artwork,title,actions);
     shopListings.append(card);
   }
