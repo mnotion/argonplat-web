@@ -4771,3 +4771,53 @@ html.dark-mode #shop-view #shop-listings > .shop-listing-card.is-live {
 #shop-view #shop-listings .shop-listing-action.is-complete {
   opacity:.55;
 }
+
+
+/* Bucket descriptions appear when the Shop card is hovered or focused. */
+.shop-listing-card { position:relative; }
+.shop-listing-description-tooltip {
+  position:absolute;
+  z-index:20;
+  left:16px;
+  right:16px;
+  top:calc(100% - 2px);
+  padding:12px 14px;
+  border:1px solid rgba(40,48,56,.16);
+  border-radius:0 0 10px 10px;
+  background:#fff;
+  color:#4d565c;
+  font-size:13px;
+  line-height:1.5;
+  box-shadow:0 8px 18px rgba(20,25,35,.12);
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  opacity:0;
+  visibility:hidden;
+  transform:translateY(-4px);
+  transition:opacity .14s ease,transform .14s ease,visibility .14s;
+  pointer-events:none;
+}
+.shop-listing-card:hover .shop-listing-description-tooltip,
+.shop-listing-card:focus-within .shop-listing-description-tooltip {
+  opacity:1;
+  visibility:visible;
+  transform:translateY(0);
+}
+.publish-description-input {
+  display:block;
+  width:100%;
+  min-height:84px;
+  box-sizing:border-box;
+  resize:vertical;
+  padding:11px 12px;
+  border:1px solid #dce1e4;
+  border-radius:10px;
+  background:#fff;
+  color:#30363a;
+  font:inherit;
+  font-size:13px;
+  line-height:1.5;
+}
+.publish-description-input:focus { outline:2px solid rgba(100,120,135,.24); border-color:#87949c; }
+html.dark-mode .shop-listing-description-tooltip { background:#292d31; border-color:#41474c; color:#d8dcdf; }
+html.dark-mode .publish-description-input { background:#232629; border-color:#41474c; color:#e7e9eb; }
