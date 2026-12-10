@@ -4682,3 +4682,20 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
 
 /* Shop bucket artwork inherits each bucket's own My Stuff folder colour. */
 .shop-listing-bucket-icon { color:#818b92; }
+
+
+/* Keep Shop actions above inherited decorative layers and fully interactive. */
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-actions {
+  position:relative !important;
+  z-index:5 !important;
+  pointer-events:auto !important;
+}
+#shop-view #shop-listings .shop-listing-action {
+  position:relative !important;
+  z-index:6 !important;
+  pointer-events:auto !important;
+  cursor:pointer;
+}
+#shop-view #shop-listings .shop-listing-action:disabled {
+  pointer-events:none !important;
+}
