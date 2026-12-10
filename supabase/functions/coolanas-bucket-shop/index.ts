@@ -132,6 +132,23 @@ Deno.serve(async (req: Request) => {
     // The catalog is deliberately public. All account-specific operations below
     // require a separately verified Supabase access token.
     if (action === "catalog") {
+      // Catalog remains public, but use an optional valid session to mark the
+      // viewer's own listings so the UI can disable self-forking.
+      let viewerUit: string | null = null;
+      const catalogAuthorization = req.headers.get("authorization") ?? "";
+      const catalogToken = catalogAuthorization.startsWith("Bearer ") ? catalogAuthorization.slice(7) : "";
+      if (catalogToken) {
+        const viewerClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: "Bearer " + catalogToken } },
+          auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+        });
+        const { data: viewerData, error: viewerError } = await viewerClient.auth.getUser(catalogToken);
+        if (!viewerError && viewerData.user) {
+          const { data: viewerProfile } = await admin.from("profiles")
+            .select("uit").eq("id", viewerData.user.id).maybeSingle();
+          viewerUit = typeof viewerProfile?.uit === "string" ? viewerProfile.uit : null;
+        }
+      }
       const { data, error } = await admin.from("coolanas_bucket_shop_publications")
         .select("id,owner_uit,bid,publication_type,snapshot_id,bucket_name,owner_username,created_at,metadata,storage_prefix")
         .eq("status", "published")
@@ -155,6 +172,9 @@ Deno.serve(async (req: Request) => {
           type: row.publication_type, snapshotId: row.snapshot_id?.trim() || null,
           bucketName: row.bucket_name, ownerUsername: row.owner_username,
           createdAt: row.created_at, thumbnailUrl,
+          isOwner: Boolean(viewerUit && row.owner_uit === viewerUit),
+          downloadAvailable: row.publication_type === "one-time" &&
+            row.metadata?.contentHash !== "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
         };
       }));
@@ -207,7 +227,7 @@ Deno.serve(async (req: Request) => {
       const prefix=publication.storage_prefix+"content/";
       const objects=await listObjects(prefix,10000);
       const files=objects.filter((object:any)=>typeof object.Key==="string"&&object.Key.startsWith(prefix)&&object.Key!==prefix&&!object.Key.endsWith("/"));
-      if(!files.length)return json(404,{error:"This bucket contains no files to download."},origin);
+      if(!files.length)return json(409,{error:"This published snapshot contains no files to download. Publish the bucket again after adding files."},origin);
       let totalBytes=0;
       const archiveEntries:Record<string,Uint8Array>={};
       for(const object of files){
