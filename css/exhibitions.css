@@ -4588,3 +4588,93 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
   text-align:center !important;
 }
 #shop-view .shop-listing-actions { order:3 !important; }
+
+
+/* Final Shop tile layout: explicit rows prevent inherited sizing/stretch rules
+   from moving the title or expanding the card. */
+#shop-view #shop-listings {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fill,minmax(156px,180px)) !important;
+  grid-auto-rows:max-content !important;
+  align-content:start !important;
+  align-items:start !important;
+  min-height:0 !important;
+  height:auto !important;
+  gap:12px !important;
+}
+#shop-view #shop-listings > .shop-listing-card {
+  display:grid !important;
+  grid-template-areas:"artwork" "title" "actions" !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  grid-template-rows:148px auto 42px !important;
+  align-content:start !important;
+  align-items:center !important;
+  justify-items:stretch !important;
+  align-self:start !important;
+  width:100% !important;
+  height:max-content !important;
+  min-height:0 !important;
+  max-height:none !important;
+  gap:8px !important;
+  margin:0 !important;
+  padding:10px !important;
+  box-sizing:border-box !important;
+}
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-artwork {
+  grid-area:artwork !important;
+  width:100% !important;
+  height:148px !important;
+  min-height:0 !important;
+  aspect-ratio:1 / 1 !important;
+}
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-title {
+  grid-area:title !important;
+  display:block !important;
+  width:100% !important;
+  min-height:0 !important;
+  margin:0 !important;
+  text-align:center !important;
+  align-self:center !important;
+  justify-self:stretch !important;
+}
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-actions {
+  grid-area:actions !important;
+  display:flex !important;
+  width:100% !important;
+  height:42px !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:8px !important;
+}
+#shop-view #shop-listings .shop-listing-action {
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px !important;
+  height:42px !important;
+  min-height:42px !important;
+  max-height:42px !important;
+  aspect-ratio:1 / 1 !important;
+  padding:9px !important;
+}
+@media (max-width:420px) {
+  #shop-view #shop-listings {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  #shop-view #shop-listings > .shop-listing-card {
+    grid-template-rows:min(42vw,148px) auto 38px !important;
+  }
+  #shop-view #shop-listings > .shop-listing-card > .shop-listing-artwork {
+    height:min(42vw,148px) !important;
+  }
+  #shop-view #shop-listings > .shop-listing-card > .shop-listing-actions {
+    height:38px !important;
+  }
+  #shop-view #shop-listings .shop-listing-action {
+    flex-basis:38px !important;
+    width:38px !important;
+    min-width:38px !important;
+    height:38px !important;
+    min-height:38px !important;
+    max-height:38px !important;
+  }
+}
