@@ -277,12 +277,15 @@
         <div class="publish-field publish-thumbnail-field">
           <h3>Pick a thumbnail</h3>
           <p class="publish-thumbnail-help">Choose an image to represent this bucket in the Shop.</p>
-          <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/*">
-          <label class="publish-thumbnail-picker" for="publish-thumbnail-input" id="publish-thumbnail-picker">
-            <span class="publish-thumbnail-placeholder" id="publish-thumbnail-placeholder">＋</span>
-            <img id="publish-thumbnail-image" alt="Selected bucket thumbnail" hidden>
+          <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <div class="publish-thumbnail-picker" id="publish-thumbnail-picker">
+            <button class="publish-thumbnail-add" id="publish-thumbnail-add" type="button" aria-label="Pick a thumbnail">＋</button>
+            <div class="publish-thumbnail-crop" id="publish-thumbnail-crop" hidden>
+              <img id="publish-thumbnail-image" alt="Drag image to choose the visible crop">
+            </div>
             <span class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy">Choose an image</span>
-          </label>
+          </div>
+          <p class="publish-thumbnail-crop-hint" id="publish-thumbnail-crop-hint" hidden>Drag the image to choose what appears on your post.</p>
           <p class="publish-thumbnail-filename" id="publish-thumbnail-filename" aria-live="polite">No thumbnail selected</p>
           <p class="publish-feedback" id="publish-feedback" role="alert" aria-live="assertive" hidden></p>
         </div>
