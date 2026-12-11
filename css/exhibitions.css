@@ -4768,57 +4768,86 @@ html.dark-mode .shop-listing-description-tooltip { background:#292d31; border-co
 html.dark-mode .publish-description-input { background:#232629; border-color:#41474c; color:#e7e9eb; }
 
 
-/* Mart navigation button — animated botanical treatment. */
+/* Adapted from the supplied Uiverse botanical button. Credit intentionally omitted as requested. */
 .bucket-nav-link.mart-nav-button {
   position:relative;
   isolation:isolate;
   overflow:visible;
-  min-width:88px;
-  padding:0 20px;
-  min-height:40px;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  padding:15px 45px;
   background:#fec195;
+  font-size:17px;
+  font-weight:500;
+  line-height:normal;
+  color:#181818;
+  cursor:pointer;
   border:1px solid #fec195;
   border-radius:8px;
-  color:#181818;
   filter:drop-shadow(2px 2px 3px rgba(0,0,0,.2));
+  box-shadow:none;
+  transform:none;
 }
 .bucket-nav-link.mart-nav-button:hover,
 .bucket-nav-link.mart-nav-button.is-active {
   color:#181818;
-  border-color:#f3b182;
+  border:1px solid #f3b182;
   background:linear-gradient(85deg,#fec195,#fcc196,#fabd92,#fac097,#fac39c);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 5px 14px rgba(20,25,35,.075);
   animation:mart-wind 2s ease-in-out infinite;
+  box-shadow:none;
   transform:none;
 }
 .mart-button-label { position:relative; z-index:2; }
 .mart-plant {
   position:absolute;
-  z-index:1;
-  pointer-events:none;
   display:block;
-  filter:drop-shadow(2px 2px 3px rgba(0,0,0,.3));
+  pointer-events:none;
+  transition:all .5s ease-in-out;
 }
 .mart-plant svg { display:block; width:100%; height:auto; fill:#365b35; }
-.mart-plant-one { top:-1px; right:0; width:18px; transform-origin:0 0; transform:rotate(10deg); }
-.mart-plant-two { top:0; left:17px; width:9px; transform-origin:50% 0; transform:rotate(10deg); filter:drop-shadow(2px 2px 3px rgba(0,0,0,.5)); }
-.mart-plant-three { top:0; left:0; width:13px; transform-origin:50% 0; transform:rotate(-5deg); filter:drop-shadow(2px 2px 3px rgba(0,0,0,.5)); }
+.mart-plant-one {
+  top:0; right:0; width:25px; transform-origin:0 0; transform:rotate(10deg);
+  filter:drop-shadow(2px 2px 3px rgba(0,0,0,.3));
+}
+.mart-plant-two {
+  top:0; left:25px; width:12px; transform-origin:50% 0; transform:rotate(10deg);
+  transition:all 1s ease-in-out; filter:drop-shadow(2px 2px 3px rgba(0,0,0,.5));
+}
+.mart-plant-three {
+  top:0; left:0; width:18px; transform-origin:50% 0; transform:rotate(-5deg);
+  transition:all 1s ease-in-out; filter:drop-shadow(2px 2px 3px rgba(0,0,0,.5));
+}
 .mart-nav-button:hover .mart-plant-one,
-.mart-nav-button.is-active .mart-plant-one { animation:mart-sway-one 3s cubic-bezier(.52,0,.58,1) infinite; }
+.mart-nav-button.is-active .mart-plant-one { animation:mart-slay-one 3s cubic-bezier(.52,0,.58,1) infinite; transform:rotate(10deg); }
 .mart-nav-button:hover .mart-plant-two,
-.mart-nav-button.is-active .mart-plant-two { animation:mart-sway-two 3s cubic-bezier(.52,0,.58,1) 1s infinite; }
+.mart-nav-button.is-active .mart-plant-two { animation:mart-slay-two 3s cubic-bezier(.52,0,.58,1) 1s infinite; transform:rotate(0); }
 .mart-nav-button:hover .mart-plant-three,
-.mart-nav-button.is-active .mart-plant-three { animation:mart-sway-three 2s cubic-bezier(.52,0,.58,1) 1s infinite; }
-@keyframes mart-wind { 0%,100% { background-position:0 50%; } 50% { background-position:50% 100%; } }
-@keyframes mart-sway-one { 0%,100% { transform:rotate(10deg); } 50% { transform:rotate(-5deg); } }
-@keyframes mart-sway-two { 0%,100% { transform:rotate(0); } 50% { transform:rotate(15deg); } }
-@keyframes mart-sway-three { 0%,100% { transform:rotate(0); } 50% { transform:rotate(-5deg); } }
+.mart-nav-button.is-active .mart-plant-three { animation:mart-slay-three 2s cubic-bezier(.52,0,.58,1) 1s infinite; transform:rotate(0); }
+@keyframes mart-wind {
+  0%,100% { background-position:0% 50%; }
+  50% { background-position:50% 100%; }
+}
+@keyframes mart-slay-one { 0%,100% { transform:rotate(10deg); } 50% { transform:rotate(-5deg); } }
+@keyframes mart-slay-two { 0%,100% { transform:rotate(0deg); } 50% { transform:rotate(15deg); } }
+@keyframes mart-slay-three { 0%,100% { transform:rotate(0deg); } 50% { transform:rotate(-5deg); } }
 html.dark-mode .bucket-nav-link.mart-nav-button,
 html.dark-mode .bucket-nav-link.mart-nav-button:hover,
-html.dark-mode .bucket-nav-link.mart-nav-button.is-active { color:#181818; background-color:#fec195; border-color:#f3b182; }
+html.dark-mode .bucket-nav-link.mart-nav-button.is-active {
+  color:#181818; background:#fec195; border-color:#f3b182;
+}
 @media (max-width:640px) {
- .bucket-topbar .bucket-nav-link.mart-nav-button { min-height:34px; min-width:80px; padding:0 16px; }
+  .bucket-topbar .bucket-nav-link.mart-nav-button {
+    min-height:0; height:auto; padding:11px 29px; font-size:14px;
+    border-radius:8px;
+  }
+  .bucket-topbar .mart-plant-one { width:20px; }
+  .bucket-topbar .mart-plant-two { left:16px; width:10px; }
+  .bucket-topbar .mart-plant-three { width:14px; }
 }
 @media (prefers-reduced-motion:reduce) {
+  .mart-nav-button:hover,.mart-nav-button.is-active,
+  .mart-nav-button:hover .mart-plant,.mart-nav-button.is-active .mart-plant { animation:none !important; }
+}
  .mart-nav-button:hover,.mart-nav-button.is-active,.mart-nav-button:hover .mart-plant,.mart-nav-button.is-active .mart-plant { animation:none !important; }
 }
