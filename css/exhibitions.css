@@ -4961,3 +4961,40 @@ html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-pu
   transform:scale(1.08);
 }
 .shop-listing-revoke:disabled { opacity:.55;cursor:wait; }
+
+
+/* Compact, high-contrast owner revoke control in the card's top-right corner. */
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-revoke {
+  position:absolute !important;
+  top:7px !important;
+  right:7px !important;
+  z-index:30 !important;
+  display:grid !important;
+  place-items:center !important;
+  width:13px !important;
+  height:13px !important;
+  min-width:13px !important;
+  min-height:13px !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+  border-radius:50% !important;
+  background:#e32636 !important;
+  color:transparent !important;
+  font-size:0 !important;
+  line-height:0 !important;
+  box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.25) !important;
+  cursor:pointer !important;
+  opacity:1 !important;
+  visibility:visible !important;
+}
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-revoke:hover {
+  background:#b51224 !important;
+  transform:scale(1.12) !important;
+}
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-revoke:disabled {
+  opacity:.55 !important;
+}
+html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-revoke {
+  box-shadow:0 0 0 2px #202329,0 1px 4px rgba(0,0,0,.4) !important;
+}
