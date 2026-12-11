@@ -257,15 +257,13 @@
         <div class="publish-field">
           <div class="publish-choice-grid">
             <label class="publish-choice"><input type="radio" name="publish-visibility" value="public" checked><span><strong>Public</strong><small>Anyone can discover and access it</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Private / Code</strong><small>Keep it private or allow access with a code</small></span></label>
+            <label class="publish-choice"><input type="radio" name="publish-visibility" value="private"><span><strong>Password protected</strong><small>Require a password to unlock downloads and forks</small></span></label>
           </div>
         </div>
         <div class="publish-field" id="publish-private-options" hidden>
-          <h3>Private access</h3>
-          <div class="publish-choice-grid">
-            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="only-me" checked><span><strong>Only me</strong><small>Only you can access this bucket</small></span></label>
-            <label class="publish-choice"><input type="radio" name="publish-private-mode" value="code"><span><strong>User with code can join autonomously</strong><small>Users can enter a code to join</small></span></label>
-          </div>
+          <label for="publish-access-password"><h3>Password</h3></label>
+          <input id="publish-access-password" class="publish-access-password" type="password" minlength="4" maxlength="128" autocomplete="new-password" placeholder="Enter a password (4+ characters)">
+          <small class="publish-password-help">Anyone with this password can unlock the live bucket.</small>
         </div>
       </div>
       <div class="publish-step" data-publish-step="2" hidden>
