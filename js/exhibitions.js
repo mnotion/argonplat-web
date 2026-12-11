@@ -934,9 +934,8 @@ function layoutPublishThumbnailImage() {
 document.getElementById("publish-thumbnail-add")?.addEventListener("click", () => {
   document.getElementById("publish-thumbnail-input")?.click();
 });
-document.getElementById("publish-thumbnail-picker")?.addEventListener("click", event => {
-  if (event.target.closest("#publish-thumbnail-add")) return;
-  if (!publishThumbnailState) document.getElementById("publish-thumbnail-input")?.click();
+document.getElementById("publish-thumbnail-copy")?.addEventListener("click", () => {
+  document.getElementById("publish-thumbnail-input")?.click();
 });
 document.getElementById("publish-thumbnail-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
