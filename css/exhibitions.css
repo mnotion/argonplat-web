@@ -4931,3 +4931,33 @@ html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-pu
   }
   #shop-view #shop-listings .shop-listing-publisher-name { font-size:10px !important; }
 }
+
+
+/* Owner-only revoke control on Shop cards. */
+#shop-view #shop-listings > .shop-listing-card { position:relative; }
+.shop-listing-revoke {
+  position:absolute;
+  top:9px;
+  right:9px;
+  z-index:5;
+  display:grid;
+  place-items:center;
+  width:19px;
+  height:19px;
+  min-width:19px;
+  min-height:19px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:#dc4141;
+  color:#fff;
+  font:700 14px/1 Arial,sans-serif;
+  cursor:pointer;
+  box-shadow:0 1px 4px rgba(0,0,0,.18);
+  transition:background .15s ease,transform .15s ease;
+}
+.shop-listing-revoke:hover {
+  background:#b91f2c;
+  transform:scale(1.08);
+}
+.shop-listing-revoke:disabled { opacity:.55;cursor:wait; }
