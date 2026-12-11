@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       const visible = (data ?? []).filter((row: any) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
-        return visibility === "public" || (visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code");
+        return visibility === "public" || (visibility === "private" && Boolean(row.metadata?.passwordHash || row.metadata?.accessCodeHash));
       });
       const liveBucketIds = visible
         .filter((row: any) => row.publication_type === "live" && typeof row.bucket_id === "string")
@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
           folderColor: typeof rootBucket?.folder_color === "string" ? rootBucket.folder_color : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: Boolean(viewerUserId && (rootOwnerId === viewerUserId || row.owner_id === viewerUserId)),
-          accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
+          accessRequired: (row.metadata?.visibility === "private" && Boolean(row.metadata?.passwordHash || row.metadata?.accessCodeHash)),
         };
       }));
       let ownedPublicationIds: string[] = [];
@@ -314,12 +314,12 @@ Deno.serve(async (req: Request) => {
         .eq("id",publicationId).eq("status","published").single();
       if (publicationError || !publication) return json(404,{error:"This listing is unavailable."},origin);
       const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
-      const privateMode = publication.metadata?.privateMode ?? publication.metadata?.config?.private_mode ?? "only-me";
+      const passwordProtected = Boolean(publication.metadata?.passwordHash || publication.metadata?.accessCodeHash);
       if (visibility === "private") {
-        if (privateMode === "only-me" && publication.owner_id !== userId) {
+        if (!passwordProtected && publication.owner_id !== userId) {
           return json(403,{error:"This bucket is private to its owner."},origin);
         }
-        if (privateMode === "code") {
+        if (passwordProtected) {
           const supplied = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
           const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
           const validPassword = typeof passwordHash === "string" && (
@@ -416,9 +416,9 @@ Deno.serve(async (req: Request) => {
         .eq("id", publicationId).eq("status", "published").single();
       if (publicationError || !publication) return json(404, { error: "This listing is unavailable." }, origin);
       const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
-      const privateMode = publication.metadata?.privateMode ?? publication.metadata?.config?.private_mode ?? "only-me";
+      const passwordProtected = Boolean(publication.metadata?.passwordHash || publication.metadata?.accessCodeHash);
       if (visibility === "private") {
-        if (privateMode === "only-me") {
+        if (!passwordProtected) {
           if (publication.owner_id !== userId) return json(403, { error: "This bucket is private to its owner." }, origin);
         } else {
           const suppliedCode = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
