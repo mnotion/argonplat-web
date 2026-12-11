@@ -4837,3 +4837,51 @@ html.dark-mode header.site-topbar.bucket-topbar .site-topbar-actions .profile-bu
   color:#eee !important;
   box-shadow:0 2px 9px rgba(0,0,0,.2) !important;
 }
+
+
+/* Publisher identity beneath each Shop listing's action buttons. */
+.shop-listing-publisher {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  margin-top:1px;
+  color:#737b81;
+  font-size:11px;
+  line-height:1.2;
+}
+.shop-listing-publisher-avatar,
+.shop-listing-publisher-fallback {
+  flex:0 0 22px;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+}
+.shop-listing-publisher-avatar {
+  display:block;
+  object-fit:cover;
+  border:1px solid rgba(40,48,56,.12);
+}
+.shop-listing-publisher-fallback {
+  display:grid;
+  place-items:center;
+  background:#e8ebee;
+  color:#56616a;
+  font-size:10px;
+  font-weight:700;
+}
+.shop-listing-publisher-name {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+html.dark-mode .shop-listing-publisher { color:#aeb6bc; }
+html.dark-mode .shop-listing-publisher-avatar { border-color:#515960; }
+html.dark-mode .shop-listing-publisher-fallback { background:#353b40;color:#e1e6e9; }
+@media (max-width:420px) {
+  .shop-listing-publisher { gap:5px;font-size:10px; }
+  .shop-listing-publisher-avatar,
+  .shop-listing-publisher-fallback { flex-basis:20px;width:20px;height:20px; }
+}
