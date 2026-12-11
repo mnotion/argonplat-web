@@ -651,8 +651,10 @@ async function refreshShopCatalog() {
       existingById.set(listing.id, {...existingById.get(listing.id), ...listing});
     }
     // Refresh signed profile-photo URLs for cached listings too; they expire.
+    const ownedIds = new Set(Array.isArray(data?.ownedPublicationIds) ? data.ownedPublicationIds : []);
     shopCatalogListings = [...existingById.values()].map(listing => ({
       ...listing,
+      isOwner: ownedIds.has(listing.id) || Boolean(listing.isOwner && !hasCachedListings),
       ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
     })).sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
     writeShopCatalogCache(shopCatalogListings);
@@ -730,6 +732,14 @@ function renderPublishBuckets() {
     tile.dataset.bucketId = bucket.id;
     tile.setAttribute("aria-pressed", "false");
     tile.append(document.createRange().createContextualFragment(bucketSvg));
+    const bucketColor = typeof bucket.folder_color === "string" && /^#[0-9a-f]{6}$/i.test(bucket.folder_color)
+      ? bucket.folder_color
+      : null;
+    if (bucketColor) {
+      tile.style.setProperty("--bucket-color", bucketColor);
+      const bucketIcon = tile.querySelector(".bucket-icon");
+      if (bucketIcon) bucketIcon.style.color = bucketColor;
+    }
     const label = document.createElement("span");
     label.textContent = bucket.name || "Untitled bucket";
     tile.append(label);
