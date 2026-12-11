@@ -143,10 +143,12 @@ Deno.serve(async (req: Request) => {
       const liveBucketIds = visible
         .filter((row: any) => row.publication_type === "live" && typeof row.bucket_id === "string")
         .map((row: any) => row.bucket_id);
-      const { data: bucketColorRows } = liveBucketIds.length
-        ? await admin.from("coolanas_files").select("id,folder_color").in("id", liveBucketIds)
+      const { data: bucketRows } = liveBucketIds.length
+        ? await admin.from("coolanas_files").select("id,owner_id,folder_color").in("id", liveBucketIds)
         : { data: [] as any[] };
-      const bucketColors = new Map((bucketColorRows ?? []).map((bucket: any) => [bucket.id, bucket.folder_color]));
+      const bucketById = new Map((bucketRows ?? []).map((bucket: any) => [bucket.id, bucket]));
+      const { data: publicProfiles } = await admin.rpc("coolanas_public_usernames");
+      const profileById = new Map((Array.isArray(publicProfiles) ? publicProfiles : []).map((profile: any) => [profile.user_id, profile]));
       const listings = await Promise.all(visible.map(async (row: any) => {
         const thumbnailKey = row.metadata?.thumbnailKey ?? row.metadata?.config?.thumbnail_key ?? null;
         let thumbnailUrl: string | null = null;
@@ -155,12 +157,36 @@ Deno.serve(async (req: Request) => {
             thumbnailUrl = await getSignedUrl(s3, new GetObjectCommand({Bucket: b2Bucket, Key: thumbnailKey}), {expiresIn: 900});
           } catch (error) { console.warn("Shop thumbnail signing failed:", error); }
         }
+
+        // Resolve the publisher from the original root bucket owner, not the
+        // currently signed-in viewer or a potentially stale publication label.
+        const rootBucket = bucketById.get(row.bucket_id);
+        const rootOwnerId = rootBucket?.owner_id ?? row.owner_id;
+        const ownerProfile = profileById.get(rootOwnerId);
+        const ownerUsername = typeof ownerProfile?.username === "string" && ownerProfile.username.trim()
+          ? ownerProfile.username.trim()
+          : (row.owner_username || "Coolanas user");
+        let ownerAvatarUrl: string | null = typeof ownerProfile?.google_avatar === "string"
+          ? ownerProfile.google_avatar
+          : null;
+        if (ownerProfile?.user_id && ownerUsername !== "Coolanas user") {
+          const ownerPrefix = "userdata/" + encodeURIComponent(ownerUsername) + "_" + ownerProfile.user_id;
+          for (const extension of ["gif", "png"]) {
+            try {
+              const avatarKey = ownerPrefix + "/assets/settings/profile-picture." + extension;
+              await s3.send(new HeadObjectCommand({Bucket: b2Bucket, Key: avatarKey}));
+              ownerAvatarUrl = await getSignedUrl(s3, new GetObjectCommand({Bucket: b2Bucket, Key: avatarKey}), {expiresIn: 900});
+              break;
+            } catch { /* Fall back to the account's Google avatar. */ }
+          }
+        }
+
         return {
           id: row.id, ownerUit: row.owner_uit, bID: "#" + row.bid,
           type: "live",
-          bucketName: row.bucket_name, ownerUsername: row.owner_username,
+          bucketName: row.bucket_name, ownerUsername, ownerAvatarUrl,
           description: typeof row.metadata?.description === "string" ? row.metadata.description : "",
-          folderColor: typeof bucketColors.get(row.bucket_id) === "string" ? bucketColors.get(row.bucket_id) : null,
+          folderColor: typeof rootBucket?.folder_color === "string" ? rootBucket.folder_color : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: Boolean(viewerUit && row.owner_uit === viewerUit),
           accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
