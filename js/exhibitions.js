@@ -760,11 +760,8 @@ function openPublishWizard() {
   document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
   document.getElementById("publish-thumbnail-input").value = "";
+  resetPublishThumbnailCrop();
   document.getElementById("publish-description").value = "";
-  document.getElementById("publish-thumbnail-filename").textContent = "No thumbnail selected";
-  document.getElementById("publish-thumbnail-image").hidden = true;
-  document.getElementById("publish-thumbnail-placeholder").hidden = false;
-  document.getElementById("publish-thumbnail-copy").textContent = "Choose an image";
 
   renderPublishBuckets();
   renderPublishWizard();
@@ -833,12 +830,7 @@ publishFinish?.addEventListener("click", async () => {
   try {
     let thumbnail = null;
     if (thumbnailFile) {
-      thumbnail = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve({name: thumbnailFile.name, type: thumbnailFile.type, dataUrl: reader.result});
-        reader.onerror = () => reject(new Error("Could not read the selected thumbnail. Choose the image again."));
-        reader.readAsDataURL(thumbnailFile);
-      });
+      thumbnail = await createCroppedPublishThumbnail(thumbnailFile);
     }
     const {data: {session: activeSession}, error: sessionError} = await supabase.auth.getSession();
     if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
@@ -903,24 +895,108 @@ document.addEventListener("keydown", event => {
 renderShopCatalog();
 
 
+let publishThumbnailState = null;
+function resetPublishThumbnailCrop() {
+  if (publishThumbnailState?.url) URL.revokeObjectURL(publishThumbnailState.url);
+  publishThumbnailState = null;
+  const crop = document.getElementById("publish-thumbnail-crop");
+  const image = document.getElementById("publish-thumbnail-image");
+  const add = document.getElementById("publish-thumbnail-add");
+  const copy = document.getElementById("publish-thumbnail-copy");
+  const hint = document.getElementById("publish-thumbnail-crop-hint");
+  const filename = document.getElementById("publish-thumbnail-filename");
+  if (crop) crop.hidden = true;
+  if (image) { image.removeAttribute("src"); image.style.width=""; image.style.height=""; image.style.left=""; image.style.top=""; }
+  if (add) add.hidden = false;
+  if (copy) copy.textContent = "Choose an image";
+  if (hint) hint.hidden = true;
+  if (filename) filename.textContent = "No thumbnail selected";
+}
+function layoutPublishThumbnailImage() {
+  if (!publishThumbnailState) return;
+  const crop = document.getElementById("publish-thumbnail-crop");
+  const image = document.getElementById("publish-thumbnail-image");
+  const rect = crop.getBoundingClientRect();
+  const scale = Math.max(rect.width / image.naturalWidth, rect.height / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  publishThumbnailState.width = width;
+  publishThumbnailState.height = height;
+  publishThumbnailState.minX = rect.width - width;
+  publishThumbnailState.minY = rect.height - height;
+  publishThumbnailState.x = Math.min(0, Math.max(publishThumbnailState.minX, (rect.width-width)/2));
+  publishThumbnailState.y = Math.min(0, Math.max(publishThumbnailState.minY, (rect.height-height)/2));
+  image.style.width = width + "px";
+  image.style.height = height + "px";
+  image.style.left = publishThumbnailState.x + "px";
+  image.style.top = publishThumbnailState.y + "px";
+}
+document.getElementById("publish-thumbnail-add")?.addEventListener("click", () => {
+  document.getElementById("publish-thumbnail-input")?.click();
+});
+document.getElementById("publish-thumbnail-picker")?.addEventListener("click", event => {
+  if (event.target.closest("#publish-thumbnail-add")) return;
+  if (!publishThumbnailState) document.getElementById("publish-thumbnail-input")?.click();
+});
 document.getElementById("publish-thumbnail-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
-  const image = document.getElementById("publish-thumbnail-image");
-  const placeholder = document.getElementById("publish-thumbnail-placeholder");
-  const copy = document.getElementById("publish-thumbnail-copy");
-  const filename = document.getElementById("publish-thumbnail-filename");
   if (!file) return;
+  const filename = document.getElementById("publish-thumbnail-filename");
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
     event.target.value = "";
     filename.textContent = "Use PNG, JPEG, WebP or GIF up to 2 MB.";
     return;
   }
-  image.src = URL.createObjectURL(file);
-  image.hidden = false;
-  placeholder.hidden = true;
-  copy.textContent = "Change image";
-  filename.textContent = file.name;
+  if (publishThumbnailState?.url) URL.revokeObjectURL(publishThumbnailState.url);
+  const url = URL.createObjectURL(file);
+  publishThumbnailState = {file,url,x:0,y:0,width:0,height:0,minX:0,minY:0};
+  const image = document.getElementById("publish-thumbnail-image");
+  image.onload = () => {
+    document.getElementById("publish-thumbnail-crop").hidden = false;
+    document.getElementById("publish-thumbnail-add").hidden = true;
+    document.getElementById("publish-thumbnail-copy").textContent = "Change image";
+    document.getElementById("publish-thumbnail-crop-hint").hidden = false;
+    filename.textContent = file.name;
+    requestAnimationFrame(layoutPublishThumbnailImage);
+  };
+  image.src = url;
 });
+const thumbnailCrop = document.getElementById("publish-thumbnail-crop");
+let thumbnailDrag = null;
+thumbnailCrop?.addEventListener("pointerdown", event => {
+  if (!publishThumbnailState) return;
+  event.preventDefault();
+  thumbnailCrop.setPointerCapture(event.pointerId);
+  thumbnailDrag = {pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,x:publishThumbnailState.x,y:publishThumbnailState.y};
+});
+thumbnailCrop?.addEventListener("pointermove", event => {
+  if (!thumbnailDrag || thumbnailDrag.pointerId !== event.pointerId || !publishThumbnailState) return;
+  const state = publishThumbnailState;
+  state.x = Math.min(0,Math.max(state.minX,thumbnailDrag.x + event.clientX-thumbnailDrag.startX));
+  state.y = Math.min(0,Math.max(state.minY,thumbnailDrag.y + event.clientY-thumbnailDrag.startY));
+  const image = document.getElementById("publish-thumbnail-image");
+  image.style.left = state.x + "px";
+  image.style.top = state.y + "px";
+});
+function endThumbnailDrag(event) { if (thumbnailDrag?.pointerId === event.pointerId) thumbnailDrag = null; }
+thumbnailCrop?.addEventListener("pointerup", endThumbnailDrag);
+thumbnailCrop?.addEventListener("pointercancel", endThumbnailDrag);
+window.addEventListener("resize", () => { if (publishThumbnailState) layoutPublishThumbnailImage(); });
+async function createCroppedPublishThumbnail(file) {
+  const state = publishThumbnailState;
+  if (!state || state.file !== file) throw new Error("Select the thumbnail again before publishing.");
+  const crop = document.getElementById("publish-thumbnail-crop");
+  const rect = crop.getBoundingClientRect();
+  const image = document.getElementById("publish-thumbnail-image");
+  const canvas = document.createElement("canvas");
+  canvas.width = 840;
+  canvas.height = 420;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not crop this thumbnail.");
+  context.drawImage(image, -state.x * 2, -state.y * 2, state.width * 2, state.height * 2);
+  const dataUrl = canvas.toDataURL("image/jpeg",0.9);
+  return {name:file.name.replace(/\.[^.]+$/,"") + ".jpg",type:"image/jpeg",dataUrl};
+}
 const DOUBLE_TAP_WINDOW = 450;
 const DOUBLE_TAP_DISTANCE = 36;
 const GESTURE_MOVE_THRESHOLD = 7;
