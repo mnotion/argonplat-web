@@ -362,7 +362,7 @@ function renderShopCatalog() {
 
   for (const listing of listings) {
     const card = document.createElement("article");
-    card.className = "shop-listing-card" + (listing.type === "live" ? " is-live" : "");
+    card.className = "shop-listing-card";
 
     const descriptionText = typeof listing.description === "string" ? listing.description.trim() : "";
     if (descriptionText) {
@@ -380,6 +380,9 @@ function renderShopCatalog() {
 
     const artwork = document.createElement("div");
     artwork.className = "shop-listing-artwork";
+    if (typeof listing.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(listing.folderColor)) {
+      artwork.style.setProperty("--bucket-color", listing.folderColor);
+    }
     if (listing.thumbnailUrl) {
       const thumb = document.createElement("img");
       thumb.className = "shop-listing-thumbnail";
