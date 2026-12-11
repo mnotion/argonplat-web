@@ -199,7 +199,23 @@ Deno.serve(async (req: Request) => {
           accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
         };
       }));
-      return json(200, { listings }, origin);
+      let ownedPublicationIds: string[] = [];
+      if (viewerUserId) {
+        const { data: ownedRoots } = await admin.from("coolanas_files")
+          .select("id").eq("owner_id", viewerUserId).eq("item_type", "folder");
+        const ownedBucketIds = (ownedRoots ?? []).map((item: any) => item.id).filter(Boolean);
+        let ownedQuery = admin.from("coolanas_bucket_shop_publications")
+          .select("id,bucket_id").eq("status", "published");
+        if (ownedBucketIds.length) {
+          const bucketFilter = ownedBucketIds.map((id: string) => '"' + id + '"').join(",");
+          ownedQuery = ownedQuery.or("owner_id.eq." + viewerUserId + ",bucket_id.in.(" + bucketFilter + ")");
+        } else {
+          ownedQuery = ownedQuery.eq("owner_id", viewerUserId);
+        }
+        const { data: ownedRows } = await ownedQuery;
+        ownedPublicationIds = (ownedRows ?? []).map((item: any) => item.id);
+      }
+      return json(200, { listings, ownedPublicationIds }, origin);
     }
 
     const authorization = req.headers.get("authorization") ?? "";
