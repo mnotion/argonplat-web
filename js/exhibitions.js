@@ -307,6 +307,37 @@ async function refreshShopBackend({force = false} = {}) {
 /* Restored Shop catalogue and connected publishing flow. */
 let shopCatalogListings = [];
 let activeShopFilter = null;
+const SHOP_CATALOG_CACHE_KEY = "coolanas:mart:public-catalog:v1";
+function readShopCatalogCache() {
+  try {
+    const raw = localStorage.getItem(SHOP_CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw);
+    if (!cached || !Array.isArray(cached.listings)) return null;
+    return cached.listings;
+  } catch { return null; }
+}
+function writeShopCatalogCache(listings) {
+  try {
+    // Ownership is session-specific: never persist it between accounts.
+    const safeListings = listings.map(({isOwner, ...listing}) => ({...listing, isOwner:false}));
+    localStorage.setItem(SHOP_CATALOG_CACHE_KEY, JSON.stringify({
+      version:1,
+      savedAt:Date.now(),
+      listings:safeListings
+    }));
+  } catch (error) {
+    console.warn("Could not cache Mart catalogue:", error?.message || error);
+  }
+}
+function hydrateShopCatalogFromCache() {
+  if (shopCatalogListings.length) return true;
+  const cached = readShopCatalogCache();
+  if (!cached?.length) return false;
+  shopCatalogListings = cached.map(listing => ({...listing, isOwner:false}));
+  renderShopCatalog();
+  return true;
+}
 const shopSearchInput = document.getElementById("shop-search");
 const shopListings = document.getElementById("shop-listings");
 
@@ -566,9 +597,10 @@ async function loadListingFiles(listing,container,feedback,accessCode){
 
 async function refreshShopCatalog() {
   if (!shopListings) return;
+  const hasCachedListings = hydrateShopCatalogFromCache();
   shopListings.setAttribute("aria-busy", "true");
-  if (!shopCatalogListings.length) {
-    shopListings.replaceChildren(shopEmptyState("Loading Shop", "Fetching published bucket listings…"));
+  if (!hasCachedListings && !shopCatalogListings.length) {
+    shopListings.replaceChildren(shopEmptyState("Loading Mart", "Fetching published bucket listings…"));
   }
   try {
     const {data: sessionData} = await supabase.auth.getSession();
@@ -592,9 +624,14 @@ async function refreshShopCatalog() {
       ...listing,
       ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
     }));
+    writeShopCatalogCache(shopCatalogListings);
     renderShopCatalog();
   } catch (error) {
-    shopListings.replaceChildren(shopEmptyState("Shop couldn't load", error.message || "Try again in a moment."));
+    if (!shopCatalogListings.length) {
+      shopListings.replaceChildren(shopEmptyState("Mart couldn't load", error.message || "Try again in a moment."));
+    } else {
+      console.warn("Mart refresh failed; keeping cached listings:", error.message || error);
+    }
   } finally {
     shopListings.setAttribute("aria-busy", "false");
   }
