@@ -5159,3 +5159,11 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
 #shop-view .shop-bucket-row.is-password-locked .shop-listing-meta * {
   color:#fff !important;
 }
+
+
+/* Give Shop cards breathing room so hover/unlock shadows are not clipped
+   against the top edge of the catalogue. */
+#shop-view #shop-listings {
+  padding-top:12px !important;
+  box-sizing:content-box !important;
+}
