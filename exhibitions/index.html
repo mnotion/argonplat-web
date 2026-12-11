@@ -279,11 +279,11 @@
           <p class="publish-thumbnail-help">Choose an image to represent this bucket in the Shop.</p>
           <input id="publish-thumbnail-input" class="publish-thumbnail-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
           <div class="publish-thumbnail-picker" id="publish-thumbnail-picker">
-            <button class="publish-thumbnail-add" id="publish-thumbnail-add" type="button" aria-label="Pick a thumbnail">＋</button>
+            <label class="publish-thumbnail-add" id="publish-thumbnail-add" for="publish-thumbnail-input" aria-label="Pick a thumbnail">＋</label>
             <div class="publish-thumbnail-crop" id="publish-thumbnail-crop" hidden>
               <img id="publish-thumbnail-image" alt="Drag image to choose the visible crop">
             </div>
-            <button class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy" type="button">Choose an image</button>
+            <label class="publish-thumbnail-picker-copy" id="publish-thumbnail-copy" for="publish-thumbnail-input">Choose an image</label>
           </div>
           <p class="publish-thumbnail-crop-hint" id="publish-thumbnail-crop-hint" hidden>Drag the image to choose what appears on your post.</p>
           <p class="publish-thumbnail-filename" id="publish-thumbnail-filename" aria-live="polite">No thumbnail selected</p>
