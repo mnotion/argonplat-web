@@ -481,133 +481,164 @@ function renderShopCatalog() {
     actions.className = "shop-listing-actions";
 
     let unlockedPassword = "";
+    const actions = document.createElement("div");
+    actions.className = "shop-listing-actions";
     const download = document.createElement("button");
     download.type = "button";
     download.className = "shop-listing-action";
     download.innerHTML = downloadSvg;
     download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
     download.title = "Download the current bucket";
-    download.disabled = false;
-    download.addEventListener("click", async () => {
-      download.disabled = true;
-      card.classList.add("is-processing");
-      download.setAttribute("aria-busy", "true");
-      try {
-        const {data:{session},error:sessionError} = await supabase.auth.getSession();
-        if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-        const frameName = "shop-download-" + crypto.randomUUID();
-        const frame = document.createElement("iframe");
-        frame.name = frameName;
-        frame.hidden = true;
-        document.body.append(frame);
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.target = frameName;
-        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction + "?apikey=" + encodeURIComponent(SUPABASE_PUBLISHABLE_KEY);
-        form.enctype = "application/x-www-form-urlencoded";
-        form.hidden = true;
-        const fields = {
-          action:"download_zip",
-          publicationId:listing.id,
-          accessCode:unlockedPassword,
-          transport:"browser-download",
-          accessToken:session.access_token,
-        };
-        for (const [name,value] of Object.entries(fields)) {
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = name;
-          input.value = value;
-          form.append(input);
-        }
-        document.body.append(form);
-        form.submit();
-        form.remove();
-        // The browser now owns the attachment download and saves it using
-        // its configured Downloads location.
-        download.title = "Download started";
-        // Keep the hidden frame alive while the browser streams the attachment.
-      } catch (error) {
-        alert(error.message || "Could not download bucket.");
-      } finally {
-        download.disabled = false;
-        card.classList.remove("is-processing");
-        download.removeAttribute("aria-busy");
-      }
-    });
-
-    actions.append(download);
-
-    if (listing.type === "live") {
     const fork = document.createElement("button");
     fork.type = "button";
     fork.className = "shop-listing-action";
     fork.innerHTML = forkSvg;
     fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
     fork.title = "Fork bucket";
-    fork.addEventListener("click", async () => {
-      fork.disabled = true;
+
+    download.addEventListener("click", async () => {
+      if (listing.accessRequired && !unlockedPassword) return;
+      download.disabled = true;
       card.classList.add("is-processing");
-      fork.setAttribute("aria-busy", "true");
       try {
-        const data = await invokeShopAction({action:"fork",publicationId:listing.id,password:unlockedPassword});
-        fork.setAttribute("aria-label", "Bucket forked");
-        await refreshForkedShopBuckets();
+        const {data:{session},error:sessionError} = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            "apikey":SUPABASE_PUBLISHABLE_KEY,
+            "Authorization":"Bearer " + session.access_token
+          },
+          body:JSON.stringify({action:"download_zip",publicationId:listing.id,accessCode:unlockedPassword})
+        });
+        if (!response.ok) {
+          let message = "Could not download bucket.";
+          try { message = (await response.json()).error || message; } catch {}
+          throw new Error(message);
+        }
+        const blob = await response.blob();
+        if (!blob.size) throw new Error("The bucket download was empty.");
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = (listing.bucketName || "bucket").replace(/[^a-z0-9._-]+/gi,"-") + ".zip";
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       } catch (error) {
-        alert(error.message || "Could not fork bucket.");
+        showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
-        fork.disabled = false;
+        download.disabled = false;
         card.classList.remove("is-processing");
-        fork.removeAttribute("aria-busy");
       }
     });
 
-    actions.append(fork);
-    }
+    fork.addEventListener("click", async () => {
+      if (listing.accessRequired && !unlockedPassword) return;
+      fork.disabled = true;
+      card.classList.add("is-processing");
+      try {
+        await invokeShopAction({action:"fork",publicationId:listing.id,password:unlockedPassword});
+        fork.setAttribute("aria-label", "Bucket forked");
+        await refreshForkedShopBuckets();
+      } catch (error) {
+        showShopPasswordHint(error.message || "Could not fork bucket.");
+      } finally {
+        fork.disabled = false;
+        card.classList.remove("is-processing");
+      }
+    });
+
+    actions.append(download);
+    if (listing.type === "live") actions.append(fork);
+
     if (listing.accessRequired && listing.type === "live") {
-      const unlockPanel = document.createElement("form");
-      unlockPanel.className = "shop-password-unlock";
-      const passwordInput = document.createElement("input");
-      passwordInput.type = "password";
-      passwordInput.minLength = 4;
-      passwordInput.maxLength = 128;
-      passwordInput.autocomplete = "off";
-      passwordInput.placeholder = "Password";
-      passwordInput.setAttribute("aria-label", "Bucket password");
-      const unlockButton = document.createElement("button");
-      unlockButton.type = "submit";
-      unlockButton.className = "shop-listing-unlock";
-      unlockButton.textContent = "Unlock";
-      unlockPanel.append(passwordInput, unlockButton);
+      card.classList.add("is-password-locked");
+      artwork.classList.add("is-password-locked-artwork");
       actions.hidden = true;
-      card.append(artwork,title,unlockPanel,actions);
-      unlockPanel.addEventListener("submit", async event => {
-        event.preventDefault();
-        const password = passwordInput.value.trim();
-        if (password.length < 4) {
-          showShopPasswordHint("Password must be at least 4 characters.");
-          passwordInput.focus();
-          return;
-        }
-        unlockButton.disabled = true;
-        unlockButton.textContent = "Checking…";
-        try {
-          const result = await invokeShopAction({action:"verify_access",publicationId:listing.id,password});
-          if (!result?.success) throw new Error("Incorrect password.");
-          unlockedPassword = password;
-          unlockPanel.remove();
-          actions.hidden = false;
-        } catch (error) {
-          passwordInput.classList.remove("is-rejected");
-          void passwordInput.offsetWidth;
-          passwordInput.classList.add("is-rejected");
-          showShopPasswordHint(error.message || "Incorrect password.");
-          passwordInput.value = "";
-          passwordInput.focus();
-        } finally {
-          unlockButton.disabled = false;
-          unlockButton.textContent = "Unlock";
-        }
+      const unlockButton = document.createElement("button");
+      unlockButton.type = "button";
+      unlockButton.className = "shop-listing-unlock-primary";
+      unlockButton.textContent = "Unlock";
+      unlockButton.setAttribute("aria-label","Unlock password-protected bucket");
+      card.append(artwork,title,unlockButton,actions);
+      unlockButton.addEventListener("click", () => {
+        const form = document.createElement("form");
+        form.className = "shop-password-unlock";
+        const input = document.createElement("input");
+        input.type = "password";
+        input.minLength = 4;
+        input.maxLength = 128;
+        input.autocomplete = "off";
+        input.placeholder = "Password";
+        input.setAttribute("aria-label","Bucket password");
+        const submit = document.createElement("button");
+        submit.type = "submit";
+        submit.className = "shop-listing-unlock-inline";
+        submit.textContent = "Unlock";
+        submit.setAttribute("aria-label","Submit password");
+        form.append(input,submit);
+        unlockButton.replaceWith(form);
+        input.focus();
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const password = input.value.trim();
+          if (password.length < 4) {
+            showShopPasswordHint("Password must be at least 4 characters.");
+            input.focus();
+            return;
+          }
+          submit.disabled = true;
+          try {
+            const result = await invokeShopAction({action:"verify_access",publicationId:listing.id,password});
+            if (!result?.success) throw new Error("Incorrect password.");
+            unlockedPassword = password;
+            card.classList.remove("is-password-locked");
+            card.classList.add("is-password-unlocked");
+            artwork.classList.remove("is-password-locked-artwork");
+            artwork.classList.add("is-password-unlocked-artwork");
+            const icon = artwork.querySelector(".shop-listing-lock-icon");
+            if (icon) {
+              icon.classList.add("shop-lock-transforming");
+              window.setTimeout(() => {
+                icon.innerHTML = bucketSvg;
+                icon.classList.remove("shop-listing-lock-icon");
+                icon.classList.add("shop-listing-bucket-icon","shop-bucket-revealed");
+                if (bucketColor) {
+                  icon.style.setProperty("color",bucketColor,"important");
+                  icon.querySelector("svg")?.style.setProperty("stroke",bucketColor,"important");
+                }
+              },180);
+            }
+            const burst = document.createElement("div");
+            burst.className = "shop-unlock-confetti";
+            for(let i=0;i<18;i++){
+              const bit=document.createElement("i");
+              bit.style.setProperty("--confetti-angle",(i*20)+"deg");
+              bit.style.setProperty("--confetti-distance",(34+(i%4)*12)+"px");
+              burst.append(bit);
+            }
+            card.append(burst);
+            window.setTimeout(()=>burst.remove(),850);
+            card.classList.add("shop-unlock-pop");
+            window.setTimeout(()=>card.classList.remove("shop-unlock-pop"),520);
+            showShopPasswordHint("Bucket unlocked.");
+            form.replaceWith(actions);
+            actions.hidden = false;
+          } catch(error) {
+            card.classList.remove("shop-password-rejected");
+            void card.offsetWidth;
+            card.classList.add("shop-password-rejected");
+            showShopPasswordHint(error.message || "Incorrect password.");
+            input.value = "";
+            input.focus();
+            window.setTimeout(()=>card.classList.remove("shop-password-rejected"),1000);
+          } finally {
+            submit.disabled = false;
+          }
+        });
       });
     } else {
       card.append(artwork,title,actions);
