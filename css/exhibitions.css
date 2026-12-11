@@ -5020,3 +5020,13 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
 }
 
 .shop-bucket-row { position:relative; }
+
+.shop-bucket-row.is-password-locked {
+  background:#080808 !important;
+  color:#f5f5f5 !important;
+  border-color:#242424 !important;
+}
+.shop-bucket-row.is-password-locked .shop-listing-title,
+.shop-bucket-row.is-password-locked .shop-listing-owner,
+.shop-bucket-row.is-password-locked .shop-listing-meta { color:#f5f5f5 !important; }
+.shop-bucket-row.is-password-locked .shop-listing-unlock-primary { background:#f0f1f2;color:#24282b; }
