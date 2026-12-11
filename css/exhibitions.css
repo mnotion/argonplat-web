@@ -4885,3 +4885,49 @@ html.dark-mode .shop-listing-publisher-fallback { background:#353b40;color:#e1e6
   .shop-listing-publisher-avatar,
   .shop-listing-publisher-fallback { flex-basis:20px;width:20px;height:20px; }
 }
+
+
+/* Reserve a real fourth grid row for the publisher identity. */
+#shop-view #shop-listings > .shop-listing-card {
+  grid-template-areas:"artwork" "title" "actions" "publisher" !important;
+  grid-template-rows:148px auto 42px 26px !important;
+  row-gap:7px !important;
+}
+#shop-view #shop-listings > .shop-listing-card > .shop-listing-publisher {
+  grid-area:publisher !important;
+  display:flex !important;
+  width:100% !important;
+  min-height:24px !important;
+  align-self:center !important;
+  justify-self:center !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:relative !important;
+  z-index:2 !important;
+  overflow:visible !important;
+  color:#687078 !important;
+  font-size:11px !important;
+}
+#shop-view #shop-listings .shop-listing-publisher-name {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  color:inherit !important;
+  font-size:11px !important;
+  font-weight:600 !important;
+  line-height:1.2 !important;
+}
+#shop-view #shop-listings .shop-listing-publisher-fallback[hidden],
+#shop-view #shop-listings .shop-listing-publisher-avatar[hidden] {
+  display:none !important;
+}
+html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-publisher {
+  color:#c0c7cc !important;
+}
+@media (max-width:420px) {
+  #shop-view #shop-listings > .shop-listing-card {
+    grid-template-rows:min(42vw,148px) auto 38px 24px !important;
+    row-gap:6px !important;
+  }
+  #shop-view #shop-listings .shop-listing-publisher-name { font-size:10px !important; }
+}
