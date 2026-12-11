@@ -3753,6 +3753,68 @@ html.dark-mode .publish-bucket-tile.is-selected {
 }
 
 
+/* Thumbnail picker and draggable crop viewport. */
+.publish-thumbnail-input { display:none !important; }
+.publish-thumbnail-picker {
+  width:min(100%,420px);
+  min-height:0;
+  padding:14px;
+  gap:12px;
+}
+.publish-thumbnail-add {
+  display:grid;
+  place-items:center;
+  width:54px;
+  height:54px;
+  padding:0;
+  border:1px dashed #aeb8be;
+  border-radius:50%;
+  background:rgba(130,140,148,.10);
+  color:inherit;
+  font-size:34px;
+  line-height:1;
+  cursor:pointer;
+}
+.publish-thumbnail-add:hover { background:rgba(130,140,148,.2); }
+.publish-thumbnail-add[hidden] { display:none !important; }
+.publish-thumbnail-crop {
+  position:relative;
+  width:100%;
+  aspect-ratio:2 / 1;
+  overflow:hidden;
+  border-radius:9px;
+  background:#e8eaec;
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+}
+.publish-thumbnail-crop:active { cursor:grabbing; }
+.publish-thumbnail-crop[hidden] { display:none !important; }
+.publish-thumbnail-crop img {
+  position:absolute;
+  display:block;
+  max-width:none !important;
+  max-height:none !important;
+  width:auto;
+  height:auto;
+  border-radius:0;
+  object-fit:fill;
+  pointer-events:none;
+  user-select:none;
+}
+.publish-thumbnail-crop-hint {
+  margin:8px 0 0;
+  color:#858e94;
+  font-size:11px;
+  text-align:center;
+}
+.publish-thumbnail-picker-copy { font-size:12px; font-weight:650; }
+html.dark-mode .publish-thumbnail-add { border-color:#65717a; background:rgba(255,255,255,.07); }
+@media (max-width:640px) {
+  .publish-thumbnail-picker { min-height:0; }
+  .publish-thumbnail-crop { aspect-ratio:2 / 1; }
+}
+
 /* Thumbnail-only customisation step. */
 .publish-step[data-publish-step="2"] {
   padding:22px 28px 28px !important;
