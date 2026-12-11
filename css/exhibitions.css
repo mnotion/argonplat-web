@@ -4892,3 +4892,59 @@ html.dark-mode .bucket-nav-link.mart-nav-button:hover {
     animation:none !important;
   }
 }
+
+
+/* Mart Uiverse button: override the compact mobile navigation rules. */
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button {
+  position:relative !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  min-height:0 !important;
+  height:auto !important;
+  padding:15px 45px !important;
+  border:1px solid #fec195 !important;
+  border-radius:8px !important;
+  background:#fec195 !important;
+  color:#181818 !important;
+  box-shadow:none !important;
+  filter:drop-shadow(2px 2px 3px rgba(0,0,0,.2)) !important;
+  font-size:17px !important;
+  font-weight:500 !important;
+  line-height:normal !important;
+  overflow:visible !important;
+  isolation:isolate !important;
+  transform:none !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button:hover,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button:hover {
+  border-color:#f3b182 !important;
+  background:linear-gradient(85deg,#fec195,#fcc196,#fabd92,#fac097,#fac39c) !important;
+  color:#181818 !important;
+  animation:mart-wind 2s ease-in-out infinite !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant {
+  position:absolute !important;
+  top:0 !important;
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  pointer-events:none !important;
+  z-index:3 !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant svg,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant svg {
+  display:block !important;
+  width:100% !important;
+  height:auto !important;
+  overflow:visible !important;
+  fill:#365b35 !important;
+}
+@media (max-width:640px) {
+  header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button {
+    padding:15px 45px !important;
+    font-size:17px !important;
+  }
+}
