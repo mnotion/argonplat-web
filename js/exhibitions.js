@@ -170,7 +170,7 @@ function setBucketView(view) {
   });
   document.body.dataset.bucketView = view;
   if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
-  if (view === "shop") { void refreshShopCatalog(); }
+  // Mart is loaded once when the page initializes. Switching views must not refetch it.
 }
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-bucket-view]");
@@ -980,7 +980,7 @@ publishFinish?.addEventListener("click", async () => {
       ? "Password-protected live listing published."
       : "Public live listing published. It resolves the latest source bucket contents whenever opened.";
     closePublishWizard();
-    await refreshShopCatalog();
+    // Keep the current Mart snapshot stable until the user reloads the page.
   } catch (error) {
     publishFeedback.textContent = "Publishing failed: " + (error.message || "Unknown error. Please try again.");
     publishFeedback.hidden = false;
@@ -1018,6 +1018,7 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && publishOverlay && !publishOverlay.hidden) closePublishWizard();
 });
 renderShopCatalog();
+void refreshShopCatalog(); // The only automatic Mart fetch: page initialization.
 
 
 
