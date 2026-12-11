@@ -559,7 +559,7 @@ function renderShopCatalog() {
       const unlockButton = document.createElement("button");
       unlockButton.type = "button";
       unlockButton.className = "shop-listing-unlock-primary";
-      unlockButton.textContent = "Unlock";
+      unlockButton.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
       unlockButton.setAttribute("aria-label","Unlock password-protected bucket");
       actions.replaceChildren(unlockButton);
       card.append(artwork,title,actions);
@@ -580,6 +580,15 @@ function renderShopCatalog() {
         submit.setAttribute("aria-label","Submit password");
         form.append(input,submit);
         unlockButton.replaceWith(form);
+        const closePasswordForm = () => {
+          if (!form.isConnected) return;
+          form.replaceWith(unlockButton);
+          document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+        };
+        const onOutsidePointerDown = event => {
+          if (!form.contains(event.target)) closePasswordForm();
+        };
+        document.addEventListener("pointerdown", onOutsidePointerDown, true);
         input.focus();
         form.addEventListener("submit", async event => {
           event.preventDefault();
@@ -624,6 +633,7 @@ function renderShopCatalog() {
             card.classList.add("shop-unlock-pop");
             window.setTimeout(()=>card.classList.remove("shop-unlock-pop"),520);
             showShopPasswordHint("Bucket unlocked.");
+            document.removeEventListener("pointerdown", onOutsidePointerDown, true);
             form.replaceWith(download);
             if (listing.type === "live") actions.append(fork);
           } catch(error) {
@@ -631,9 +641,15 @@ function renderShopCatalog() {
             void card.offsetWidth;
             card.classList.add("shop-password-rejected");
             showShopPasswordHint(error.message || "Incorrect password.");
+            input.classList.remove("is-rejected");
+            void input.offsetWidth;
+            input.classList.add("is-rejected");
             input.value = "";
             input.focus();
-            window.setTimeout(()=>card.classList.remove("shop-password-rejected"),1000);
+            window.setTimeout(()=>{
+              card.classList.remove("shop-password-rejected");
+              input.classList.remove("is-rejected");
+            },1000);
           } finally {
             submit.disabled = false;
           }
