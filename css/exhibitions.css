@@ -4948,3 +4948,31 @@ header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant sv
     font-size:17px !important;
   }
 }
+
+
+/* Keep Mart compact in the top navigation while retaining the botanical artwork. */
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button {
+  padding:9px 29px !important;
+  font-size:14px !important;
+  line-height:1.1 !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-one,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant-one {
+  width:15px !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-two,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant-two {
+  left:16px !important;
+  width:7px !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-three,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant-three {
+  width:11px !important;
+}
+@media (max-width:640px) {
+  header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button {
+    padding:9px 29px !important;
+    font-size:14px !important;
+  }
+}
