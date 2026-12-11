@@ -509,7 +509,7 @@ function renderShopCatalog() {
             "apikey":SUPABASE_PUBLISHABLE_KEY,
             "Authorization":"Bearer " + session.access_token
           },
-          body:JSON.stringify({action:"download_zip",publicationId:listing.id,accessCode:unlockedPassword})
+          body:JSON.stringify({action:"download_zip",publicationId:listing.id})
         });
         if (!response.ok) {
           let message = "Could not download bucket.";
@@ -539,7 +539,7 @@ function renderShopCatalog() {
       fork.disabled = true;
       card.classList.add("is-processing");
       try {
-        await invokeShopAction({action:"fork",publicationId:listing.id,password:unlockedPassword});
+        await invokeShopAction({action:"fork",publicationId:listing.id});
         fork.setAttribute("aria-label", "Bucket forked");
         await refreshForkedShopBuckets();
       } catch (error) {
@@ -616,7 +616,7 @@ function renderShopCatalog() {
             if (!response.ok || result.success !== true) {
               throw new Error(result.error || (response.status === 403 ? "Incorrect password." : "Could not verify password."));
             }
-            unlockedPassword = password;
+            unlockedPassword = true;
             card.classList.remove("is-password-locked");
             card.classList.add("is-password-unlocked");
             artwork.classList.remove("is-password-locked-artwork");
@@ -648,8 +648,10 @@ function renderShopCatalog() {
             window.setTimeout(()=>card.classList.remove("shop-unlock-pop"),520);
             showShopPasswordHint("Bucket unlocked.");
             document.removeEventListener("pointerdown", onOutsidePointerDown, true);
-            form.replaceWith(download);
+            form.remove();
+            actions.replaceChildren(download);
             if (listing.type === "live") actions.append(fork);
+            unlockButton.remove();
           } catch(error) {
             card.classList.remove("shop-password-rejected");
             void card.offsetWidth;
