@@ -556,13 +556,13 @@ function renderShopCatalog() {
     if (listing.accessRequired && listing.type === "live") {
       card.classList.add("is-password-locked");
       artwork.classList.add("is-password-locked-artwork");
-      actions.hidden = true;
       const unlockButton = document.createElement("button");
       unlockButton.type = "button";
       unlockButton.className = "shop-listing-unlock-primary";
       unlockButton.textContent = "Unlock";
       unlockButton.setAttribute("aria-label","Unlock password-protected bucket");
-      card.append(artwork,title,unlockButton,actions);
+      actions.replaceChildren(unlockButton);
+      card.append(artwork,title,actions);
       unlockButton.addEventListener("click", () => {
         const form = document.createElement("form");
         form.className = "shop-password-unlock";
@@ -624,8 +624,8 @@ function renderShopCatalog() {
             card.classList.add("shop-unlock-pop");
             window.setTimeout(()=>card.classList.remove("shop-unlock-pop"),520);
             showShopPasswordHint("Bucket unlocked.");
-            form.replaceWith(actions);
-            actions.hidden = false;
+            form.replaceWith(download);
+            if (listing.type === "live") actions.append(fork);
           } catch(error) {
             card.classList.remove("shop-password-rejected");
             void card.offsetWidth;
