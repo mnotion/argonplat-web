@@ -4976,3 +4976,34 @@ header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-th
     font-size:14px !important;
   }
 }
+
+
+/* Final compact sizing for Mart in the main navigation. */
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button {
+  padding:7px 21px !important;
+  min-height:0 !important;
+  font-size:13px !important;
+  line-height:1.1 !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-one,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant-one {
+  width:8px !important;
+  right:0 !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-two,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant-two {
+  left:10px !important;
+  width:4px !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-three,
+.bucket-drawer-navigation .bucket-nav-link.mart-nav-button .mart-plant-three {
+  left:0 !important;
+  width:6px !important;
+}
+@media (max-width:640px) {
+  header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button {
+    padding:7px 21px !important;
+    font-size:13px !important;
+  }
+}
