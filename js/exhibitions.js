@@ -1613,15 +1613,15 @@ async function flushPendingMutations() {
   return pendingFlushPromise;
 }
 setInterval(() => {
-  // Mart is an interactive catalogue, not an editable workspace. Do not
-  // flush the workspace mutation queue every five seconds while it is open.
-  if (activeBucketView !== "shop") flushPendingMutations();
+  // Only workspace views participate in the five-second mutation sync.
+  if (activeBucketView === "shop") return;
+  flushPendingMutations();
 }, 5000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") flushPendingMutations();
+  if (document.visibilityState === "hidden" && activeBucketView !== "shop") flushPendingMutations();
 });
 window.addEventListener("pagehide", () => {
-  flushPendingMutations();
+  if (activeBucketView !== "shop") flushPendingMutations();
 });
 // Workspace navigation and file-card settings.
 const searchPanel = document.getElementById("search-panel");
@@ -3660,7 +3660,9 @@ if (hasWorkspaceCache) {
 }
 
 async function checkForWorkspaceChanges() {
-  if (document.visibilityState !== "visible" || !exhibitionRootId) return;
+  // Mart must remain fully interactive: workspace polling must never rebuild
+  // the file workspace while a Mart search/password field is being used.
+  if (activeBucketView === "shop" || document.visibilityState !== "visible" || !exhibitionRootId) return;
   try {
     if (activeSharedBucket) {
       const result = await filesAction("shared_bucket_open", {bucketId: activeSharedBucket.id});
@@ -3691,7 +3693,9 @@ supabase.channel("coolanas-bucket-workspace-" + user.id)
   .on("postgres_changes", {
     event:"*",schema:"public",table:"coolanas_files",
     filter:"owner_id=eq." + user.id
-  }, () => { void checkForWorkspaceChanges(); })
+  }, () => {
+    if (activeBucketView !== "shop") void checkForWorkspaceChanges();
+  })
   .subscribe(status => {
     if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
       console.warn("Bucket Realtime status:",status);
