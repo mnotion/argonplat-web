@@ -563,9 +563,13 @@ function renderShopCatalog() {
       unlockButton.setAttribute("aria-label","Unlock password-protected bucket");
       actions.replaceChildren(unlockButton);
       card.append(artwork,title,actions);
-      unlockButton.addEventListener("click", () => {
+      const openPasswordForm = event => {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
+        if (card.querySelector(".shop-password-unlock")) return;
         const form = document.createElement("form");
         form.className = "shop-password-unlock";
+        form.noValidate = true;
         const input = document.createElement("input");
         input.type = "password";
         input.minLength = 4;
@@ -574,48 +578,53 @@ function renderShopCatalog() {
         input.placeholder = "Password";
         input.setAttribute("aria-label","Bucket password");
         const submit = document.createElement("button");
-        submit.type = "submit";
+        submit.type = "button";
         submit.className = "shop-listing-unlock-inline";
         submit.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
         submit.setAttribute("aria-label","Submit password");
         form.append(input,submit);
         unlockButton.replaceWith(form);
+
+        let verifying = false;
         const closePasswordForm = () => {
-          if (!form.isConnected) return;
+          if (!form.isConnected || verifying) return;
           form.replaceWith(unlockButton);
           document.removeEventListener("pointerdown", onOutsidePointerDown, true);
         };
-        const onOutsidePointerDown = event => {
-          if (!form.contains(event.target)) closePasswordForm();
+        const onOutsidePointerDown = e => {
+          if (!form.contains(e.target)) closePasswordForm();
         };
         document.addEventListener("pointerdown", onOutsidePointerDown, true);
-        input.focus();
-        form.addEventListener("submit", async event => {
-          event.preventDefault();
+
+        const attemptUnlock = async e => {
+          e?.preventDefault?.();
+          e?.stopPropagation?.();
+          if (verifying) return;
           const password = input.value.trim();
           if (password.length < 4) {
             showShopPasswordHint("Password must be at least 4 characters.");
             input.focus();
             return;
           }
+          verifying = true;
           submit.disabled = true;
           try {
-            const {data:{session},error:sessionError} = await supabase.auth.getSession();
-            if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-            const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-              method:"POST",
-              headers:{
-                "Content-Type":"application/json",
-                "apikey":SUPABASE_PUBLISHABLE_KEY,
-                "Authorization":"Bearer " + session.access_token
-              },
-              body:JSON.stringify({action:"verify_access",publicationId:listing.id,password})
+            const {data:sessionData,error:sessionError} = await supabase.auth.getSession();
+            const activeSession = sessionData?.session;
+            if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
+            const {data:result,error} = await supabase.functions.invoke(shopFunction,{
+              body:{action:"verify_access",publicationId:listing.id,password},
+              headers:{Authorization:"Bearer " + activeSession.access_token}
             });
-            let result = {};
-            try { result = await response.json(); } catch {}
-            if (!response.ok || result.success !== true) {
-              throw new Error(result.error || (response.status === 403 ? "Incorrect password." : "Could not verify password."));
+            if (error) {
+              let detail = "";
+              if (error.context && typeof error.context.clone === "function") {
+                try { detail = (await error.context.clone().json())?.error || ""; } catch {}
+              }
+              throw new Error(detail || result?.error || error.message || "Could not verify password.");
             }
+            if (result?.success !== true) throw new Error(result?.error || "Password verification failed.");
+
             unlockedPassword = true;
             card.classList.remove("is-password-locked");
             card.classList.add("is-password-unlocked");
@@ -647,7 +656,7 @@ function renderShopCatalog() {
             card.classList.add("shop-unlock-pop");
             window.setTimeout(()=>card.classList.remove("shop-unlock-pop"),520);
             showShopPasswordHint("Bucket unlocked.");
-            document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+            document.removeEventListener("pointerdown",onOutsidePointerDown,true);
             form.remove();
             actions.replaceChildren(download);
             if (listing.type === "live") actions.append(fork);
@@ -656,7 +665,7 @@ function renderShopCatalog() {
             card.classList.remove("shop-password-rejected");
             void card.offsetWidth;
             card.classList.add("shop-password-rejected");
-            showShopPasswordHint(error.message || "Incorrect password.");
+            showShopPasswordHint(error?.message || "Could not verify password.");
             input.classList.remove("is-rejected");
             void input.offsetWidth;
             input.classList.add("is-rejected");
@@ -667,10 +676,22 @@ function renderShopCatalog() {
               input.classList.remove("is-rejected");
             },1000);
           } finally {
+            verifying = false;
             submit.disabled = false;
           }
+        };
+        submit.addEventListener("click",attemptUnlock);
+        input.addEventListener("keydown",e=>{
+          if (e.key === "Enter") attemptUnlock(e);
+          else e.stopPropagation();
         });
-      });
+        input.addEventListener("click",e=>e.stopPropagation());
+        input.addEventListener("pointerdown",e=>e.stopPropagation());
+        form.addEventListener("submit",attemptUnlock);
+        input.focus();
+      };
+      unlockButton.addEventListener("click",openPasswordForm);
+      unlockButton.addEventListener("pointerdown",e=>e.stopPropagation());
     } else {
       card.append(artwork,title,actions);
     }
