@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
         }
       }
       const { data, error } = await admin.from("coolanas_bucket_shop_publications")
-        .select("id,owner_uit,bid,bucket_id,publication_type,bucket_name,owner_username,created_at,metadata,storage_prefix")
+        .select("id,owner_id,owner_uit,bid,bucket_id,publication_type,bucket_name,owner_username,created_at,metadata,storage_prefix")
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .limit(100);
