@@ -5063,3 +5063,54 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
   flex:1 1 100% !important;
   max-width:100% !important;
 }
+
+
+/* Final password field refinements */
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-owner {
+  color:#fff !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-meta,
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-meta * {
+  color:#fff !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-password-unlock {
+  height:38px !important;
+  min-height:38px !important;
+  max-height:38px !important;
+  align-items:center !important;
+  gap:0 !important;
+  padding:0 7px 0 10px !important;
+  border:1px solid rgba(128,128,128,.35) !important;
+  border-radius:9px !important;
+  background:#fff !important;
+  box-sizing:border-box !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-password-unlock input {
+  height:36px !important;
+  min-height:0 !important;
+  padding:0 4px !important;
+  border:0 !important;
+  background:transparent !important;
+  color:#30363a !important;
+  outline:0 !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-unlock-inline {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 30px !important;
+  width:30px !important;
+  height:30px !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+  border-radius:6px !important;
+  background:transparent !important;
+  color:#dc3545 !important;
+  cursor:pointer !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-unlock-inline:hover {
+  background:rgba(220,53,69,.1) !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-unlock-inline svg {
+  display:block;width:20px;height:20px;
+}
