@@ -4779,3 +4779,16 @@ html.dark-mode header.site-topbar.bucket-topbar,
 html.dark-mode body.site-nav-scrolled header.site-topbar.bucket-topbar {
   background:rgba(30,30,30,.96) !important;
 }
+
+
+/* Make the Bucket header visibly darker than the page surface. */
+html body header.site-topbar.bucket-topbar,
+html body.site-nav-scrolled header.site-topbar.bucket-topbar {
+  background-color:#e7e8ea !important;
+  background-image:none !important;
+  opacity:1 !important;
+}
+html.dark-mode body header.site-topbar.bucket-topbar,
+html.dark-mode body.site-nav-scrolled header.site-topbar.bucket-topbar {
+  background-color:#242629 !important;
+}
