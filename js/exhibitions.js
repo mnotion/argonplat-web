@@ -320,7 +320,7 @@ function readShopCatalogCache() {
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (!cached || !Array.isArray(cached.listings)) return null;
-    return cached.listings;
+    return cached;
   } catch { return null; }
 }
 function writeShopCatalogCache(listings) {
@@ -341,10 +341,16 @@ function writeShopCatalogCache(listings) {
 function hydrateShopCatalogFromCache() {
   if (shopCatalogListings.length) return true;
   const cached = readShopCatalogCache();
-  if (!cached?.length) return false;
-  shopCatalogListings = cached.map(listing => ({...listing, isOwner:false}));
+  if (!cached?.listings?.length) return false;
+  shopCatalogListings = cached.listings.map(listing => ({...listing, isOwner:false}));
   renderShopCatalog();
   return true;
+}
+function getMartCatalogCursor() {
+  return shopCatalogListings.reduce((latest, listing) => {
+    const value = Date.parse(listing.createdAt || "");
+    return Number.isFinite(value) && value > latest ? value : latest;
+  }, 0);
 }
 const shopSearchInput = document.getElementById("shop-search");
 const shopListings = document.getElementById("shop-listings");
@@ -617,23 +623,20 @@ async function refreshShopCatalog() {
     const catalogHeaders = sessionData?.session?.access_token
       ? {Authorization: "Bearer " + sessionData.session.access_token}
       : {};
-    const [{data, error}, {data: directoryData}] = await Promise.all([
-      supabase.functions.invoke(shopFunction, {body: {action: "catalog"}, headers: catalogHeaders}),
-      supabase.functions.invoke(filesFunction, {body: {action: "profile_picture_directory"}})
-        .catch(() => ({data: null}))
-    ]);
-    if (error) throw new Error(error.message || "Could not load Shop listings.");
+    const cursor = getMartCatalogCursor();
+    const {data, error} = await supabase.functions.invoke(shopFunction, {
+      body: {action: "catalog", ...(cursor ? {since: new Date(cursor).toISOString()} : {})},
+      headers: catalogHeaders
+    });
+    if (error) throw new Error(error.message || "Could not load new Mart listings.");
     if (data?.error) throw new Error(data.error);
-    const publisherProfiles = new Map(
-      (Array.isArray(directoryData?.users) ? directoryData.users : []).map(profile => [
-        String(profile.username || "").toLocaleLowerCase(),
-        profile.pictureUrl || profile.googleAvatar || ""
-      ])
-    );
-    shopCatalogListings = (Array.isArray(data?.listings) ? data.listings : []).map(listing => ({
-      ...listing,
-      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
-    }));
+    const incoming = Array.isArray(data?.listings) ? data.listings : [];
+    const existingById = new Map(shopCatalogListings.map(listing => [listing.id, listing]));
+    for (const listing of incoming) {
+      existingById.set(listing.id, {...existingById.get(listing.id), ...listing});
+    }
+    shopCatalogListings = [...existingById.values()]
+      .sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
     writeShopCatalogCache(shopCatalogListings);
     renderShopCatalog();
   } catch (error) {
