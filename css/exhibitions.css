@@ -5114,3 +5114,34 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
 #shop-view .shop-bucket-row.is-password-locked .shop-listing-unlock-inline svg {
   display:block;width:20px;height:20px;
 }
+
+
+/* Password-protected primary action: compact icon button, centered. */
+#shop-view .shop-bucket-row.is-password-locked > .shop-listing-actions {
+  display:flex !important;
+  justify-content:center !important;
+  align-items:center !important;
+  grid-template-columns:1fr !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-unlock-primary {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 50px !important;
+  width:50px !important;
+  min-width:50px !important;
+  max-width:50px !important;
+  height:42px !important;
+  min-height:42px !important;
+  margin:0 auto !important;
+  padding:0 !important;
+  border:1px solid rgba(128,128,128,.25) !important;
+  border-radius:10px !important;
+  background:var(--card-button-bg,#f0f1f2) !important;
+  color:#333 !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-unlock-primary svg {
+  display:block;width:22px;height:22px;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-password-unlock {
+  width:100% !important;
+}
