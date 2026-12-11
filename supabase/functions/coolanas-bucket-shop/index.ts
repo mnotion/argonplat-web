@@ -303,7 +303,24 @@ Deno.serve(async (req: Request) => {
           : await hashAccessCode(password) === passwordHash
       );
       if (!valid) return json(403, {error:"Incorrect password."}, origin);
-      return json(200, {success:true}, origin);
+
+      // Persist the authenticated account's access grant on this publication.
+      // Future downloads and forks are authorized by account ID, not by
+      // resubmitting or retaining the plaintext password in the browser.
+      const allowedUserIds = Array.isArray(publication.metadata?.allowedUserIds)
+        ? publication.metadata.allowedUserIds.filter((id: unknown) => typeof id === "string")
+        : [];
+      if (!allowedUserIds.includes(userId)) {
+        const nextMetadata = {
+          ...(publication.metadata ?? {}),
+          allowedUserIds: [...allowedUserIds, userId],
+        };
+        const {error: grantError} = await admin.from("coolanas_bucket_shop_publications")
+          .update({metadata:nextMetadata})
+          .eq("id", publicationId).eq("status", "published");
+        if (grantError) throw grantError;
+      }
+      return json(200, {success:true, granted:true}, origin);
     }
 
     if (action === "download_zip") {
@@ -320,14 +337,12 @@ Deno.serve(async (req: Request) => {
           return json(403,{error:"This bucket is private to its owner."},origin);
         }
         if (passwordProtected) {
-          const supplied = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
-          const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
-          const validPassword = typeof passwordHash === "string" && (
-            publication.metadata?.passwordHash
-              ? await hashPassword(supplied) === passwordHash
-              : /^[A-Z0-9]{12}$/i.test(supplied) && await hashAccessCode(supplied) === passwordHash
-          );
-          if (!validPassword) return json(403,{error:"Incorrect password."},origin);
+          const allowedUserIds = Array.isArray(publication.metadata?.allowedUserIds)
+            ? publication.metadata.allowedUserIds
+            : [];
+          if (!allowedUserIds.includes(userId)) {
+            return json(403,{error:"Unlock this bucket with its password before downloading."},origin);
+          }
         }
       }
 
@@ -462,14 +477,17 @@ Deno.serve(async (req: Request) => {
       if(p.publication_type!=="live")return json(400,{error:"One-time uploads are fixed downloads, not live forks."},origin);
       const visibility = p.metadata?.visibility ?? p.metadata?.config?.visibility ?? "public";
       if (visibility === "private") {
-        const supplied = typeof body.password === "string" ? body.password.trim() : "";
-        const passwordHash = p.metadata?.passwordHash ?? p.metadata?.accessCodeHash;
-        const validPassword = typeof passwordHash === "string" && (
-          p.metadata?.passwordHash
-            ? await hashPassword(supplied) === passwordHash
-            : /^[A-Z0-9]{12}$/i.test(supplied) && await hashAccessCode(supplied) === passwordHash
-        );
-        if (!validPassword) return json(403,{error:"Incorrect password."},origin);
+        const passwordProtected = Boolean(p.metadata?.passwordHash || p.metadata?.accessCodeHash);
+        if (passwordProtected) {
+          const allowedUserIds = Array.isArray(p.metadata?.allowedUserIds)
+            ? p.metadata.allowedUserIds
+            : [];
+          if (!allowedUserIds.includes(userId)) {
+            return json(403,{error:"Unlock this bucket with its password before forking."},origin);
+          }
+        } else if (p.owner_id !== userId) {
+          return json(403,{error:"This bucket is private to its owner."},origin);
+        }
       }
       const {data:fork,error}=await admin.from("coolanas_bucket_shop_forks").upsert({publication_id:publicationId,owner_id:userId},{onConflict:"publication_id,owner_id"}).select("id,publication_id,created_at").single();
       if(error)throw error;
