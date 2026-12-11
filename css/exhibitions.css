@@ -4766,3 +4766,16 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
 .publish-description-input:focus { outline:2px solid rgba(100,120,135,.24); border-color:#87949c; }
 html.dark-mode .shop-listing-description-tooltip { background:#292d31; border-color:#41474c; color:#d8dcdf; }
 html.dark-mode .publish-description-input { background:#232629; border-color:#41474c; color:#e7e9eb; }
+
+
+/* Slightly darker surface for the Bucket top bar. */
+header.site-topbar.bucket-topbar {
+  background:rgba(242,243,245,.97) !important;
+}
+body.site-nav-scrolled header.site-topbar.bucket-topbar {
+  background:rgba(242,243,245,.97) !important;
+}
+html.dark-mode header.site-topbar.bucket-topbar,
+html.dark-mode body.site-nav-scrolled header.site-topbar.bucket-topbar {
+  background:rgba(30,30,30,.96) !important;
+}
