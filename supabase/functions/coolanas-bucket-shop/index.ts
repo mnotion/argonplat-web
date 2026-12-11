@@ -243,7 +243,7 @@ Deno.serve(async (req: Request) => {
       }
       if (!mayRevoke) return json(403, {error:"Only the publisher or original bucket owner can revoke this listing."}, origin);
       const {error: revokeError} = await admin.from("coolanas_bucket_shop_publications")
-        .update({status:"revoked"}).eq("id", publicationId).eq("status","published");
+        .update({status:"unpublished"}).eq("id", publicationId).eq("status","published");
       if (revokeError) throw revokeError;
       return json(200, {success:true, publicationId}, origin);
     }
