@@ -56,6 +56,9 @@ function generateAccessCode(): string {
 async function hashAccessCode(code: string): Promise<string> {
   return await sha256(new TextEncoder().encode(code.trim().toUpperCase()));
 }
+async function hashPassword(password: string): Promise<string> {
+  return await sha256(new TextEncoder().encode(password.trim()));
+}
 const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 
@@ -281,6 +284,28 @@ Deno.serve(async (req: Request) => {
       return json(200, {success:true, publicationId, deleted:true}, origin);
     }
 
+    if (action === "verify_access") {
+      const publicationId = cleanUuid(body.publicationId);
+      const password = typeof body.password === "string" ? body.password.trim() : "";
+      if (!publicationId || password.length < 4 || password.length > 128) {
+        return json(400, {error:"Enter a password with at least 4 characters."}, origin);
+      }
+      const {data: publication, error: publicationError} = await admin
+        .from("coolanas_bucket_shop_publications")
+        .select("id,metadata,status")
+        .eq("id", publicationId).eq("status", "published").single();
+      if (publicationError || !publication) return json(404, {error:"This listing is unavailable."}, origin);
+      const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
+      const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
+      const valid = visibility === "private" && typeof passwordHash === "string" && (
+        publication.metadata?.passwordHash
+          ? await hashPassword(password) === passwordHash
+          : await hashAccessCode(password) === passwordHash
+      );
+      if (!valid) return json(403, {error:"Incorrect password."}, origin);
+      return json(200, {success:true}, origin);
+    }
+
     if (action === "download_zip") {
       const publicationId = cleanUuid(body.publicationId);
       if (!publicationId) return json(400, {error:"Invalid publication."}, origin);
@@ -296,10 +321,13 @@ Deno.serve(async (req: Request) => {
         }
         if (privateMode === "code") {
           const supplied = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
-          if (!/^[A-Z0-9]{12}$/i.test(supplied) || !publication.metadata?.accessCodeHash ||
-              await hashAccessCode(supplied) !== publication.metadata.accessCodeHash) {
-            return json(403,{error:"The access code is incorrect."},origin);
-          }
+          const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
+          const validPassword = typeof passwordHash === "string" && (
+            publication.metadata?.passwordHash
+              ? await hashPassword(supplied) === passwordHash
+              : /^[A-Z0-9]{12}$/i.test(supplied) && await hashAccessCode(supplied) === passwordHash
+          );
+          if (!validPassword) return json(403,{error:"Incorrect password."},origin);
         }
       }
 
@@ -394,10 +422,13 @@ Deno.serve(async (req: Request) => {
           if (publication.owner_id !== userId) return json(403, { error: "This bucket is private to its owner." }, origin);
         } else {
           const suppliedCode = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
-          if (!/^[A-Z0-9]{12}$/i.test(suppliedCode) || !publication.metadata?.accessCodeHash ||
-              await hashAccessCode(suppliedCode) !== publication.metadata.accessCodeHash) {
-            return json(403, { error: "The access code is incorrect." }, origin);
-          }
+          const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
+          const validPassword = typeof passwordHash === "string" && (
+            publication.metadata?.passwordHash
+              ? await hashPassword(suppliedCode) === passwordHash
+              : /^[A-Z0-9]{12}$/i.test(suppliedCode) && await hashAccessCode(suppliedCode) === passwordHash
+          );
+          if (!validPassword) return json(403, {error:"Incorrect password."}, origin);
         }
       }
       let entries: Array<{type:"file"|"folder";relativePath:string;storagePath?:string}> = [];
@@ -429,7 +460,17 @@ Deno.serve(async (req: Request) => {
       const {data:p,error:e}=await admin.from("coolanas_bucket_shop_publications").select("id,owner_id,publication_type,status,metadata,bucket_name,owner_username,bid").eq("id",publicationId).eq("status","published").single();
       if(e||!p)return json(404,{error:"This listing is unavailable."},origin);
       if(p.publication_type!=="live")return json(400,{error:"One-time uploads are fixed downloads, not live forks."},origin);
-      if((p.metadata?.visibility??"public")!=="public")return json(403,{error:"Only public listings can be forked."},origin);
+      const visibility = p.metadata?.visibility ?? p.metadata?.config?.visibility ?? "public";
+      if (visibility === "private") {
+        const supplied = typeof body.password === "string" ? body.password.trim() : "";
+        const passwordHash = p.metadata?.passwordHash ?? p.metadata?.accessCodeHash;
+        const validPassword = typeof passwordHash === "string" && (
+          p.metadata?.passwordHash
+            ? await hashPassword(supplied) === passwordHash
+            : /^[A-Z0-9]{12}$/i.test(supplied) && await hashAccessCode(supplied) === passwordHash
+        );
+        if (!validPassword) return json(403,{error:"Incorrect password."},origin);
+      }
       const {data:fork,error}=await admin.from("coolanas_bucket_shop_forks").upsert({publication_id:publicationId,owner_id:userId},{onConflict:"publication_id,owner_id"}).select("id,publication_id,created_at").single();
       if(error)throw error;
       return json(200,{success:true,fork:{...fork,bucketName:p.bucket_name,ownerUsername:p.owner_username,bID:"#"+p.bid}},origin);
@@ -580,10 +621,12 @@ Deno.serve(async (req: Request) => {
         return json(400, { error: "A valid six-character bID is required." }, origin);
       }
       const visibility = body.visibility === "private" ? "private" : "public";
-      const privateMode = body.privateMode === "code" ? "code" : "only-me";
+      const password = visibility === "private" && typeof body.password === "string" ? body.password.trim() : "";
+      if (visibility === "private" && (password.length < 4 || password.length > 128)) {
+        return json(400, {error:"Password must be at least 4 characters."}, origin);
+      }
       const description = typeof body.description === "string" ? body.description.trim().slice(0, 500) : "";
-      const accessCode = visibility === "private" && privateMode === "code" ? generateAccessCode() : null;
-      const accessCodeHash = accessCode ? await hashAccessCode(accessCode) : null;
+      const passwordHash = visibility === "private" ? await hashPassword(password) : null;
       const username = profile.username;
       if (typeof username !== "string" || !username.trim()) {
         return json(409, { error: "Choose a username before publishing a bucket." }, origin);
@@ -636,10 +679,10 @@ Deno.serve(async (req: Request) => {
 
         const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
         const metadata = {
-          visibility, privateMode: visibility === "private" ? privateMode : null, accessCodeHash, description,
+          visibility, passwordHash, description,
           config: {
             version: 1, type: "live", visibility,
-            private_mode: visibility === "private" ? privateMode : null,
+            password_protected: visibility === "private",
             owner_uit: profile.uit,
             bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
             versioned: false, published_at: new Date().toISOString(),
@@ -688,7 +731,7 @@ Deno.serve(async (req: Request) => {
 
         return json(200, { success: true, listing: {
           bID: "#" + requestedBid, type: "live", bucketName: bucketRow.name,
-          storagePrefix, createdAt: new Date().toISOString(), accessCode,
+          storagePrefix, createdAt: new Date().toISOString(),
         } }, origin);
     }
 
