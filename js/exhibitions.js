@@ -380,8 +380,12 @@ function renderShopCatalog() {
 
     const artwork = document.createElement("div");
     artwork.className = "shop-listing-artwork";
-    if (typeof listing.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(listing.folderColor)) {
-      artwork.style.setProperty("--bucket-color", listing.folderColor);
+    const bucketColor = typeof listing.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(listing.folderColor)
+      ? listing.folderColor
+      : null;
+    if (bucketColor) {
+      artwork.style.setProperty("--bucket-color", bucketColor);
+      artwork.style.backgroundColor = bucketColor + "18";
     }
     if (listing.thumbnailUrl) {
       const thumb = document.createElement("img");
@@ -394,8 +398,13 @@ function renderShopCatalog() {
       const icon = document.createElement("div");
       icon.className = "shop-listing-bucket-icon";
       icon.innerHTML = bucketSvg;
-      if (typeof listing.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(listing.folderColor)) {
-        icon.style.color = listing.folderColor;
+      if (bucketColor) {
+        icon.style.setProperty("color", bucketColor, "important");
+        const svg = icon.querySelector("svg");
+        if (svg) {
+          svg.style.setProperty("color", bucketColor, "important");
+          svg.style.setProperty("stroke", bucketColor, "important");
+        }
       }
       artwork.append(icon);
     }
