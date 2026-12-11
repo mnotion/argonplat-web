@@ -571,8 +571,12 @@ async function refreshShopCatalog() {
     shopListings.replaceChildren(shopEmptyState("Loading Shop", "Fetching published bucket listings…"));
   }
   try {
+    const {data: sessionData} = await supabase.auth.getSession();
+    const catalogHeaders = sessionData?.session?.access_token
+      ? {Authorization: "Bearer " + sessionData.session.access_token}
+      : {};
     const [{data, error}, {data: directoryData}] = await Promise.all([
-      supabase.functions.invoke(shopFunction, {body: {action: "catalog"}}),
+      supabase.functions.invoke(shopFunction, {body: {action: "catalog"}, headers: catalogHeaders}),
       supabase.functions.invoke(filesFunction, {body: {action: "profile_picture_directory"}})
         .catch(() => ({data: null}))
     ]);
