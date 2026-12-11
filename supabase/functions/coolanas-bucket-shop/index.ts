@@ -575,22 +575,6 @@ Deno.serve(async (req: Request) => {
       const description = typeof body.description === "string" ? body.description.trim().slice(0, 500) : "";
       const accessCode = visibility === "private" && privateMode === "code" ? generateAccessCode() : null;
       const accessCodeHash = accessCode ? await hashAccessCode(accessCode) : null;
-      let thumbnailInput: { contentType: string; bytes: Uint8Array; extension: string } | null = null;
-      if (body.thumbnail != null) {
-        const thumbnail = body.thumbnail;
-        const match = typeof thumbnail?.dataUrl === "string"
-          ? thumbnail.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/)
-          : null;
-        if (!match || typeof thumbnail.type !== "string" || match[1] !== thumbnail.type) {
-          return json(400, { error: "Thumbnail must be a valid PNG, JPEG, WebP or GIF image." }, origin);
-        }
-        const binary = atob(match[2]);
-        if (binary.length > 2 * 1024 * 1024) return json(413, { error: "Thumbnail must be no larger than 2 MB." }, origin);
-        const bytes = new Uint8Array(binary.length);
-        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-        const extension = match[1] === "image/jpeg" ? "jpg" : match[1].slice(6);
-        thumbnailInput = { contentType: match[1], bytes, extension };
-      }
       const username = profile.username;
       if (typeof username !== "string" || !username.trim()) {
         return json(409, { error: "Choose a username before publishing a bucket." }, origin);
@@ -626,9 +610,8 @@ Deno.serve(async (req: Request) => {
         }
 
         const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
-        const thumbnailKey = thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null;
         const metadata = {
-          visibility, privateMode: visibility === "private" ? privateMode : null, accessCodeHash, thumbnailKey, description,
+          visibility, privateMode: visibility === "private" ? privateMode : null, accessCodeHash, description,
           config: {
             version: 1, type: "live", visibility,
             private_mode: visibility === "private" ? privateMode : null,
@@ -659,12 +642,6 @@ Deno.serve(async (req: Request) => {
             Bucket: b2Bucket, Key: storagePrefix, Body: new Uint8Array(0),
             ContentType: "application/x-directory",
           }));
-          if (thumbnailInput && thumbnailKey) {
-            await s3.send(new PutObjectCommand({
-              Bucket: b2Bucket, Key: thumbnailKey, Body: thumbnailInput.bytes,
-              ContentType: thumbnailInput.contentType,
-            }));
-          }
           const jsonFiles: Record<string, unknown> = {
             "config.json": metadata.config,
             "directory.json": metadata.directory,
