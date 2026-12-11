@@ -4953,3 +4953,68 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
   border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit;
 }
 .publish-password-help { display:block;margin-top:7px;color:var(--muted,#78828a);font-size:12px; }
+
+
+/* Password unlock card interaction */
+.shop-listing-card.is-password-locked .shop-listing-artwork,
+.shop-listing-artwork.is-password-locked-artwork {
+  background:#080808 !important;
+  border-color:#080808 !important;
+}
+.shop-listing-card.is-password-locked .shop-listing-bucket-icon,
+.shop-listing-artwork.is-password-locked-artwork .shop-listing-bucket-icon {
+  color:#fff !important;
+}
+.shop-listing-card.is-password-locked .shop-listing-bucket-icon svg { stroke:#fff !important; }
+.shop-listing-unlock-primary {
+  display:block;width:calc(100% - 26px);min-height:43px;margin:0 13px 12px;
+  border:1px solid rgba(255,255,255,.22);border-radius:10px;background:#f0f1f2;
+  color:#24282b;font:inherit;font-size:14px;font-weight:700;cursor:pointer;
+}
+.shop-password-unlock {
+  display:flex;align-items:stretch;width:calc(100% - 26px);margin:0 13px 12px;
+  min-height:43px;border:1px solid rgba(128,128,128,.35);border-radius:10px;overflow:hidden;
+  background:var(--card-bg,#fff);
+}
+.shop-password-unlock input {
+  min-width:0;flex:1;width:100%;padding:0 11px;border:0;outline:0;
+  background:transparent;color:inherit;font:inherit;font-size:13px;
+}
+.shop-listing-unlock-inline {
+  flex:0 0 auto;padding:0 12px;border:0;border-left:1px solid rgba(128,128,128,.2);
+  background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;
+}
+.shop-listing-unlock-inline:disabled { opacity:.5; }
+.shop-listing-card.is-password-rejected {
+  animation:shop-card-reject .9s ease;
+  box-shadow:0 0 0 2px rgba(225,45,55,.55),0 0 24px rgba(225,45,55,.48) !important;
+}
+.shop-listing-card.is-password-rejected * { --shop-feedback-glow:rgba(225,45,55,.45); }
+.shop-listing-card.is-password-unlocked {
+  box-shadow:0 0 0 2px rgba(44,190,105,.55),0 0 26px rgba(44,190,105,.5);
+  transition:box-shadow .35s ease;
+}
+.shop-listing-card.is-password-unlocked .shop-listing-artwork { transition:background .45s ease,filter .45s ease; }
+.shop-listing-card.shop-unlock-pop { animation:shop-unlock-pop .48s cubic-bezier(.2,.8,.25,1.3); }
+.shop-lock-transforming { animation:shop-lock-morph .38s ease forwards; }
+.shop-bucket-revealed { animation:shop-bucket-reveal .45s cubic-bezier(.2,.8,.25,1.3); }
+.shop-unlock-confetti { position:absolute;inset:0;z-index:5;pointer-events:none;overflow:visible; }
+.shop-unlock-confetti i {
+  position:absolute;left:50%;top:36%;width:6px;height:9px;border-radius:2px;
+  background:hsl(calc(var(--confetti-angle) + 30deg),75%,55%);
+  animation:shop-confetti-burst .72s ease-out forwards;
+  transform:rotate(var(--confetti-angle));
+}
+@keyframes shop-card-reject {
+  0%,100%{transform:translateX(0)}
+  15%,45%,75%{transform:translateX(-5px)}
+  30%,60%,90%{transform:translateX(5px)}
+}
+@keyframes shop-unlock-pop {
+  0%{transform:scale(1)}45%{transform:scale(1.045)}100%{transform:scale(1)}
+}
+@keyframes shop-lock-morph { to{transform:scale(.35) rotate(-18deg);opacity:0} }
+@keyframes shop-bucket-reveal { from{transform:scale(.45);opacity:0}to{transform:scale(1);opacity:1} }
+@keyframes shop-confetti-burst {
+  to{opacity:0;transform:translate(calc(cos(var(--confetti-angle))*var(--confetti-distance)),calc(sin(var(--confetti-angle))*var(--confetti-distance))) rotate(420deg)}
+}
