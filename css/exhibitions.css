@@ -5099,3 +5099,24 @@ html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-re
 }
 label.publish-thumbnail-add,
 label.publish-thumbnail-picker-copy { cursor:pointer !important; }
+
+/* Explicit button activation for the thumbnail file chooser. */
+.publish-thumbnail-add {
+  appearance:none;
+  -webkit-appearance:none;
+  border:1px dashed #aeb8be !important;
+  cursor:pointer !important;
+}
+.publish-thumbnail-input {
+  display:block !important;
+  position:fixed !important;
+  left:-10000px !important;
+  top:0 !important;
+  width:1px !important;
+  height:1px !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+.publish-bucket-tile .bucket-icon {
+  color:var(--bucket-color, #b99a25) !important;
+}
