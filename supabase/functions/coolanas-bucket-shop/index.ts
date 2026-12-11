@@ -116,6 +116,7 @@ Deno.serve(async (req: Request) => {
       // Catalog remains public, but use an optional valid session to mark the
       // viewer's own listings so the UI can disable self-forking.
       let viewerUit: string | null = null;
+      let viewerUserId: string | null = null;
       const catalogAuthorization = req.headers.get("authorization") ?? "";
       const catalogToken = catalogAuthorization.startsWith("Bearer ") ? catalogAuthorization.slice(7) : "";
       if (catalogToken) {
@@ -125,6 +126,7 @@ Deno.serve(async (req: Request) => {
         });
         const { data: viewerData, error: viewerError } = await viewerClient.auth.getUser(catalogToken);
         if (!viewerError && viewerData.user) {
+          viewerUserId = viewerData.user.id;
           const { data: viewerProfile } = await admin.from("profiles")
             .select("uit").eq("id", viewerData.user.id).maybeSingle();
           viewerUit = typeof viewerProfile?.uit === "string" ? viewerProfile.uit : null;
@@ -188,7 +190,7 @@ Deno.serve(async (req: Request) => {
           description: typeof row.metadata?.description === "string" ? row.metadata.description : "",
           folderColor: typeof rootBucket?.folder_color === "string" ? rootBucket.folder_color : null,
           createdAt: row.created_at, thumbnailUrl,
-          isOwner: Boolean(viewerUit && row.owner_uit === viewerUit),
+          isOwner: Boolean(viewerUserId && (rootOwnerId === viewerUserId || row.owner_id === viewerUserId)),
           accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
         };
       }));
@@ -222,6 +224,29 @@ Deno.serve(async (req: Request) => {
       return json(409, { error: "Your internal account identity is not ready yet." }, origin);
     }
     const internalUserNumber = String(internalIdentity.internal_user_number).trim();
+
+    if (action === "revoke") {
+      const publicationId = cleanUuid(body.publicationId);
+      if (!publicationId) return json(400, {error:"Invalid listing."}, origin);
+      const {data: publication, error: publicationError} = await admin
+        .from("coolanas_bucket_shop_publications")
+        .select("id,owner_id,bucket_id,status")
+        .eq("id", publicationId)
+        .eq("status", "published")
+        .maybeSingle();
+      if (publicationError || !publication) return json(404, {error:"This listing is no longer published."}, origin);
+      let mayRevoke = publication.owner_id === userId;
+      if (!mayRevoke && publication.bucket_id) {
+        const {data: rootBucket} = await admin.from("coolanas_files")
+          .select("owner_id").eq("id", publication.bucket_id).maybeSingle();
+        mayRevoke = rootBucket?.owner_id === userId;
+      }
+      if (!mayRevoke) return json(403, {error:"Only the publisher or original bucket owner can revoke this listing."}, origin);
+      const {error: revokeError} = await admin.from("coolanas_bucket_shop_publications")
+        .update({status:"revoked"}).eq("id", publicationId).eq("status","published");
+      if (revokeError) throw revokeError;
+      return json(200, {success:true, publicationId}, origin);
+    }
 
     if (action === "download_zip") {
       const publicationId = cleanUuid(body.publicationId);
