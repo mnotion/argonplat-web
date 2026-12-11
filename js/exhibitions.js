@@ -2507,7 +2507,7 @@ document.getElementById("back-folder").addEventListener("click", () => {
 const addWrap = document.createElement("div");
 addWrap.className = "add-wrap";
 addWrap.innerHTML =
-    "<button class=\"add-button\" id=\"add-toggle\" type=\"button\" aria-label=\"Add files or folders\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><div class=\"add-menu\" id=\"add-menu\" hidden><label class=\"add-option\" id=\"upload-option\" for=\"file-picker\">Upload files</label><label class=\"add-option\" id=\"upload-folder-option\" for=\"folder-picker\">Upload folder</label><button class=\"add-option\" type=\"button\" id=\"new-folder-option\">New folder</button></div>";
+    "<button class=\"add-button\" id=\"add-toggle\" type=\"button\" aria-label=\"Add files or folders\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><div class=\"add-menu\" id=\"add-menu\" hidden><button class=\"add-option\" id=\"upload-option\" type=\"button\">Upload files</button><button class=\"add-option\" id=\"upload-folder-option\" type=\"button\">Upload folder</button><button class=\"add-option\" type=\"button\" id=\"new-folder-option\">New folder</button></div>";
 
 function formatStorage(bytes) {
   if (!bytes) return "0 MB";
@@ -3199,18 +3199,24 @@ const folderPicker = document.getElementById("folder-picker");
 const uploadFilesOption = addWrap.querySelector("#upload-option");
 const uploadFolderOption = addWrap.querySelector("#upload-folder-option");
 uploadFilesOption?.addEventListener("click", event => {
-  event.preventDefault();
   event.stopPropagation();
   addMenu.hidden = true;
   addToggle.setAttribute("aria-expanded", "false");
-  picker?.click();
+  if (!picker) {
+    alert("The file picker is unavailable. Reload the page and try again.");
+    return;
+  }
+  picker.click();
 });
 uploadFolderOption?.addEventListener("click", event => {
-  event.preventDefault();
   event.stopPropagation();
   addMenu.hidden = true;
   addToggle.setAttribute("aria-expanded", "false");
-  folderPicker?.click();
+  if (!folderPicker) {
+    alert("The folder picker is unavailable. Reload the page and try again.");
+    return;
+  }
+  folderPicker.click();
 });
 picker.addEventListener("change", async () => {
   addMenu.hidden = true;
