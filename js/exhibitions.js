@@ -227,12 +227,7 @@ function renderShopBucketRegistry(buckets) {
     const state = document.createElement("span");
     const publications = Array.isArray(bucket.publications) ? bucket.publications : [];
     const live = publications.some(item => item.type === "live" && item.status === "published");
-    const snapshots = publications.filter(item => item.type === "one-time" && item.status === "published");
-    state.textContent = live
-      ? "Live listing active" + (snapshots.length ? " · " + snapshots.length + " one-time snapshot" + (snapshots.length === 1 ? "" : "s") : "")
-      : snapshots.length
-        ? snapshots.length + " one-time snapshot" + (snapshots.length === 1 ? "" : "s")
-        : "Not published";
+    state.textContent = live ? "Live listing active" : "Not published";
     details.append(name, state);
 
     const identifier = document.createElement("code");
@@ -241,7 +236,7 @@ function renderShopBucketRegistry(buckets) {
 
     const status = document.createElement("span");
     status.className = "shop-bucket-status";
-    status.textContent = live || snapshots.length ? "Public" : "Private";
+    status.textContent = live ? "Public" : "Private";
 
     card.append(details, identifier, status);
     list.append(card);
@@ -353,8 +348,8 @@ function renderShopCatalog() {
   const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
   let listings = [...shopCatalogListings];
   if (activeShopFilter === "paid") listings = [];
-  else if (activeShopFilter === "free" || activeShopFilter === "singles") listings = listings.filter(item => item.type === "live" || item.type === "one-time");
-  if (query) listings = listings.filter(item => [item.bucketName,item.ownerUsername,item.ownerUit,item.bID,item.snapshotId].some(value => String(value || "").toLocaleLowerCase().includes(query)));
+  else if (activeShopFilter === "free") listings = listings.filter(item => item.type === "live");
+  if (query) listings = listings.filter(item => [item.bucketName,item.ownerUsername,item.ownerUit,item.bID].some(value => String(value || "").toLocaleLowerCase().includes(query)));
   shopListings.replaceChildren();
   if (!listings.length) {
     const title = activeShopFilter === "paid" ? "Paid listings aren't available yet" : query ? "No matching buckets" : "Nothing listed yet";
@@ -410,11 +405,8 @@ function renderShopCatalog() {
     download.className = "shop-listing-action";
     download.innerHTML = downloadSvg;
     download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
-    download.title = listing.type === "live" ? "Download the current version" : "Download bucket";
+    download.title = "Download the current bucket";
     download.disabled = false;
-    if (listing.downloadAvailable === false) {
-      download.title = "Try download; the server will explain if this snapshot is empty";
-    }
     download.addEventListener("click", async () => {
       let accessCode = "";
       if (listing.accessRequired) {
@@ -505,7 +497,7 @@ async function loadListingFiles(listing,container,feedback,accessCode){
   const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"resolve",publicationId:listing.id,accessCode}});
   if(error||data?.error){feedback.textContent=data?.error||error?.message||"Could not open this bucket.";return;}
   const heading=document.createElement("p");heading.className="shop-listing-detail-feedback";
-  heading.textContent=data.live?"Live directory · latest files from the owner's bucket.":"One-time snapshot · files from the published version.";
+  heading.textContent="Live directory · latest files from the owner's bucket.";
   const list=document.createElement("ul");list.className="shop-listing-file-list";
   for(const file of (Array.isArray(data.files)?data.files:[])){const li=document.createElement("li");const link=document.createElement("a");link.href=file.url;link.target="_blank";link.rel="noopener";link.download="";link.textContent=file.path;li.append(link);list.append(li);}
   container.replaceChildren(heading);
@@ -642,7 +634,6 @@ function openPublishWizard() {
   document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
   document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
-  document.querySelector('input[name="publish-upload-mode"][value="one-time"]').checked = true;
   document.getElementById("publish-thumbnail-input").value = "";
   document.getElementById("publish-description").value = "";
   document.getElementById("publish-thumbnail-filename").textContent = "No thumbnail selected";
@@ -705,7 +696,6 @@ publishFinish?.addEventListener("click", async () => {
   }
   const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
   const privateMode = document.querySelector('input[name="publish-private-mode"]:checked')?.value || "only-me";
-  const type = document.querySelector('input[name="publish-upload-mode"]:checked')?.value || "one-time";
   const thumbnailFile = document.getElementById("publish-thumbnail-input").files?.[0] || null;
   if (thumbnailFile && (!/^image\/(png|jpeg|webp|gif)$/.test(thumbnailFile.type) || thumbnailFile.size > 2 * 1024 * 1024)) {
     publishFeedback.textContent = "Thumbnail must be PNG, JPEG, WebP or GIF and no larger than 2 MB.";
@@ -733,7 +723,7 @@ publishFinish?.addEventListener("click", async () => {
     });
     if (identityError || identity?.error || !identity?.bID) throw new Error(identity?.error || identityError?.message || "Could not prepare this bucket for publishing.");
     const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "publish", bID: identity.bID, type, visibility, privateMode, thumbnail, description: document.getElementById("publish-description")?.value.trim() || ""},
+      body: {action: "publish", bID: identity.bID, visibility, privateMode, thumbnail, description: document.getElementById("publish-description")?.value.trim() || ""},
       headers: {Authorization: "Bearer " + activeSession.access_token}
     });
     if (error) {
@@ -750,7 +740,7 @@ publishFinish?.addEventListener("click", async () => {
     if (data?.error) throw new Error(data.error);
     publishFeedback.textContent = visibility === "private"
       ? (privateMode === "code" ? "Private listing published. Access code: " + (data?.listing?.accessCode || "not returned") : "Private / Only me listing saved to your account.")
-      : (type === "live" ? "Public live listing published. It resolves the latest source bucket contents whenever opened." : "Public one-time snapshot published. Its files are fixed to this version.");
+      : "Public live listing published. It resolves the latest source bucket contents whenever opened.";
     closePublishWizard();
     await refreshShopCatalog();
   } catch (error) {
