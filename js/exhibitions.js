@@ -320,7 +320,9 @@ function readShopCatalogCache() {
 function writeShopCatalogCache(listings) {
   try {
     // Ownership is session-specific: never persist it between accounts.
-    const safeListings = listings.map(({isOwner, ...listing}) => ({...listing, isOwner:false}));
+    const safeListings = listings
+      .filter(listing => !listing.accessRequired)
+      .map(({isOwner, ...listing}) => ({...listing, isOwner:false}));
     localStorage.setItem(SHOP_CATALOG_CACHE_KEY, JSON.stringify({
       version:1,
       savedAt:Date.now(),
@@ -546,6 +548,8 @@ function renderShopCatalog() {
         try {
           await invokeShopAction({action:"revoke",publicationId:listing.id});
           card.remove();
+          shopCatalogListings = shopCatalogListings.filter(item => item.id !== listing.id);
+          writeShopCatalogCache(shopCatalogListings);
         } catch (error) {
           alert(error.message || "Could not revoke public access.");
           revokeButton.disabled = false;
