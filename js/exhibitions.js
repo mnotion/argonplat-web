@@ -549,12 +549,23 @@ async function refreshShopCatalog() {
     shopListings.replaceChildren(shopEmptyState("Loading Shop", "Fetching published bucket listings…"));
   }
   try {
-    const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "catalog"}
-    });
+    const [{data, error}, {data: directoryData}] = await Promise.all([
+      supabase.functions.invoke(shopFunction, {body: {action: "catalog"}}),
+      supabase.functions.invoke(filesFunction, {body: {action: "profile_picture_directory"}})
+        .catch(() => ({data: null}))
+    ]);
     if (error) throw new Error(error.message || "Could not load Shop listings.");
     if (data?.error) throw new Error(data.error);
-    shopCatalogListings = Array.isArray(data?.listings) ? data.listings : [];
+    const publisherProfiles = new Map(
+      (Array.isArray(directoryData?.users) ? directoryData.users : []).map(profile => [
+        String(profile.username || "").toLocaleLowerCase(),
+        profile.pictureUrl || profile.googleAvatar || ""
+      ])
+    );
+    shopCatalogListings = (Array.isArray(data?.listings) ? data.listings : []).map(listing => ({
+      ...listing,
+      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
+    }));
     renderShopCatalog();
   } catch (error) {
     shopListings.replaceChildren(shopEmptyState("Shop couldn't load", error.message || "Try again in a moment."));
