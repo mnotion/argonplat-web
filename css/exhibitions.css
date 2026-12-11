@@ -4914,3 +4914,42 @@ html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-re
   box-shadow:0 0 0 2px #202329,0 1px 4px rgba(0,0,0,.4) !important;
 }
 
+
+
+/* Password-protected Shop listings */
+.shop-listing-lock-icon { width:58%;height:58%; }
+.shop-listing-actions[hidden] { display:none !important; }
+.shop-listing-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.shop-password-unlock { display:flex;gap:7px;width:100%;align-items:stretch; }
+.shop-password-unlock input {
+  min-width:0;flex:1;width:100%;height:42px;padding:0 10px;
+  border:1px solid rgba(40,48,56,.2);border-radius:9px;
+  background:rgba(255,255,255,.8);color:#30363a;font:inherit;font-size:13px;
+}
+.shop-listing-unlock {
+  flex:0 0 auto;min-width:76px;padding:0 12px;border:1px solid rgba(40,48,56,.2);
+  border-radius:9px;background:#eef1f2;color:#30363a;font:inherit;font-size:13px;
+  font-weight:650;cursor:pointer;
+}
+.shop-listing-unlock:disabled { opacity:.55;cursor:wait; }
+.shop-password-unlock input.is-rejected { animation:shop-password-shake .32s ease;border-color:#dc3545; }
+@keyframes shop-password-shake {
+  0%,100% { transform:translateX(0); }
+  20%,60% { transform:translateX(-5px); }
+  40%,80% { transform:translateX(5px); }
+}
+.shop-password-global-hint {
+  position:fixed;z-index:99999;top:18px;left:50%;transform:translate(-50%,-14px);
+  max-width:min(92vw,440px);padding:11px 16px;border-radius:10px;
+  background:#c93442;color:#fff;font-size:13px;font-weight:650;text-align:center;
+  opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;
+  box-shadow:0 8px 28px rgba(0,0,0,.2);
+}
+.shop-password-global-hint.is-visible { opacity:1;transform:translate(-50%,0); }
+html.dark-mode .shop-password-unlock input { background:#292d31;border-color:#41474c;color:#e4e7e9; }
+html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;color:#e4e7e9; }
+.publish-access-password {
+  width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border,#d7dcdf);
+  border-radius:9px;background:var(--surface,#fff);color:inherit;font:inherit;
+}
+.publish-password-help { display:block;margin-top:7px;color:var(--muted,#78828a);font-size:12px; }
