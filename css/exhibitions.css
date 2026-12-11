@@ -5059,9 +5059,16 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
   border-color:#292929 !important;
 }
 #shop-view .shop-bucket-row.is-password-locked .shop-listing-actions > .shop-listing-unlock-primary {
-  display:block !important;
-  flex:1 1 100% !important;
-  max-width:100% !important;
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 52px !important;
+  width:52px !important;
+  min-width:52px !important;
+  max-width:52px !important;
+  height:46px !important;
+  min-height:46px !important;
+  margin:0 auto !important;
+  padding:0 !important;
 }
 
 
@@ -5144,4 +5151,11 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
 }
 #shop-view .shop-bucket-row.is-password-locked .shop-password-unlock {
   width:100% !important;
+}
+
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-owner,
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-owner *,
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-meta,
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-meta * {
+  color:#fff !important;
 }
