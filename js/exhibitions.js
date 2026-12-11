@@ -157,7 +157,9 @@ function setBucketView(view) {
     currentFolderId = exhibitionRootId;
     renderItems();
   }
+  const previousView = activeBucketView;
   activeBucketView = view;
+  if (previousView === "shop" && view !== "shop") void flushPendingMutations();
   for (const [key, node] of Object.entries(bucketViewNodes)) {
     if (node) node.hidden = key !== view;
   }
@@ -1594,10 +1596,11 @@ async function flushPendingMutations() {
         for (const item of updatedItems) upsertItem(item);
         for (const entry of queuedMetadataAndDeletes)
           if (entry.type === "delete") removeCachedItems([entry.itemId]);
-        // Do not rebuild a shared folder's DOM during the background sync.
-        // Its contents are read-only here and should remain stable while open.
-        if (!activeSharedBucket) renderItems();
-        if (exhibitionRootId)
+        // Keep the five-second background sync away from Mart and other
+        // non-workspace views. Updating the in-memory cache is safe; rebuilding
+        // My Stuff's DOM while another view is active is not.
+        if (activeBucketView === "my-stuff" && !activeSharedBucket) renderItems();
+        if (activeBucketView === "my-stuff" && exhibitionRootId)
           refreshExhibitions().catch(
               error => console.warn("Storage usage refresh failed:", error.message));
       })()
@@ -1610,7 +1613,9 @@ async function flushPendingMutations() {
   return pendingFlushPromise;
 }
 setInterval(() => {
-  flushPendingMutations();
+  // Mart is an interactive catalogue, not an editable workspace. Do not
+  // flush the workspace mutation queue every five seconds while it is open.
+  if (activeBucketView !== "shop") flushPendingMutations();
 }, 5000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flushPendingMutations();
