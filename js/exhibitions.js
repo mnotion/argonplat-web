@@ -145,7 +145,6 @@ const bucketViewNodes = {
   "my-stuff": document.getElementById("my-stuff-view"),
   pairs: document.getElementById("pairs-view"),
   shop: document.getElementById("shop-view"),
-  "get-edge": document.getElementById("get-edge-view")
 };
 let activeBucketView = "my-stuff";
 let sharedReturnView = "pairs";
