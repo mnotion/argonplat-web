@@ -254,11 +254,10 @@ Deno.serve(async (req: Request) => {
       if (!publicationId) return json(400, {error:"Invalid listing."}, origin);
       const {data: publication, error: publicationError} = await admin
         .from("coolanas_bucket_shop_publications")
-        .select("id,owner_id,bucket_id,status")
+        .select("id,owner_id,bucket_id,status,storage_prefix")
         .eq("id", publicationId)
-        .eq("status", "published")
         .maybeSingle();
-      if (publicationError || !publication) return json(404, {error:"This listing is no longer published."}, origin);
+      if (publicationError || !publication) return json(404, {error:"This listing no longer exists."}, origin);
       let mayRevoke = publication.owner_id === userId;
       if (!mayRevoke && publication.bucket_id) {
         const {data: rootBucket} = await admin.from("coolanas_files")
@@ -266,10 +265,20 @@ Deno.serve(async (req: Request) => {
         mayRevoke = rootBucket?.owner_id === userId;
       }
       if (!mayRevoke) return json(403, {error:"Only the publisher or original bucket owner can revoke this listing."}, origin);
-      const {error: revokeError} = await admin.from("coolanas_bucket_shop_publications")
-        .update({status:"unpublished"}).eq("id", publicationId).eq("status","published");
-      if (revokeError) throw revokeError;
-      return json(200, {success:true, publicationId}, origin);
+
+      // Remove the actual public objects as well as the database publication.
+      // Merely changing status leaves the unique live-publication record behind,
+      // preventing this same bucket from being published again.
+      if (typeof publication.storage_prefix === "string" && publication.storage_prefix) {
+        await deletePrefix(publication.storage_prefix);
+      }
+      const {error: forkDeleteError} = await admin.from("coolanas_bucket_shop_forks")
+        .delete().eq("publication_id", publicationId);
+      if (forkDeleteError) throw forkDeleteError;
+      const {error: publicationDeleteError} = await admin.from("coolanas_bucket_shop_publications")
+        .delete().eq("id", publicationId);
+      if (publicationDeleteError) throw publicationDeleteError;
+      return json(200, {success:true, publicationId, deleted:true}, origin);
     }
 
     if (action === "download_zip") {
@@ -597,16 +606,32 @@ Deno.serve(async (req: Request) => {
 
       const bucketPrefix = bucketRow.storage_path.endsWith("/") ? bucketRow.storage_path : bucketRow.storage_path + "/";
 
-        const { data: existing, error: existingError } = await admin.from("coolanas_bucket_shop_publications")
-          .select("owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status")
+        const { data: existingPublications, error: existingError } = await admin.from("coolanas_bucket_shop_publications")
+          .select("id,owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status")
           .eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("bucket_id", bucketRow.id)
-          .eq("publication_type", "live").eq("status", "published").maybeSingle();
+          .eq("publication_type", "live");
         if (existingError) throw existingError;
-        if (existing) {
+        const activePublication = (existingPublications ?? []).find((row: any) => row.status === "published");
+        if (activePublication) {
           return json(409, { error: "This bucket is already published live.", listing: {
-            bID: "#" + existing.bid, type: "live", bucketName: existing.bucket_name,
-            ownerUsername: existing.owner_username, createdAt: existing.created_at,
+            bID: "#" + activePublication.bid, type: "live", bucketName: activePublication.bucket_name,
+            ownerUsername: activePublication.owner_username, createdAt: activePublication.created_at,
           } }, origin);
+        }
+
+        // Clean up records left behind by the previous status-only revoke flow.
+        // Those unpublished rows still occupy the bucket's unique publication slot.
+        for (const stalePublication of existingPublications ?? []) {
+          if (stalePublication.status === "published") continue;
+          if (typeof stalePublication.storage_prefix === "string" && stalePublication.storage_prefix) {
+            await deletePrefix(stalePublication.storage_prefix);
+          }
+          const {error: staleForkDeleteError} = await admin.from("coolanas_bucket_shop_forks")
+            .delete().eq("publication_id", stalePublication.id);
+          if (staleForkDeleteError) throw staleForkDeleteError;
+          const {error: stalePublicationDeleteError} = await admin.from("coolanas_bucket_shop_publications")
+            .delete().eq("id", stalePublication.id);
+          if (stalePublicationDeleteError) throw stalePublicationDeleteError;
         }
 
         const storagePrefix = "public/live/" + profile.uit + "/#" + requestedBid + "/";
