@@ -3196,6 +3196,22 @@ async function uploadEntries(entries, parentId = currentFolderId) {
 }
 const picker = document.getElementById("file-picker");
 const folderPicker = document.getElementById("folder-picker");
+const uploadFilesOption = addWrap.querySelector("#upload-option");
+const uploadFolderOption = addWrap.querySelector("#upload-folder-option");
+uploadFilesOption?.addEventListener("click", event => {
+  event.preventDefault();
+  event.stopPropagation();
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
+  picker?.click();
+});
+uploadFolderOption?.addEventListener("click", event => {
+  event.preventDefault();
+  event.stopPropagation();
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
+  folderPicker?.click();
+});
 picker.addEventListener("change", async () => {
   addMenu.hidden = true;
   addToggle.setAttribute("aria-expanded", "false");
