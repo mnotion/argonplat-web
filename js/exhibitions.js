@@ -624,19 +624,37 @@ async function refreshShopCatalog() {
       ? {Authorization: "Bearer " + sessionData.session.access_token}
       : {};
     const cursor = getMartCatalogCursor();
-    const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "catalog", ...(cursor ? {since: new Date(cursor).toISOString()} : {})},
-      headers: catalogHeaders
-    });
+    const [{data, error}, {data: directoryData}] = await Promise.all([
+      supabase.functions.invoke(shopFunction, {
+        body: {action: "catalog", ...(cursor ? {since: new Date(cursor).toISOString()} : {})},
+        headers: catalogHeaders
+      }),
+      supabase.functions.invoke(filesFunction, {
+        body: {action: "profile_picture_directory"},
+        headers: catalogHeaders
+      }).catch(() => ({data:null}))
+    ]);
     if (error) throw new Error(error.message || "Could not load new Mart listings.");
     if (data?.error) throw new Error(data.error);
-    const incoming = Array.isArray(data?.listings) ? data.listings : [];
+    const publisherProfiles = new Map(
+      (Array.isArray(directoryData?.users) ? directoryData.users : []).map(profile => [
+        String(profile.username || "").toLocaleLowerCase(),
+        profile.pictureUrl || profile.googleAvatar || ""
+      ])
+    );
+    const incoming = (Array.isArray(data?.listings) ? data.listings : []).map(listing => ({
+      ...listing,
+      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
+    }));
     const existingById = new Map(shopCatalogListings.map(listing => [listing.id, listing]));
     for (const listing of incoming) {
       existingById.set(listing.id, {...existingById.get(listing.id), ...listing});
     }
-    shopCatalogListings = [...existingById.values()]
-      .sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+    // Refresh signed profile-photo URLs for cached listings too; they expire.
+    shopCatalogListings = [...existingById.values()].map(listing => ({
+      ...listing,
+      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
+    })).sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
     writeShopCatalogCache(shopCatalogListings);
     renderShopCatalog();
   } catch (error) {
@@ -931,12 +949,7 @@ function layoutPublishThumbnailImage() {
   image.style.left = publishThumbnailState.x + "px";
   image.style.top = publishThumbnailState.y + "px";
 }
-document.getElementById("publish-thumbnail-add")?.addEventListener("click", () => {
-  document.getElementById("publish-thumbnail-input")?.click();
-});
-document.getElementById("publish-thumbnail-copy")?.addEventListener("click", () => {
-  document.getElementById("publish-thumbnail-input")?.click();
-});
+
 document.getElementById("publish-thumbnail-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
   if (!file) return;
