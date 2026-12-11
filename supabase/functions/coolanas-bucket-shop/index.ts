@@ -1,7 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import {
-  CopyObjectCommand,
   DeleteObjectsCommand,
   HeadObjectCommand,
   GetObjectCommand,
@@ -49,16 +48,6 @@ function token6(): string {
   return Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
 }
 
-function snapshot20(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(20)), value => String(value % 10)).join("");
-}
-
-function suffix4(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
-  const value = (((bytes[0] << 24) >>> 0) + (bytes[1] << 16) + (bytes[2] << 8) + bytes[3]) % 10000;
-  return String(value).padStart(4, "0");
-}
-
 function generateAccessCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -67,18 +56,6 @@ function generateAccessCode(): string {
 async function hashAccessCode(code: string): Promise<string> {
   return await sha256(new TextEncoder().encode(code.trim().toUpperCase()));
 }
-function safeBucketSegment(value: string): string {
-  return value.normalize("NFKC")
-    .replace(/\s+/g, "_")
-    .replace(/[^\p{L}\p{N}._-]+/gu, "_")
-    .replace(/^[_\.]+|[_\.]+$/g, "")
-    .slice(0, 100) || "bucket";
-}
-
-function copySource(bucketName: string, key: string): string {
-  return "/" + bucketName + "/" + key.split("/").map(encodeURIComponent).join("/");
-}
-
 const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 
@@ -135,6 +112,7 @@ Deno.serve(async (req: Request) => {
     // The catalog is deliberately public. All account-specific operations below
     // require a separately verified Supabase access token.
     if (action === "catalog") {
+      await deletePrefix("public/one-time/");
       // Catalog remains public, but use an optional valid session to mark the
       // viewer's own listings so the UI can disable self-forking.
       let viewerUit: string | null = null;
@@ -153,7 +131,7 @@ Deno.serve(async (req: Request) => {
         }
       }
       const { data, error } = await admin.from("coolanas_bucket_shop_publications")
-        .select("id,owner_uit,bid,bucket_id,publication_type,snapshot_id,bucket_name,owner_username,created_at,metadata,storage_prefix")
+        .select("id,owner_uit,bid,bucket_id,publication_type,bucket_name,owner_username,created_at,metadata,storage_prefix")
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .limit(100);
@@ -179,16 +157,12 @@ Deno.serve(async (req: Request) => {
         }
         return {
           id: row.id, ownerUit: row.owner_uit, bID: "#" + row.bid,
-          type: row.publication_type, snapshotId: row.snapshot_id?.trim() || null,
+          type: "live",
           bucketName: row.bucket_name, ownerUsername: row.owner_username,
           description: typeof row.metadata?.description === "string" ? row.metadata.description : "",
           folderColor: typeof bucketColors.get(row.bucket_id) === "string" ? bucketColors.get(row.bucket_id) : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: Boolean(viewerUit && row.owner_uit === viewerUit),
-          downloadAvailable: row.publication_type === "live" || (
-            row.publication_type === "one-time" &&
-            row.metadata?.contentHash !== "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-          ),
           accessRequired: (row.metadata?.visibility === "private" && (row.metadata?.privateMode ?? row.metadata?.config?.private_mode) === "code"),
         };
       }));
@@ -227,7 +201,7 @@ Deno.serve(async (req: Request) => {
       const publicationId = cleanUuid(body.publicationId);
       if (!publicationId) return json(400, {error:"Invalid publication."}, origin);
       const {data:publication,error:publicationError} = await admin.from("coolanas_bucket_shop_publications")
-        .select("id,owner_id,bucket_id,publication_type,snapshot_id,bucket_name,storage_prefix,status,metadata")
+        .select("id,owner_id,bucket_id,publication_type,bucket_name,storage_prefix,status,metadata")
         .eq("id",publicationId).eq("status","published").single();
       if (publicationError || !publication) return json(404,{error:"This listing is unavailable."},origin);
       const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
@@ -245,33 +219,19 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      let files: Array<{Key:string;relativePath:string}> = [];
-      if (publication.publication_type === "live") {
-        if (!publication.bucket_id) return json(410,{error:"The original bucket is no longer available."},origin);
-        const {data:sourceBucket,error:sourceError} = await admin.from("coolanas_files")
-          .select("id,owner_id,parent_id,name,item_type,storage_path")
-          .eq("id",publication.bucket_id).eq("owner_id",publication.owner_id).eq("item_type","folder").single();
-        if (sourceError || !sourceBucket || typeof sourceBucket.storage_path !== "string") {
-          return json(410,{error:"The original bucket is no longer available."},origin);
-        }
-        const prefix = sourceBucket.storage_path.endsWith("/") ? sourceBucket.storage_path : sourceBucket.storage_path + "/";
-        const entries = await loadBucketTree(admin,publication.owner_id,sourceBucket.id,prefix);
-        files = entries.filter((entry:any) => entry.type === "file" && typeof entry.storagePath === "string")
-          .map((entry:any) => ({Key:entry.storagePath,relativePath:entry.relativePath}));
-      } else if (publication.publication_type === "one-time") {
-        const prefix = publication.storage_prefix + "content/";
-        const objects = await listObjects(prefix,10000);
-        files = objects.filter((object:any) => typeof object.Key === "string" &&
-          object.Key.startsWith(prefix) && object.Key !== prefix && !object.Key.endsWith("/"))
-          .map((object:any) => ({Key:object.Key,relativePath:object.Key.slice(prefix.length)}));
-      } else {
-        return json(400,{error:"Unsupported publication type."},origin);
+      if (publication.publication_type !== "live" || !publication.bucket_id) return json(404,{error:"This listing is unavailable."},origin);
+      const {data:sourceBucket,error:sourceError} = await admin.from("coolanas_files")
+        .select("id,owner_id,parent_id,name,item_type,storage_path")
+        .eq("id",publication.bucket_id).eq("owner_id",publication.owner_id).eq("item_type","folder").single();
+      if (sourceError || !sourceBucket || typeof sourceBucket.storage_path !== "string") {
+        return json(410,{error:"The original bucket is no longer available."},origin);
       }
-
+      const prefix = sourceBucket.storage_path.endsWith("/") ? sourceBucket.storage_path : sourceBucket.storage_path + "/";
+      const entries = await loadBucketTree(admin,publication.owner_id,sourceBucket.id,prefix);
+      const files = entries.filter((entry:any) => entry.type === "file" && typeof entry.storagePath === "string")
+        .map((entry:any) => ({Key:entry.storagePath,relativePath:entry.relativePath}));
       if (!files.length) {
-        return json(409,{error:publication.publication_type === "live"
-          ? "This bucket currently contains no files to download."
-          : "This published snapshot contains no files to download. Publish the bucket again after adding files."},origin);
+        return json(409,{error:"This bucket currently contains no files to download."},origin);
       }
       const safeName = String(publication.bucket_name || "bucket").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(0,80) || "bucket";
       const validFiles = files.filter((object:any) => {
@@ -340,7 +300,7 @@ Deno.serve(async (req: Request) => {
       if (!publicationId) return json(400, { error: "Invalid publication." }, origin);
       const { data: publication, error: publicationError } = await admin
         .from("coolanas_bucket_shop_publications")
-        .select("id,owner_id,bucket_id,bid,publication_type,snapshot_id,bucket_name,owner_username,owner_uit,storage_prefix,status,metadata")
+        .select("id,owner_id,bucket_id,bid,publication_type,bucket_name,owner_username,owner_uit,storage_prefix,status,metadata")
         .eq("id", publicationId).eq("status", "published").single();
       if (publicationError || !publication) return json(404, { error: "This listing is unavailable." }, origin);
       const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
@@ -368,12 +328,7 @@ Deno.serve(async (req: Request) => {
         const prefix = sourceBucket.storage_path.endsWith("/") ? sourceBucket.storage_path : sourceBucket.storage_path + "/";
         entries = await loadBucketTree(admin, publication.owner_id, sourceBucket.id, prefix);
       } else {
-        const objects = await listObjects(publication.storage_prefix + "content/", 10000);
-        const prefix = publication.storage_prefix + "content/";
-        entries = objects.filter((object: any) => typeof object.Key === "string" &&
-          object.Key !== prefix && !object.Key.endsWith("/")).map((object: any) => ({
-            type: "file" as const, relativePath: object.Key.slice(prefix.length), storagePath: object.Key,
-          })).filter((entry: any) => entry.relativePath && !entry.relativePath.split("/").some((part: string) => part === "." || part === ".."));
+        return json(404, { error: "This listing is unavailable." }, origin);
       }
       const files = await Promise.all(entries.filter(entry => entry.type === "file" && entry.storagePath).map(async entry => ({
         path: entry.relativePath,
@@ -381,14 +336,13 @@ Deno.serve(async (req: Request) => {
           Bucket: b2Bucket, Key: entry.storagePath!, ResponseContentDisposition: "attachment",
         }), { expiresIn: 900 }),
       })));
-      return json(200, {bucketName:publication.bucket_name,type:publication.publication_type,
-        snapshotId:publication.snapshot_id?.trim()||null,live:publication.publication_type==="live",files},origin);
+      return json(200, {bucketName:publication.bucket_name,type:"live",live:true,files},origin);
     }
 
     if (action === "fork") {
       const publicationId=cleanUuid(body.publicationId);
       if(!publicationId)return json(400,{error:"Invalid listing."},origin);
-      const {data:p,error:e}=await admin.from("coolanas_bucket_shop_publications").select("id,owner_id,publication_type,status,metadata,bucket_name,owner_username,bid,snapshot_id").eq("id",publicationId).eq("status","published").single();
+      const {data:p,error:e}=await admin.from("coolanas_bucket_shop_publications").select("id,owner_id,publication_type,status,metadata,bucket_name,owner_username,bid").eq("id",publicationId).eq("status","published").single();
       if(e||!p)return json(404,{error:"This listing is unavailable."},origin);
       if(p.publication_type!=="live")return json(400,{error:"One-time uploads are fixed downloads, not live forks."},origin);
       if((p.metadata?.visibility??"public")!=="public")return json(403,{error:"Only public listings can be forked."},origin);
@@ -397,9 +351,9 @@ Deno.serve(async (req: Request) => {
       return json(200,{success:true,fork:{...fork,bucketName:p.bucket_name,ownerUsername:p.owner_username,bID:"#"+p.bid}},origin);
     }
     if (action === "my_forks") {
-      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,bucket_name,owner_username,bid,publication_type,snapshot_id,status)").eq("owner_id",userId).order("created_at",{ascending:false});
+      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,bucket_name,owner_username,bid,publication_type,status)").eq("owner_id",userId).order("created_at",{ascending:false});
       if(error)throw error;
-      return json(200,{forks:(data??[]).filter((r:any)=>r.publication?.status==="published").map((r:any)=>({id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:r.publication.bucket_name,ownerUsername:r.publication.owner_username,bID:"#"+r.publication.bid,type:r.publication.publication_type,snapshotId:r.publication.snapshot_id?.trim()||null}))},origin);
+      return json(200,{forks:(data??[]).filter((r:any)=>r.publication?.status==="published").map((r:any)=>({id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:r.publication.bucket_name,ownerUsername:r.publication.owner_username,bID:"#"+r.publication.bid,type:r.publication.publication_type}))},origin);
     }
     if (action === "unfork") {
       const forkId=cleanUuid(body.forkId);if(!forkId)return json(400,{error:"Invalid fork."},origin);
@@ -465,7 +419,7 @@ Deno.serve(async (req: Request) => {
         await Promise.all([
           admin.from("coolanas_bucket_identities").select("bucket_id,bid").eq("owner_id", userId),
           admin.from("coolanas_bucket_shop_publications")
-            .select("bucket_id,bid,publication_type,snapshot_id,status,created_at,metadata")
+            .select("bucket_id,bid,publication_type,status,created_at,metadata")
             .eq("owner_id", userId).order("created_at", { ascending: false }),
         ]);
       if (identityError) throw identityError;
@@ -476,11 +430,7 @@ Deno.serve(async (req: Request) => {
       const directoryPrefixes = [
         "public/",
         "public/live/",
-        "public/one-time/",
         "public/live/" + profile.uit + "/",
-        ...(typeof profile.username === "string" && profile.username
-          ? ["public/one-time/" + encodeURIComponent(profile.username) + "/"]
-          : []),
       ];
       await Promise.all(directoryPrefixes.map(async (key: string) => {
         try {
@@ -519,7 +469,6 @@ Deno.serve(async (req: Request) => {
         const existing = publicationsByBucket.get(publication.bucket_id) ?? [];
         existing.push({
           type: publication.publication_type,
-          snapshotId: publication.snapshot_id?.trim() || null,
           status: publication.status,
           visibility: publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public",
           privateMode: publication.metadata?.privateMode ?? publication.metadata?.config?.private_mode ?? null,
@@ -545,10 +494,6 @@ Deno.serve(async (req: Request) => {
         (typeof body.bid === "string" ? body.bid.replace(/^#/, "") : "");
       if (!/^[A-Za-z0-9]{6}$/.test(requestedBid)) {
         return json(400, { error: "A valid six-character bID is required." }, origin);
-      }
-      const publicationType = body.type;
-      if (publicationType !== "live" && publicationType !== "one-time") {
-        return json(400, { error: "Choose live or one-time publishing." }, origin);
       }
       const visibility = body.visibility === "private" ? "private" : "public";
       const privateMode = body.privateMode === "code" ? "code" : "only-me";
@@ -593,7 +538,6 @@ Deno.serve(async (req: Request) => {
 
       const bucketPrefix = bucketRow.storage_path.endsWith("/") ? bucketRow.storage_path : bucketRow.storage_path + "/";
 
-      if (publicationType === "live") {
         const { data: existing, error: existingError } = await admin.from("coolanas_bucket_shop_publications")
           .select("owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status")
           .eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("bucket_id", bucketRow.id)
@@ -669,131 +613,6 @@ Deno.serve(async (req: Request) => {
           bID: "#" + requestedBid, type: "live", bucketName: bucketRow.name,
           storagePrefix, createdAt: new Date().toISOString(), accessCode,
         } }, origin);
-      }
-
-      // Build a canonical logical tree from the bucket records. The B2 object
-      // keys contain internal file IDs, so they must not affect duplicate detection.
-      const contentEntries = await loadBucketTree(admin, userId, bucketRow.id, bucketPrefix);
-      const snapshotFileCount = contentEntries.filter(entry => entry.type === "file").length;
-      if (snapshotFileCount === 0) {
-        return json(409, { error: "This bucket has no files to include in a one-time snapshot. Add files, then publish it again." }, origin);
-      }
-      const contentHash = await hashBucketContent(contentEntries);
-      const { data: duplicate, error: duplicateError } = await admin.from("coolanas_bucket_shop_publications")
-        .select("snapshot_id").eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("publication_type", "one-time")
-        .eq("content_hash", contentHash).eq("status", "published").maybeSingle();
-      if (duplicateError) throw duplicateError;
-      if (duplicate) {
-        return json(409, { error: "This exact bucket content has already been published.", snapshotId: duplicate.snapshot_id?.trim() }, origin);
-      }
-
-      let storagePrefix = "";
-      for (let attempt = 0; attempt < 30; attempt++) {
-        const folderName = safeBucketSegment(bucketRow.name) + "_" + suffix4();
-        const candidate = "public/one-time/" + encodeURIComponent(username) + "/" + folderName + "/";
-        const { data: collision, error: collisionError } = await admin.from("coolanas_bucket_shop_publications")
-          .select("id").eq("storage_prefix", candidate).maybeSingle();
-        if (collisionError) throw collisionError;
-        if (collision) continue;
-        const existingObjects = await s3.send(new ListObjectsV2Command({
-          Bucket: b2Bucket, Prefix: candidate, MaxKeys: 1,
-        }));
-        if ((existingObjects.Contents ?? []).length) continue;
-        storagePrefix = candidate;
-        break;
-      }
-      if (!storagePrefix) throw new Error("Could not allocate a unique one-time listing folder.");
-
-      let snapshotId = "";
-      let publication: any = null;
-      for (let attempt = 0; attempt < 30; attempt++) {
-        snapshotId = snapshot20();
-        const { data, error } = await admin.from("coolanas_bucket_shop_publications")
-          .insert({
-            owner_id: userId, bucket_id: bucketRow.id, bid: requestedBid,
-            publication_type: "one-time", snapshot_id: snapshotId,
-            content_hash: contentHash, bucket_name: bucketRow.name,
-            owner_username: username, owner_uit: profile.uit,
-            storage_prefix: storagePrefix,
-            metadata: {
-            version: 1, versioned: true, contentHash, visibility, description,
-            privateMode: visibility === "private" ? privateMode : null, accessCodeHash,
-            thumbnailKey: thumbnailInput ? storagePrefix + "thumbnail." + thumbnailInput.extension : null,
-          },
-          }).select("id").single();
-        if (!error) {
-          publication = data;
-          break;
-        }
-        if (error.code === "23505") {
-          if (String(error.message || "").includes("coolanas_shop_prevent_duplicate_snapshots")) {
-            return json(409, { error: "This exact bucket content has already been published." }, origin);
-          }
-          continue;
-        }
-        throw error;
-      }
-      if (!publication) throw new Error("Could not allocate a unique snapshot identity.");
-
-      try {
-        if (thumbnailInput) {
-          await s3.send(new PutObjectCommand({
-            Bucket: b2Bucket, Key: storagePrefix + "thumbnail." + thumbnailInput.extension,
-            Body: thumbnailInput.bytes, ContentType: thumbnailInput.contentType,
-          }));
-        }
-        await s3.send(new PutObjectCommand({
-          Bucket: b2Bucket, Key: storagePrefix + "content/",
-          Body: new Uint8Array(0), ContentType: "application/x-directory",
-        }));
-        for (const entry of contentEntries) {
-          const destinationKey = storagePrefix + "content/" + entry.relativePath;
-          if (entry.type === "folder") {
-            await s3.send(new PutObjectCommand({
-              Bucket: b2Bucket, Key: destinationKey + "/",
-              Body: new Uint8Array(0), ContentType: "application/x-directory",
-            }));
-            continue;
-          }
-          await s3.send(new CopyObjectCommand({
-            Bucket: b2Bucket,
-            CopySource: copySource(b2Bucket, entry.storagePath),
-            Key: destinationKey,
-          }));
-        }
-
-        const publishedAt = new Date().toISOString();
-        const jsonFiles: Record<string, unknown> = {
-          "config.json": {
-            version: 1, type: "one-time", versioned: true, visibility,
-            private_mode: visibility === "private" ? privateMode : null,
-            snapshot_id: snapshotId, owner_uit: profile.uit,
-            bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
-            content_sha256: contentHash, published_at: publishedAt,
-          },
-          "payments.json": { version: 1, enabled: false, status: "not_implemented" },
-          "statistics.json": { version: 1, views: 0, downloads: 0, forks: 0 },
-          "style.json": { version: 1, layout: "default" },
-          "legal.json": { version: 1, owner_uit: profile.uit, license_status: "not_set" },
-        };
-        for (const [name, value] of Object.entries(jsonFiles)) {
-          await s3.send(new PutObjectCommand({
-            Bucket: b2Bucket, Key: storagePrefix + name,
-            Body: JSON.stringify(value, null, 2),
-            ContentType: "application/json; charset=utf-8",
-          }));
-        }
-      } catch (error) {
-        await deletePrefix(storagePrefix);
-        await admin.from("coolanas_bucket_shop_publications").delete().eq("id", publication.id);
-        throw error;
-      }
-
-      const fileCount = contentEntries.filter(entry => entry.type === "file").length;
-      return json(200, { success: true, listing: {
-        bID: "#" + requestedBid, type: "one-time", snapshotId,
-        bucketName: bucketRow.name, storagePrefix, contentHash, fileCount, accessCode,
-      } }, origin);
     }
 
     return json(400, { error: "Unsupported Bucket Shop action." }, origin);
@@ -824,7 +643,7 @@ Deno.serve(async (req: Request) => {
   }
 
   async function deletePrefix(prefix: string): Promise<void> {
-    const objects = await listObjects(prefix, 10000);
+    const objects = await listObjects(prefix, 100000);
     for (let offset = 0; offset < objects.length; offset += 1000) {
       const batch = objects.slice(offset, offset + 1000)
         .map(item => ({ Key: item.Key }))
