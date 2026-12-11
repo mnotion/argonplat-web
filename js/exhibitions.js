@@ -159,7 +159,7 @@ function setBucketView(view) {
   }
   const previousView = activeBucketView;
   activeBucketView = view;
-  if (previousView === "shop" && view !== "shop") void flushPendingMutations();
+  if (previousView === "shop" && view !== "shop") void flushPendingMutations({force:true});
   for (const [key, node] of Object.entries(bucketViewNodes)) {
     if (node) node.hidden = key !== view;
   }
@@ -1542,7 +1542,11 @@ async function queueFileMutation(type, itemId, changes) {
   }
   renderItems();
 }
-async function flushPendingMutations() {
+async function flushPendingMutations({force = false} = {}) {
+  // Mart is deliberately isolated from every workspace mutation flush path,
+  // including startup reconciliation and lifecycle callbacks. Only an
+  // explicit transition out of Mart may force a flush.
+  if (!force && (activeBucketView === "shop" || document.body.dataset.bucketView === "shop")) return;
   if (pendingFlushPromise) return pendingFlushPromise;
   pendingFlushPromise =
       (async () => {
@@ -1613,9 +1617,8 @@ async function flushPendingMutations() {
   return pendingFlushPromise;
 }
 setInterval(() => {
-  // Only workspace views participate in the five-second mutation sync.
-  if (activeBucketView === "shop") return;
-  flushPendingMutations();
+  if (activeBucketView === "shop" || document.body.dataset.bucketView === "shop") return;
+  void flushPendingMutations();
 }, 5000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && activeBucketView !== "shop") flushPendingMutations();
@@ -3688,13 +3691,17 @@ async function checkForWorkspaceChanges() {
     console.warn("Background bucket check failed:", error.message);
   }
 }
-setInterval(checkForWorkspaceChanges, 30000);
+setInterval(() => {
+  if (activeBucketView === "shop" || document.body.dataset.bucketView === "shop") return;
+  void checkForWorkspaceChanges();
+}, 30000);
 supabase.channel("coolanas-bucket-workspace-" + user.id)
   .on("postgres_changes", {
     event:"*",schema:"public",table:"coolanas_files",
     filter:"owner_id=eq." + user.id
   }, () => {
-    if (activeBucketView !== "shop") void checkForWorkspaceChanges();
+    if (activeBucketView !== "shop" && document.body.dataset.bucketView !== "shop")
+      void checkForWorkspaceChanges();
   })
   .subscribe(status => {
     if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
