@@ -501,6 +501,28 @@ function renderShopCatalog() {
     }
     card.append(artwork,title,actions);
 
+    if (listing.isOwner) {
+      const revokeButton = document.createElement("button");
+      revokeButton.type = "button";
+      revokeButton.className = "shop-listing-revoke";
+      revokeButton.setAttribute("aria-label", "Delete your post?");
+      revokeButton.title = "Delete your post?";
+      revokeButton.textContent = "×";
+      revokeButton.addEventListener("click", async () => {
+        const confirmed = window.confirm("Are you sure you want to revoke public access?");
+        if (!confirmed) return;
+        revokeButton.disabled = true;
+        try {
+          await invokeShopAction({action:"revoke",publicationId:listing.id});
+          card.remove();
+        } catch (error) {
+          alert(error.message || "Could not revoke public access.");
+          revokeButton.disabled = false;
+        }
+      });
+      card.append(revokeButton);
+    }
+
     const owner = document.createElement("div");
     owner.className = "shop-listing-publisher";
     const publisherName = String(listing.ownerUsername || "Coolanas user").trim();
