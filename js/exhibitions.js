@@ -600,8 +600,22 @@ function renderShopCatalog() {
           }
           submit.disabled = true;
           try {
-            const result = await invokeShopAction({action:"verify_access",publicationId:listing.id,password});
-            if (!result?.success) throw new Error("Incorrect password.");
+            const {data:{session},error:sessionError} = await supabase.auth.getSession();
+            if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+            const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+              method:"POST",
+              headers:{
+                "Content-Type":"application/json",
+                "apikey":SUPABASE_PUBLISHABLE_KEY,
+                "Authorization":"Bearer " + session.access_token
+              },
+              body:JSON.stringify({action:"verify_access",publicationId:listing.id,password})
+            });
+            let result = {};
+            try { result = await response.json(); } catch {}
+            if (!response.ok || result.success !== true) {
+              throw new Error(result.error || (response.status === 403 ? "Incorrect password." : "Could not verify password."));
+            }
             unlockedPassword = password;
             card.classList.remove("is-password-locked");
             card.classList.add("is-password-unlocked");
