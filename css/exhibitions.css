@@ -4792,3 +4792,48 @@ html.dark-mode body header.site-topbar.bucket-topbar,
 html.dark-mode body.site-nav-scrolled header.site-topbar.bucket-topbar {
   background-color:#242629 !important;
 }
+
+
+/* Restore the mail control outline and circular profile frame on Bucket. */
+header.site-topbar.bucket-topbar .site-topbar-actions .mail-button {
+  width:42px !important;
+  height:42px !important;
+  min-width:42px !important;
+  min-height:42px !important;
+  padding:0 !important;
+  border:1px solid rgba(45,55,65,.16) !important;
+  border-radius:50% !important;
+  background:rgba(255,255,255,.88) !important;
+  color:#444 !important;
+  box-shadow:0 2px 9px rgba(20,25,35,.10) !important;
+  display:grid !important;
+  place-items:center !important;
+}
+header.site-topbar.bucket-topbar .site-topbar-actions .profile-button {
+  width:42px !important;
+  height:42px !important;
+  min-width:42px !important;
+  min-height:42px !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  border:1px solid rgba(45,55,65,.2) !important;
+  border-radius:50% !important;
+  background:#eee !important;
+  box-shadow:0 2px 9px rgba(20,25,35,.10) !important;
+  display:grid !important;
+  place-items:center !important;
+}
+header.site-topbar.bucket-topbar .site-topbar-actions .profile-button img {
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  border-radius:50% !important;
+  object-fit:cover !important;
+}
+html.dark-mode header.site-topbar.bucket-topbar .site-topbar-actions .mail-button,
+html.dark-mode header.site-topbar.bucket-topbar .site-topbar-actions .profile-button {
+  border-color:rgba(255,255,255,.2) !important;
+  background:#303236 !important;
+  color:#eee !important;
+  box-shadow:0 2px 9px rgba(0,0,0,.2) !important;
+}
