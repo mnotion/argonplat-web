@@ -421,7 +421,7 @@ function renderShopCatalog() {
 
   for (const listing of listings) {
     const card = document.createElement("article");
-    card.className = "shop-listing-card";
+    card.className = "shop-bucket-row";
 
     const descriptionText = typeof listing.description === "string" ? listing.description.trim() : "";
     if (descriptionText) {
@@ -476,9 +476,6 @@ function renderShopCatalog() {
       }
       artwork.append(icon);
     }
-
-    const actions = document.createElement("div");
-    actions.className = "shop-listing-actions";
 
     let unlockedPassword = "";
     const actions = document.createElement("div");
