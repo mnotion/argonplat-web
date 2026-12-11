@@ -654,8 +654,8 @@ async function refreshShopCatalog() {
     const ownedIds = new Set(Array.isArray(data?.ownedPublicationIds) ? data.ownedPublicationIds : []);
     shopCatalogListings = [...existingById.values()].map(listing => ({
       ...listing,
-      isOwner: ownedIds.has(listing.id) || Boolean(listing.isOwner && !hasCachedListings),
-      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
+      isOwner: ownedIds.has(listing.id) || Boolean(listing.isOwner),
+      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").trim().toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
     })).sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
     writeShopCatalogCache(shopCatalogListings);
     renderShopCatalog();
@@ -732,13 +732,14 @@ function renderPublishBuckets() {
     tile.dataset.bucketId = bucket.id;
     tile.setAttribute("aria-pressed", "false");
     tile.append(document.createRange().createContextualFragment(bucketSvg));
-    const bucketColor = typeof bucket.folder_color === "string" && /^#[0-9a-f]{6}$/i.test(bucket.folder_color)
-      ? bucket.folder_color
+    const rawBucketColor = bucket.folder_color || bucket.folderColor || bucket.color || "";
+    const bucketColor = typeof rawBucketColor === "string" && /^#[0-9a-f]{6}$/i.test(rawBucketColor)
+      ? rawBucketColor
       : null;
     if (bucketColor) {
       tile.style.setProperty("--bucket-color", bucketColor);
       const bucketIcon = tile.querySelector(".bucket-icon");
-      if (bucketIcon) bucketIcon.style.color = bucketColor;
+      if (bucketIcon) bucketIcon.style.setProperty("color", bucketColor, "important");
     }
     const label = document.createElement("span");
     label.textContent = bucket.name || "Untitled bucket";
@@ -960,6 +961,14 @@ function layoutPublishThumbnailImage() {
   image.style.top = publishThumbnailState.y + "px";
 }
 
+document.getElementById("publish-thumbnail-add")?.addEventListener("click", () => {
+  const input = document.getElementById("publish-thumbnail-input");
+  if (input) input.click();
+});
+document.getElementById("publish-thumbnail-copy")?.addEventListener("click", () => {
+  const input = document.getElementById("publish-thumbnail-input");
+  if (input) input.click();
+});
 document.getElementById("publish-thumbnail-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
   if (!file) return;
