@@ -4766,3 +4766,59 @@ html.dark-mode .shop-listing-action:hover:not(:disabled) { background:#363c42;bo
 .publish-description-input:focus { outline:2px solid rgba(100,120,135,.24); border-color:#87949c; }
 html.dark-mode .shop-listing-description-tooltip { background:#292d31; border-color:#41474c; color:#d8dcdf; }
 html.dark-mode .publish-description-input { background:#232629; border-color:#41474c; color:#e7e9eb; }
+
+
+/* Mart navigation button — animated botanical treatment. */
+.bucket-nav-link.mart-nav-button {
+  position:relative;
+  isolation:isolate;
+  overflow:visible;
+  min-width:88px;
+  padding:0 20px;
+  min-height:40px;
+  background:#fec195;
+  border:1px solid #fec195;
+  border-radius:8px;
+  color:#181818;
+  filter:drop-shadow(2px 2px 3px rgba(0,0,0,.2));
+}
+.bucket-nav-link.mart-nav-button:hover,
+.bucket-nav-link.mart-nav-button.is-active {
+  color:#181818;
+  border-color:#f3b182;
+  background:linear-gradient(85deg,#fec195,#fcc196,#fabd92,#fac097,#fac39c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 5px 14px rgba(20,25,35,.075);
+  animation:mart-wind 2s ease-in-out infinite;
+  transform:none;
+}
+.mart-button-label { position:relative; z-index:2; }
+.mart-plant {
+  position:absolute;
+  z-index:1;
+  pointer-events:none;
+  display:block;
+  filter:drop-shadow(2px 2px 3px rgba(0,0,0,.3));
+}
+.mart-plant svg { display:block; width:100%; height:auto; fill:#365b35; }
+.mart-plant-one { top:-1px; right:0; width:18px; transform-origin:0 0; transform:rotate(10deg); }
+.mart-plant-two { top:0; left:17px; width:9px; transform-origin:50% 0; transform:rotate(10deg); filter:drop-shadow(2px 2px 3px rgba(0,0,0,.5)); }
+.mart-plant-three { top:0; left:0; width:13px; transform-origin:50% 0; transform:rotate(-5deg); filter:drop-shadow(2px 2px 3px rgba(0,0,0,.5)); }
+.mart-nav-button:hover .mart-plant-one,
+.mart-nav-button.is-active .mart-plant-one { animation:mart-sway-one 3s cubic-bezier(.52,0,.58,1) infinite; }
+.mart-nav-button:hover .mart-plant-two,
+.mart-nav-button.is-active .mart-plant-two { animation:mart-sway-two 3s cubic-bezier(.52,0,.58,1) 1s infinite; }
+.mart-nav-button:hover .mart-plant-three,
+.mart-nav-button.is-active .mart-plant-three { animation:mart-sway-three 2s cubic-bezier(.52,0,.58,1) 1s infinite; }
+@keyframes mart-wind { 0%,100% { background-position:0 50%; } 50% { background-position:50% 100%; } }
+@keyframes mart-sway-one { 0%,100% { transform:rotate(10deg); } 50% { transform:rotate(-5deg); } }
+@keyframes mart-sway-two { 0%,100% { transform:rotate(0); } 50% { transform:rotate(15deg); } }
+@keyframes mart-sway-three { 0%,100% { transform:rotate(0); } 50% { transform:rotate(-5deg); } }
+html.dark-mode .bucket-nav-link.mart-nav-button,
+html.dark-mode .bucket-nav-link.mart-nav-button:hover,
+html.dark-mode .bucket-nav-link.mart-nav-button.is-active { color:#181818; background-color:#fec195; border-color:#f3b182; }
+@media (max-width:640px) {
+ .bucket-topbar .bucket-nav-link.mart-nav-button { min-height:34px; min-width:80px; padding:0 16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+ .mart-nav-button:hover,.mart-nav-button.is-active,.mart-nav-button:hover .mart-plant,.mart-nav-button.is-active .mart-plant { animation:none !important; }
+}
