@@ -132,9 +132,14 @@ Deno.serve(async (req: Request) => {
           viewerUit = typeof viewerProfile?.uit === "string" ? viewerProfile.uit : null;
         }
       }
-      const { data, error } = await admin.from("coolanas_bucket_shop_publications")
+      let catalogQuery = admin.from("coolanas_bucket_shop_publications")
         .select("id,owner_id,owner_uit,bid,bucket_id,publication_type,bucket_name,owner_username,created_at,metadata,storage_prefix")
-        .eq("status", "published")
+        .eq("status", "published");
+      const since = typeof body?.since === "string" ? Date.parse(body.since) : NaN;
+      if (Number.isFinite(since)) {
+        catalogQuery = catalogQuery.gte("created_at", new Date(since).toISOString());
+      }
+      const { data, error } = await catalogQuery
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
