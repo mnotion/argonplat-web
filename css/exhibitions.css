@@ -5007,3 +5007,34 @@ header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-th
     font-size:13px !important;
   }
 }
+
+
+/* Match the Mart button's box dimensions and typography to Pairs. */
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button {
+  box-sizing:border-box !important;
+  min-height:40px !important;
+  height:40px !important;
+  padding:0 17px !important;
+  font:600 13px/1 Inter,ui-sans-serif,system-ui,sans-serif !important;
+  border-radius:11px !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-one {
+  width:8px !important;
+  right:0 !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-two {
+  left:10px !important;
+  width:4px !important;
+}
+header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button .mart-plant-three {
+  left:0 !important;
+  width:6px !important;
+}
+@media (max-width:640px) {
+  header.site-topbar.bucket-topbar .bucket-nav-link.mart-nav-button {
+    min-height:40px !important;
+    height:40px !important;
+    padding:0 17px !important;
+    font:600 13px/1 Inter,ui-sans-serif,system-ui,sans-serif !important;
+  }
+}
