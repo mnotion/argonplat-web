@@ -182,7 +182,13 @@ setBucketView("my-stuff");
 const shopFunction = "coolanas-bucket-shop";
 
 async function invokeShopAction(body) {
-  const {data,error} = await supabase.functions.invoke(shopFunction,{body});
+  const {data: sessionData} = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) throw new Error("Sign in again to manage this listing.");
+  const {data,error} = await supabase.functions.invoke(shopFunction,{
+    body,
+    headers:{Authorization:"Bearer " + accessToken}
+  });
   if (error) {
     let detail = "";
     const response = error.context;
