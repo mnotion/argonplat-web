@@ -5060,3 +5060,13 @@ html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-pu
 html.dark-mode #shop-view #shop-listings > .shop-listing-card > .shop-listing-revoke {
   box-shadow:0 0 0 2px #202329,0 1px 4px rgba(0,0,0,.4) !important;
 }
+
+.publish-thumbnail-picker-copy {
+  padding:0;
+  border:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+  font:inherit;
+}
+.publish-thumbnail-picker-copy:hover { text-decoration:underline; }
