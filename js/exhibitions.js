@@ -28,6 +28,7 @@ function startCoolanasPresence(session){
 
 startCoolanasPresence(session);
 const filesFunction = "coolanas-files-b2";
+const lockSvg = "<svg class=\"folder-icon bucket-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"10\" width=\"16\" height=\"11\" rx=\"2\"/><path d=\"M8\" y=\"10\"/><path d=\"M8\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"/></svg>";
 const bucketSvg =
     "<svg class=\"folder-icon bucket-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7\"/><path d=\"M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z\"/><path d=\"M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0\"/><path d=\"M6.1 17.5c3.8 1 8 1 11.8 0\"/></svg>";
 
@@ -387,6 +388,20 @@ async function refreshForkedShopBuckets(){
  const remove=document.createElement("button");remove.type="button";remove.className="shared-bucket-manage";remove.textContent="Remove";remove.addEventListener("click",async()=>{remove.disabled=true;try{const r=await supabase.functions.invoke(shopFunction,{body:{action:"unfork",forkId:fork.id}});if(r.error||r.data?.error)throw new Error(r.data?.error||r.error?.message);await refreshForkedShopBuckets();}catch(e){remove.disabled=false;alert(e.message||"Could not remove fork.");}});card.append(remove);grid.append(card);}
  }catch(e){grid.replaceChildren();const p=document.createElement("p");p.className="shared-bucket-empty";p.textContent=e.message||"Could not load forks.";grid.append(p);}
 }
+function showShopPasswordHint(message) {
+  let hint = document.getElementById("shop-password-global-hint");
+  if (!hint) {
+    hint = document.createElement("div");
+    hint.id = "shop-password-global-hint";
+    hint.className = "shop-password-global-hint";
+    hint.setAttribute("role", "alert");
+    document.body.append(hint);
+  }
+  hint.textContent = message;
+  hint.classList.add("is-visible");
+  window.clearTimeout(hint._hideTimer);
+  hint._hideTimer = window.setTimeout(() => hint.classList.remove("is-visible"), 1900);
+}
 function renderShopCatalog() {
   if (!shopListings) return;
   const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
@@ -431,7 +446,16 @@ function renderShopCatalog() {
       artwork.style.setProperty("--bucket-color", bucketColor);
       artwork.style.backgroundColor = bucketColor + "18";
     }
-    if (listing.thumbnailUrl) {
+    if (listing.accessRequired) {
+      const icon = document.createElement("div");
+      icon.className = "shop-listing-bucket-icon shop-listing-lock-icon";
+      icon.innerHTML = lockSvg;
+      if (bucketColor) {
+        icon.style.setProperty("color", bucketColor, "important");
+        icon.querySelector("svg")?.style.setProperty("stroke", bucketColor, "important");
+      }
+      artwork.append(icon);
+    } else if (listing.thumbnailUrl) {
       const thumb = document.createElement("img");
       thumb.className = "shop-listing-thumbnail";
       thumb.src = listing.thumbnailUrl;
@@ -456,6 +480,7 @@ function renderShopCatalog() {
     const actions = document.createElement("div");
     actions.className = "shop-listing-actions";
 
+    let unlockedPassword = "";
     const download = document.createElement("button");
     download.type = "button";
     download.className = "shop-listing-action";
@@ -464,11 +489,6 @@ function renderShopCatalog() {
     download.title = "Download the current bucket";
     download.disabled = false;
     download.addEventListener("click", async () => {
-      let accessCode = "";
-      if (listing.accessRequired) {
-        accessCode = prompt("Enter the access code for this bucket:") || "";
-        if (!accessCode) return;
-      }
       download.disabled = true;
       card.classList.add("is-processing");
       download.setAttribute("aria-busy", "true");
@@ -489,7 +509,7 @@ function renderShopCatalog() {
         const fields = {
           action:"download_zip",
           publicationId:listing.id,
-          accessCode,
+          accessCode:unlockedPassword,
           transport:"browser-download",
           accessToken:session.access_token,
         };
@@ -530,7 +550,7 @@ function renderShopCatalog() {
       card.classList.add("is-processing");
       fork.setAttribute("aria-busy", "true");
       try {
-        const data = await invokeShopAction({action:"fork",publicationId:listing.id});
+        const data = await invokeShopAction({action:"fork",publicationId:listing.id,password:unlockedPassword});
         fork.setAttribute("aria-label", "Bucket forked");
         await refreshForkedShopBuckets();
       } catch (error) {
@@ -544,7 +564,54 @@ function renderShopCatalog() {
 
     actions.append(fork);
     }
-    card.append(artwork,title,actions);
+    if (listing.accessRequired && listing.type === "live") {
+      const unlockPanel = document.createElement("form");
+      unlockPanel.className = "shop-password-unlock";
+      const passwordInput = document.createElement("input");
+      passwordInput.type = "password";
+      passwordInput.minLength = 4;
+      passwordInput.maxLength = 128;
+      passwordInput.autocomplete = "off";
+      passwordInput.placeholder = "Password";
+      passwordInput.setAttribute("aria-label", "Bucket password");
+      const unlockButton = document.createElement("button");
+      unlockButton.type = "submit";
+      unlockButton.className = "shop-listing-unlock";
+      unlockButton.textContent = "Unlock";
+      unlockPanel.append(passwordInput, unlockButton);
+      actions.hidden = true;
+      card.append(artwork,title,unlockPanel,actions);
+      unlockPanel.addEventListener("submit", async event => {
+        event.preventDefault();
+        const password = passwordInput.value.trim();
+        if (password.length < 4) {
+          showShopPasswordHint("Password must be at least 4 characters.");
+          passwordInput.focus();
+          return;
+        }
+        unlockButton.disabled = true;
+        unlockButton.textContent = "Checking…";
+        try {
+          const result = await invokeShopAction({action:"verify_access",publicationId:listing.id,password});
+          if (!result?.success) throw new Error("Incorrect password.");
+          unlockedPassword = password;
+          unlockPanel.remove();
+          actions.hidden = false;
+        } catch (error) {
+          passwordInput.classList.remove("is-rejected");
+          void passwordInput.offsetWidth;
+          passwordInput.classList.add("is-rejected");
+          showShopPasswordHint(error.message || "Incorrect password.");
+          passwordInput.value = "";
+          passwordInput.focus();
+        } finally {
+          unlockButton.disabled = false;
+          unlockButton.textContent = "Unlock";
+        }
+      });
+    } else {
+      card.append(artwork,title,actions);
+    }
 
     if (listing.isOwner) {
       const revokeButton = document.createElement("button");
@@ -786,8 +853,8 @@ function openPublishWizard() {
   publishStep = 0;
   selectedPublishBucket = null;
   document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
-  document.querySelector('input[name="publish-private-mode"][value="only-me"]').checked = true;
   document.getElementById("publish-private-options").hidden = true;
+  document.getElementById("publish-access-password").value = "";
   document.getElementById("publish-description").value = "";
 
   renderPublishBuckets();
@@ -844,7 +911,13 @@ publishFinish?.addEventListener("click", async () => {
     return;
   }
   const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
-  const privateMode = document.querySelector('input[name="publish-private-mode"]:checked')?.value || "only-me";
+  const password = document.getElementById("publish-access-password")?.value || "";
+  if (visibility === "private" && password.trim().length < 4) {
+    publishFeedback.textContent = "Password must be at least 4 characters.";
+    publishFeedback.hidden = false;
+    document.getElementById("publish-access-password")?.focus();
+    return;
+  }
   publishFinish.disabled = true;
   publishFinish.textContent = "Publishing…";
   publishFeedback.textContent = "";
@@ -858,7 +931,7 @@ publishFinish?.addEventListener("click", async () => {
     });
     if (identityError || identity?.error || !identity?.bID) throw new Error(identity?.error || identityError?.message || "Could not prepare this bucket for publishing.");
     const {data, error} = await supabase.functions.invoke(shopFunction, {
-      body: {action: "publish", bID: identity.bID, visibility, privateMode, description: document.getElementById("publish-description")?.value.trim() || ""},
+      body: {action: "publish", bID: identity.bID, visibility, password, description: document.getElementById("publish-description")?.value.trim() || ""},
       headers: {Authorization: "Bearer " + activeSession.access_token}
     });
     if (error) {
@@ -874,7 +947,7 @@ publishFinish?.addEventListener("click", async () => {
     }
     if (data?.error) throw new Error(data.error);
     publishFeedback.textContent = visibility === "private"
-      ? (privateMode === "code" ? "Private listing published. Access code: " + (data?.listing?.accessCode || "not returned") : "Private / Only me listing saved to your account.")
+      ? "Password-protected live listing published."
       : "Public live listing published. It resolves the latest source bucket contents whenever opened.";
     closePublishWizard();
     await refreshShopCatalog();
@@ -897,6 +970,10 @@ function syncPublishChoiceCards() {
 }
 document.querySelectorAll('.publish-step[data-publish-step="1"] input[type="radio"]').forEach(input => {
   input.addEventListener("change", syncPublishChoiceCards);
+});
+document.getElementById("publish-access-password")?.addEventListener("input", () => {
+  const input = document.getElementById("publish-access-password");
+  input.setCustomValidity(input.value.trim().length >= 4 ? "" : "Use at least 4 characters.");
 });
 document.querySelectorAll('.publish-step[data-publish-step="1"] .publish-choice').forEach(card => {
   card.addEventListener("click", event => {
