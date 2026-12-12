@@ -91,28 +91,47 @@ async function profileAction(action, payload = {}) {
   return data;
 }
 let user = null, googleAvatar = "", hasCustomPicture = false;
-function showPicture(url) {
+async function showPicture(url) {
   const img = $("profile-picture"), fallback = $("picture-fallback");
-  if (url) {
-    img.src = url;
-    img.hidden = false;
-    fallback.hidden = true;
-    img.onerror = () => {
-      img.hidden = true;
-      fallback.hidden = false;
-    };
-  } else {
+  $("remove-picture-row").hidden = !hasCustomPicture;
+  if (!url) {
+    img.onload = null;
+    img.onerror = null;
     img.removeAttribute("src");
     img.hidden = true;
     fallback.hidden = false;
+    return true;
   }
-  $("remove-picture-row").hidden = !hasCustomPicture;
+  img.hidden = false;
+  fallback.hidden = true;
+  const loaded = await new Promise(resolve => {
+    let settled = false;
+    const finish = success => {
+      if (settled) return;
+      settled = true;
+      img.onload = null;
+      img.onerror = null;
+      resolve(success);
+    };
+    img.onload = () => finish(img.naturalWidth > 0);
+    img.onerror = () => finish(false);
+    img.src = url;
+    if (img.complete) finish(img.naturalWidth > 0);
+  });
+  if (!loaded) {
+    img.hidden = true;
+    fallback.hidden = false;
+  }
+  return loaded;
 }
 async function refreshPicture() {
   const result = await profileAction("profile_picture_get");
   hasCustomPicture = Boolean(result.exists && result.url);
-  showPicture(hasCustomPicture ? result.url : googleAvatar);
+  const loaded = await showPicture(hasCustomPicture ? result.url : googleAvatar);
   saveProfileSettingsCache();
+  if (hasCustomPicture && !loaded) {
+    throw new Error("The picture was uploaded, but the image URL could not be loaded. The saved file may be inaccessible.");
+  }
 }
 async function convertPicture(file) {
   if (file.size > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB.");
