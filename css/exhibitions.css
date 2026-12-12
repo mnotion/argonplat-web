@@ -5384,3 +5384,20 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
     gap:12px !important;
   }
 }
+
+
+/* Forked is a centered section beneath the owned buckets in My Stuff. */
+.bucket-forked-section {
+  width:min(1080px,100%);
+  margin:30px auto 0;
+  padding:0 18px 40px;
+  text-align:center;
+}
+.bucket-forked-section .shared-buckets-subtitle {
+  margin:0 0 14px;
+  font-size:18px;
+  color:var(--text-primary,#222);
+}
+.bucket-forked-section .shared-buckets-grid {
+  justify-content:center;
+}
