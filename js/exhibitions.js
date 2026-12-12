@@ -2691,7 +2691,8 @@ function renderItems() {
           event.preventDefault();
           event.dataTransfer.dropEffect = "move";
           card.classList.add("is-drop-target");
-        } else if (event.dataTransfer.types.includes("Files")) {
+        } else if (event.dataTransfer.types.includes("Files") &&
+                   !(exhibitionRootId && currentFolderId === exhibitionRootId)) {
           event.preventDefault();
           event.dataTransfer.dropEffect = "copy";
           if (item.item_type === "folder") card.classList.add("is-drop-target");
@@ -2709,7 +2710,8 @@ function renderItems() {
             await reorderBefore(ids, item.id);
           return;
         }
-        if (event.dataTransfer.files?.length) {
+        if (event.dataTransfer.files?.length &&
+            !(exhibitionRootId && currentFolderId === exhibitionRootId)) {
           const target = item.item_type === "folder" ? item.id : currentFolderId;
           await handleExternalDrop(event.dataTransfer, target);
         }
@@ -3599,12 +3601,16 @@ document.addEventListener("dragenter", event => {
   if (internalDragIds.length) return;
   if (event.dataTransfer?.types?.includes("Files")) {
     externalDragDepth++;
-    dropHint.hidden = false;
+    dropHint.hidden = !(exhibitionRootId && currentFolderId === exhibitionRootId);
   }
 });
 document.addEventListener("dragover", event => {
   if (internalDragIds.length) return;
-  if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+  if (event.dataTransfer?.types?.includes("Files")) {
+    // Suppress the browser's default file-open behaviour, but never accept
+    // external files while viewing the My Stuff bucket overview.
+    event.preventDefault();
+  }
 });
 document.addEventListener("dragleave", event => {
   if (internalDragIds.length) return;
@@ -3619,6 +3625,7 @@ document.addEventListener("drop", async (event) => {
     event.preventDefault();
     externalDragDepth = 0;
     dropHint.hidden = true;
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) return;
     if (event.target.closest(".file-card")) return;
     await handleExternalDrop(event.dataTransfer, currentFolderId);
   }
