@@ -192,7 +192,7 @@ Deno.serve(async (req: Request) => {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        from: "Coolanas Feedback <feedback@3argon.com>",
+        from: "Coolanas Feedback <feedback@argonplat.com>",
         to: ["argonplat@gmail.com"],
         subject: "[" + (category === "bug_report" ? "Bug report" : "Criticism") + "] " +
           (displayName || profile?.username || "Feedback"),
