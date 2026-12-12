@@ -3874,3 +3874,99 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 .study-streak-card.is-collapsed .study-streak-sparks {
   display:none!important;
 }
+
+
+/* Shared panel motion: task manager and streak use the same spring-like easing. */
+.task-list-card,
+.study-streak-card {
+  transition:
+    width .42s cubic-bezier(.22,.8,.25,1),
+    height .42s cubic-bezier(.22,.8,.25,1),
+    min-height .42s cubic-bezier(.22,.8,.25,1),
+    padding .42s cubic-bezier(.22,.8,.25,1),
+    border-radius .42s cubic-bezier(.22,.8,.25,1),
+    box-shadow .3s ease;
+}
+.task-list-card.is-collapsed {
+  width:58px!important;
+  min-width:58px!important;
+  height:58px!important;
+  padding:5px!important;
+}
+.task-list-card.is-expanded {
+  width:min(340px,calc(100vw - 170px));
+  min-width:220px;
+  height:auto;
+  max-height:min(78vh,720px);
+}
+.task-list-card .task-list-head,
+.study-streak-card .streak-panel-head {
+  transition:transform .32s cubic-bezier(.22,.8,.25,1),opacity .2s ease;
+}
+.task-list-card.is-collapsed .task-list-head,
+.study-streak-card.is-collapsed .streak-panel-head {
+  justify-content:center;
+}
+.task-list-card .task-add-row,
+.task-list-card .task-items,
+.task-list-card .task-error,
+.task-list-card .task-day-lock,
+.study-streak-card .study-streak-copy,
+.study-streak-card .study-streak-week,
+.study-streak-card .study-streak-smile,
+.study-streak-card .study-streak-flame,
+.study-streak-card .study-streak-sparks {
+  transition:opacity .2s ease,transform .32s cubic-bezier(.22,.8,.25,1);
+}
+.task-list-card.is-collapsed .task-list-head h2,
+.task-list-card.is-collapsed .task-day-lock,
+.task-list-card.is-collapsed .task-add-row,
+.task-list-card.is-collapsed .task-items,
+.task-list-card.is-collapsed .task-error {
+  display:none!important;
+}
+.task-list-card.is-collapsed .dashboard-panel-toggle {
+  width:42px!important;height:42px!important;
+}
+
+/* Put the streak toggle outside the expanded card, clear of the flame artwork. */
+.study-streak-card { overflow:visible!important; }
+.study-streak-card.is-expanded .streak-panel-head {
+  position:absolute!important;
+  top:-17px!important;
+  right:-17px!important;
+  width:auto!important;
+  margin:0!important;
+  z-index:1100!important;
+}
+.study-streak-card.is-expanded .dashboard-panel-toggle {
+  position:relative!important;
+  z-index:1101!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.16);
+}
+.study-streak-card.is-collapsed .streak-panel-head {
+  position:relative!important;
+  top:auto!important;right:auto!important;
+  width:100%!important;
+}
+
+/* Make both the main glass and each weekday tile substantially more transparent. */
+.study-streak-card {
+  background:linear-gradient(145deg,rgba(85,88,93,.20) 0%,rgba(37,39,43,.16) 100%)!important;
+  border-color:rgba(255,255,255,.18)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(155%)!important;
+  backdrop-filter:blur(26px) saturate(155%)!important;
+}
+.study-streak-week {
+  background:rgba(24,24,27,.18)!important;
+  border-color:rgba(255,255,255,.10)!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.07)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(145%)!important;
+  backdrop-filter:blur(18px) saturate(145%)!important;
+}
+.study-streak-day { background:rgba(255,255,255,.025)!important; }
+.study-streak-day-state { background:rgba(255,255,255,.055)!important; }
+.study-streak-day.is-today { background:rgba(255,255,255,.065)!important; }
+@media(prefers-reduced-motion:reduce) {
+  .task-list-card,.study-streak-card,.task-list-card *, .study-streak-card * {transition:none!important}
+}
