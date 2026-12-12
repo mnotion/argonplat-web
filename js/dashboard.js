@@ -2069,7 +2069,6 @@ const feedbackModal = document.getElementById("feedback-modal");
 const feedbackChoiceStep = document.getElementById("feedback-choice-step");
 const feedbackForm = document.getElementById("feedback-form");
 const feedbackMessage = document.getElementById("feedback-message");
-const feedbackDisplayName = document.getElementById("feedback-display-name");
 const feedbackImagePreviews = document.getElementById("feedback-image-previews");
 const feedbackImageFiles = [];
 const feedbackPrompt = document.getElementById("feedback-prompt");
@@ -2094,7 +2093,6 @@ function closeFeedbackModal() {
   feedbackForm.hidden = true;
   feedbackForm.reset();
   feedbackMessage.textContent = "";
-  feedbackDisplayName.value = "";
   feedbackImageFiles.splice(0).forEach(item => URL.revokeObjectURL(item.previewUrl));
   feedbackImagePreviews.replaceChildren();
   feedbackMessage.contentEditable = "true";
@@ -2182,22 +2180,25 @@ feedbackMessage.addEventListener("paste", event => {
 
 function collectFeedbackBrowserMetadata() {
   const nav = window.navigator;
+  const ua = nav.userAgent || "";
+  const browser = /Firefox\//.test(ua) ? "Firefox"
+    : /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua) ? "Safari"
+    : /Chrome|Chromium|Edg\//.test(ua) ? "Chromium-based" : "Other";
+  const operatingSystem = /Windows/.test(ua) ? "Windows"
+    : /Mac OS X/.test(ua) ? "macOS"
+    : /Android/.test(ua) ? "Android"
+    : /iPhone|iPad|iPod/.test(ua) ? "iOS"
+    : /Linux/.test(ua) ? "Linux" : "Other";
+  const deviceType = /iPad|Tablet/.test(ua) ? "Tablet"
+    : /Mobile|iPhone|Android/.test(ua) ? "Mobile" : "Desktop";
   return {
-    page_url: location.href,
+    page_url: location.origin + location.pathname,
     page_title: document.title,
-    referrer: document.referrer || null,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
-    locale: nav.language || null,
-    languages: Array.isArray(nav.languages) ? nav.languages : [],
-    platform: nav.platform || null,
-    vendor: nav.vendor || null,
-    user_agent: nav.userAgent || null,
-    cookie_enabled: Boolean(nav.cookieEnabled),
-    do_not_track: nav.doNotTrack || null,
-    online: Boolean(nav.onLine),
-    max_touch_points: Number(nav.maxTouchPoints || 0),
-    screen: {width:screen.width,height:screen.height,colour_depth:screen.colorDepth},
-    viewport: {width:innerWidth,height:innerHeight,device_pixel_ratio:devicePixelRatio}
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    locale: nav.language || "",
+    browser,
+    operating_system: operatingSystem,
+    device_type: deviceType
   };
 }
 
@@ -2229,7 +2230,6 @@ feedbackForm.addEventListener("submit", async event => {
       body: {
         category: selectedFeedbackCategory,
         message,
-        display_name: feedbackDisplayName.value.trim() || null,
         attachment_paths: attachmentPaths,
         browser_metadata: collectFeedbackBrowserMetadata()
       }
