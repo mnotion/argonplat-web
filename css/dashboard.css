@@ -3630,7 +3630,7 @@ html.dark-mode .feedback-dialog{--panel-bg:#202329;--text-color:#f3f4f6;--muted-
 .feedback-json-toolbar>span:nth-child(2){background:#fbbf24}
 .feedback-json-toolbar>span:nth-child(3){background:#34d399}
 .feedback-json-toolbar small{margin-left:6px;color:#aab4c4;font:10px ui-monospace,monospace}
-.feedback-json-code{box-sizing:border-box;max-height:280px;overflow:auto;margin:0;padding:13px 15px;color:#d1d5db;font:11px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre}
+.feedback-json-code{box-sizing:border-box;max-height:none;overflow:visible;margin:0;padding:13px 15px;color:#d1d5db;font:11px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere}
 .json-key{color:#93c5fd}.json-string{color:#86efac}.json-number{color:#fca5a5}.json-array{color:#c4b5fd}
 .feedback-email-preview{padding:15px;border:1px solid rgba(128,128,128,.22);border-radius:12px;background:var(--input-bg,rgba(128,128,128,.045))}
 .feedback-email-preview-top{display:flex;gap:12px;align-items:baseline;margin:0 0 7px;font-size:11px}
@@ -3644,7 +3644,6 @@ html.dark-mode .feedback-dialog{--panel-bg:#202329;--text-color:#f3f4f6;--muted-
 .feedback-email-message{display:flex;gap:7px;margin-top:15px;padding:12px;border-radius:9px;background:var(--panel-bg,#fff);font-size:11px}
 .feedback-email-message>span{flex:0 0 68px}
 .feedback-email-message p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.feedback-email-footnote{margin:12px 0 0;color:var(--muted-text,#888);font-size:10px;line-height:1.5}
 .feedback-recipient-actions{display:flex;justify-content:flex-end;margin-top:14px}
 html.dark-mode .feedback-email-preview{background:#171a1f}
 @media(max-width:540px){.feedback-recipient-dialog{padding:17px;border-radius:15px}.feedback-email-preview-meta{grid-template-columns:1fr}.feedback-json-code{font-size:10px}}
