@@ -2181,9 +2181,9 @@ feedbackMessage.addEventListener("paste", event => {
 function collectFeedbackBrowserMetadata() {
   const nav = window.navigator;
   const ua = nav.userAgent || "";
-  const browser = /Firefox\\//.test(ua) ? "Firefox"
-    : /Safari\\//.test(ua) && !/Chrome|Chromium|Edg\\//.test(ua) ? "Safari"
-    : /Chrome|Chromium|Edg\\//.test(ua) ? "Chromium-based" : "Other";
+  const browser = /Firefox\//.test(ua) ? "Firefox"
+    : /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua) ? "Safari"
+    : /Chrome|Chromium|Edg\//.test(ua) ? "Chromium-based" : "Other";
   const operatingSystem = /Windows/.test(ua) ? "Windows"
     : /Mac OS X/.test(ua) ? "macOS"
     : /Android/.test(ua) ? "Android"
