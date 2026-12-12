@@ -170,13 +170,16 @@ $("picture-input").addEventListener("change", async () => {
   button.disabled = true;
   try {
     const png = await convertPicture(file);
-    const signed = await profileAction("profile_picture_upload", {contentType: "image/png"});
-    const response = await fetch(
-        signed.uploadUrl, {method: "PUT", headers: {"Content-Type": "image/png"}, body: png});
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error("Image upload failed (HTTP " + response.status + ")." +
-          (detail ? " " + detail.slice(0, 300) : ""));
+    const uploadForm = new FormData();
+    uploadForm.append("action", "profile_picture_upload");
+    uploadForm.append("contentType", "image/png");
+    uploadForm.append("file", png, "profile-picture.png");
+    const {data: uploadResult, error: uploadError} =
+        await supabase.functions.invoke("coolanas-files-b2", {body: uploadForm});
+    if (uploadError) throw new Error(uploadError.message || "Profile picture upload failed.");
+    if (uploadResult?.error) throw new Error(uploadResult.error);
+    if (!uploadResult?.success || !uploadResult?.exists) {
+      throw new Error("Storage did not confirm the profile picture upload.");
     }
     await refreshPicture();
     setStatus("account-status", "Profile picture updated.", "success");
