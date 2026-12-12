@@ -2677,23 +2677,17 @@ async function syncForkWorkspace(fork,rootId) {
     }
   }catch(error){console.warn("Fork background sync failed:",error.message);}
 }
-async function openForkedBucket(fork,trigger) {
-  if(trigger?.disabled)return;
+function openForkedBucket(fork,trigger) {
   const key="coolanas-fork-cache:"+user.id+":"+fork.id;let cached=null;
   try{cached=JSON.parse(localStorage.getItem(key)||"null");}catch{}
-  if(!cached?.data||!Array.isArray(cached.data.entries)) {
-    if(trigger)trigger.disabled=true;
-    try {
-      const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork_open",forkId:fork.id}});
-      if(error||data?.error)throw new Error(data?.error||error?.message||"Could not open fork.");
-      cached={data};saveForkWorkspace(fork,data);
-    }catch(error){alert(error.message||"Could not open fork.");if(trigger)trigger.disabled=false;return;}
-  }
-  const built=buildForkWorkspace(fork,cached.data);
+  const cachedData=cached?.data&&Array.isArray(cached.data.entries)?cached.data:null;
+  const built=buildForkWorkspace(fork,cachedData||{bucketName:fork.bucketName,entries:[]});
   activeSharedBucket={id:built.rootId,name:built.name,ownerUsername:fork.ownerUsername||"Unknown creator",permission:"view_download",isFork:true,forkId:fork.id};
   sharedReturnView="my-stuff";setBucketView("my-stuff");items=built.virtualItems;ownedItems=items;
   currentFolderId=built.rootId;searchQuery="";clearSelection();renderItems();
-  if(trigger)trigger.disabled=false;
+  if(trigger)trigger.blur();
+  // Network sync is deliberately passive: the workspace opens from cache (or
+  // an immediate shell on first open), then fresh folder metadata and URLs land.
   void syncForkWorkspace(fork,built.rootId);
 }
 async function openSharedBucket(bucket) {
