@@ -10,7 +10,7 @@
   <title>mnotion</title>
   <script src="/js/theme.js?v=theme-account-cache-1"></script>
   <script src="/js/offline-navigation.js?v=2" defer></script>
-  <link rel="stylesheet" href="/css/dashboard.css?v=study-streak-monochrome-2">
+  <link rel="stylesheet" href="/css/dashboard.css?v=streak-milestones-3">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-2">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -84,15 +84,22 @@
     </button><button id="profile-button" class="profile-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="profile-drawer"><img id="profile-avatar" alt="" hidden><span id="profile-avatar-fallback" aria-hidden="true">?</span></button></div>
 </header>
   <main aria-label="Dashboard"><div id="account-status" class="visually-hidden" aria-live="polite"></div>
-    <div id="study-streak-card" class="study-streak-card" aria-label="Study streak">
+    <div id="study-streak-card" class="study-streak-card" data-tier="base" aria-label="Study streak">
       <div class="study-streak-copy">
         <strong id="study-streak-count">0</strong><span>Streak Days</span>
-        <div class="study-streak-weeks"><strong id="study-streak-weeks">0</strong><span>Streak Weeks</span></div>
       </div>
+      <svg class="study-streak-smile" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="39" fill="#d9dadd"/>
+        <circle cx="37" cy="42" r="4" fill="#42454a"/>
+        <circle cx="63" cy="42" r="4" fill="#42454a"/>
+        <path d="M32 58 Q50 76 68 58" fill="none" stroke="#42454a" stroke-width="5" stroke-linecap="round"/>
+      </svg>
       <svg class="study-streak-flame" viewBox="0 0 120 150" aria-hidden="true">
         <path class="study-streak-flame-outer" d="M69 4C79 31 65 39 84 56c12 11 23 28 19 48-5 28-28 43-54 39C18 138 3 119 7 94c3-19 18-31 22-52 9 11 10 20 9 29C54 53 62 32 69 4Z"/>
         <path class="study-streak-flame-inner" d="M66 72c3 17 19 20 17 39-2 15-13 25-27 24-15-1-24-13-20-27 3-9 12-14 15-26 5 7 5 11 5 16 6-7 8-15 10-26Z"/>
       </svg>
+      <div class="study-streak-week" id="study-streak-week" aria-label="This week's study activity"></div>
+      <div class="study-streak-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <section class="mail-popover" id="mail-popover" aria-label="Mail" hidden><h2>Mail</h2><div class="mail-notifications" id="mail-notifications"><p class="mail-empty">Loading mail…</p></div></section>
     
@@ -269,7 +276,7 @@
   </section>
 
 
-  <script type="module" src="/js/dashboard.js?v=study-streak-monochrome-2"></script>
+  <script type="module" src="/js/dashboard.js?v=streak-milestones-3"></script>
   <script defer src="/js/brown-noise-player.js?v=13"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
 </body>
