@@ -3178,9 +3178,9 @@ body.timer-paused .study-stopwatch-time {
 }
 .menu-tooltip-20-circle-box {
   position:absolute;
-  left:calc(50% - 25px);
+  left:0;
   list-style:none;
-  transform-origin:25px 25px;
+  transform-origin:80px 25px;
   transform:translateX(55px);
   transition:transform .5s;
   transition-delay:calc(.1s * var(--i));
