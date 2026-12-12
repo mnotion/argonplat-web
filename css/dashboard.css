@@ -3710,6 +3710,7 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 .study-streak-card[data-tier="red21"] .study-streak-sparks { display:block; }
 .study-streak-card[data-tier="red14"] { background:linear-gradient(145deg,#684246,#302326);box-shadow:0 10px 34px rgba(180,35,45,.34),0 0 28px rgba(210,55,65,.23); }
 .study-streak-card[data-tier="red14"] .study-streak-flame-inner { fill:#d34c50;stroke:#ffd0ca; }
+.study-streak-card[data-tier="red14"] .study-streak-flame-outer { fill:#ffd34e; }
 .study-streak-card[data-tier="red21"] { background:linear-gradient(145deg,#854449,#3b2529);border-color:rgba(255,150,150,.28);box-shadow:0 10px 36px rgba(190,35,45,.38),0 0 34px rgba(220,55,65,.28); }
 .study-streak-card[data-tier="red21"] .study-streak-flame-inner { fill:#ed5557;stroke:#ffe0d9; }
 .study-streak-card[data-tier="blue30"] { background:linear-gradient(145deg,#425d82,#202d42);border-color:rgba(155,195,255,.3);box-shadow:0 10px 36px rgba(40,100,180,.34),0 0 30px rgba(65,135,225,.24); }
