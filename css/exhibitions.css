@@ -5800,3 +5800,34 @@ html.dark-mode .viewer-close {
   background:#343b46!important;
   color:#edf0f5!important;
 }
+
+
+/* Dark-mode visibility controls: keep both Public and Password choices readable. */
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice,
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:not(:has(input:checked)) {
+  background:#292e32 !important;
+  border:1px solid #4a535a !important;
+  color:#e8ecef !important;
+  box-shadow:none !important;
+}
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:has(input:checked) {
+  background:#3a444b !important;
+  border:1px solid #9aaab4 !important;
+  color:#fff !important;
+  box-shadow:inset 0 0 0 1px rgba(210,224,232,.12),0 0 0 2px rgba(154,170,180,.12) !important;
+}
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice strong,
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:has(input:checked) strong {
+  color:#f3f6f8 !important;
+}
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice small,
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:has(input:checked) small {
+  color:#b8c2c9 !important;
+}
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:hover {
+  background:#343c42 !important;
+  border-color:#71818b !important;
+}
+html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:focus-within {
+  outline-color:#aebdc6 !important;
+}
