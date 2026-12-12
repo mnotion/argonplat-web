@@ -3201,6 +3201,7 @@ body.timer-paused .study-stopwatch-time {
 .menu-tooltip-20-circle-box:nth-of-type(1) {--menu-x:-49px;--menu-y:-49px;transition-delay:.02s;}
 .menu-tooltip-20-circle-box:nth-of-type(2) {--menu-x:0px;--menu-y:-56px;transition-delay:.06s;}
 .menu-tooltip-20-circle-box:nth-of-type(3) {--menu-x:-56px;--menu-y:0px;transition-delay:.1s;}
+.menu-tooltip-20-circle-box:nth-of-type(4) {--menu-x:-49px;--menu-y:49px;transition-delay:.14s;}
 .menu-tooltip-20-anchor {
   position:relative;
   display:flex;
