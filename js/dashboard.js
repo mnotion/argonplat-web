@@ -2063,27 +2063,19 @@ document.addEventListener("keydown", event => {
   }
 });
 
-/* Anonymous dashboard feedback. Only category and message are sent; no account identifier is included. */
+/* Private dashboard feedback: send the message and disclosed account/technical metadata to the site owner. */
 const feedbackModal = document.getElementById("feedback-modal");
 const feedbackChoiceStep = document.getElementById("feedback-choice-step");
 const feedbackForm = document.getElementById("feedback-form");
 const feedbackMessage = document.getElementById("feedback-message");
 const feedbackDisplayName = document.getElementById("feedback-display-name");
-const feedbackAnonymousNote = document.getElementById("feedback-anonymous-note");
 const feedbackImagePreviews = document.getElementById("feedback-image-previews");
 const feedbackImageFiles = [];
 const feedbackPrompt = document.getElementById("feedback-prompt");
 const feedbackStatus = document.getElementById("feedback-status");
 const feedbackSubmit = document.getElementById("feedback-submit");
 let selectedFeedbackCategory = null;
-function updateFeedbackIdentity() {
-  const name = feedbackDisplayName.value.trim();
-  feedbackAnonymousNote.textContent = name
-    ? "Your name will appear as " + name + "."
-    : "You are anonymous.";
-  feedbackSubmit.textContent = name ? "Send as " + name : "Send anonymously";
-}
-feedbackDisplayName.addEventListener("input", updateFeedbackIdentity);
+
 function closeFeedbackModal() {
   feedbackModal.hidden = true;
   feedbackChoiceStep.hidden = false;
@@ -2095,8 +2087,7 @@ function closeFeedbackModal() {
   feedbackImagePreviews.replaceChildren();
   feedbackMessage.contentEditable = "true";
   feedbackSubmit.disabled = false;
-  feedbackSubmit.textContent = "Send anonymously";
-  feedbackAnonymousNote.textContent = "You are anonymous.";
+  feedbackSubmit.textContent = "Send feedback";
   feedbackStatus.textContent = "";
   selectedFeedbackCategory = null;
 }
@@ -2107,21 +2098,15 @@ document.getElementById("leave-feedback-button").addEventListener("click", event
   feedbackForm.hidden = true;
   feedbackStatus.textContent = "";
 });
-feedbackModal.addEventListener("click", async event => {
+feedbackModal.addEventListener("click", event => {
   if (event.target.closest("[data-feedback-close]")) closeFeedbackModal();
-  if (event.target.closest("[data-open-bulletin]")) {
-    closeFeedbackModal();
-    bulletinModal.hidden = false;
-    await loadBulletin();
-    return;
-  }
   const choice = event.target.closest("[data-feedback-category]");
   if (!choice) return;
   selectedFeedbackCategory = choice.dataset.feedbackCategory;
   feedbackPrompt.textContent = selectedFeedbackCategory === "bug_report"
     ? "What happened? Include the steps that caused the problem."
     : "Be honest. What should I change or improve?";
-  feedbackMessage.placeholder = selectedFeedbackCategory === "bug_report"
+  feedbackMessage.dataset.placeholder = selectedFeedbackCategory === "bug_report"
     ? "Describe the bug and what you expected to happen…"
     : "Tell me what you think could be better…";
   feedbackChoiceStep.hidden = true;
@@ -2183,6 +2168,27 @@ feedbackMessage.addEventListener("paste", event => {
   }
 });
 
+function collectFeedbackBrowserMetadata() {
+  const nav = window.navigator;
+  return {
+    page_url: location.href,
+    page_title: document.title,
+    referrer: document.referrer || null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+    locale: nav.language || null,
+    languages: Array.isArray(nav.languages) ? nav.languages : [],
+    platform: nav.platform || null,
+    vendor: nav.vendor || null,
+    user_agent: nav.userAgent || null,
+    cookie_enabled: Boolean(nav.cookieEnabled),
+    do_not_track: nav.doNotTrack || null,
+    online: Boolean(nav.onLine),
+    max_touch_points: Number(nav.maxTouchPoints || 0),
+    screen: {width:screen.width,height:screen.height,colour_depth:screen.colorDepth},
+    viewport: {width:innerWidth,height:innerHeight,device_pixel_ratio:devicePixelRatio}
+  };
+}
+
 feedbackForm.addEventListener("submit", async event => {
   event.preventDefault();
   const message = feedbackMessage.innerText.trim();
@@ -2193,27 +2199,32 @@ feedbackForm.addEventListener("submit", async event => {
   feedbackSubmit.disabled = true;
   feedbackStatus.textContent = "Sending…";
   try {
+    const {data:sessionData,error:sessionError} = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const session = sessionData?.session;
+    if (!session?.access_token) throw new Error("Sign in again before sending feedback.");
     const attachmentPaths = [];
     for (const item of feedbackImageFiles) {
       const extension = item.file.type === "image/jpeg" ? "jpg" : item.file.type.split("/")[1];
-      const path = crypto.randomUUID() + "." + extension;
+      const path = session.user.id + "/" + crypto.randomUUID() + "." + extension;
       const {error:uploadError} = await supabase.storage
         .from("feedback-attachments")
         .upload(path, item.file, {contentType:item.file.type, upsert:false});
       if (uploadError) throw uploadError;
       attachmentPaths.push(path);
     }
-    const {error} = await supabase.from("dashboard_feedback").insert({
-      category:selectedFeedbackCategory,
-      message,
-      display_name:feedbackDisplayName.value.trim() || null,
-      attachments:attachmentPaths
+    const {data,error} = await supabase.functions.invoke("coolanas-feedback-email", {
+      body: {
+        category: selectedFeedbackCategory,
+        message,
+        display_name: feedbackDisplayName.value.trim() || null,
+        attachment_paths: attachmentPaths,
+        browser_metadata: collectFeedbackBrowserMetadata()
+      }
     });
     if (error) throw error;
-    const postedName = feedbackDisplayName.value.trim();
-    feedbackStatus.textContent = postedName
-      ? "Thanks. Your feedback was sent as " + postedName + "."
-      : "Thanks. Your feedback was sent anonymously.";
+    if (!data?.success) throw new Error(data?.error || "Could not send feedback.");
+    feedbackStatus.textContent = "Feedback email sent successfully.";
     feedbackMessage.contentEditable = "false";
     feedbackSubmit.disabled = true;
     feedbackSubmit.textContent = "Sent";
@@ -2221,86 +2232,6 @@ feedbackForm.addEventListener("submit", async event => {
     feedbackStatus.textContent = error.message || "Could not send feedback. Please try again.";
     feedbackSubmit.disabled = false;
   }
-});
-
-
-/* Public bulletin: all users can read feedback and future developer announcements. */
-const bulletinModal = document.getElementById("bulletin-modal");
-const bulletinList = document.getElementById("bulletin-list");
-function closeBulletin() { bulletinModal.hidden = true; }
-async function loadBulletin() {
-  bulletinList.replaceChildren();
-  const loading = document.createElement("p");
-  loading.className = "bulletin-loading";
-  loading.textContent = "Loading messages…";
-  bulletinList.append(loading);
-  try {
-    const {data, error} = await supabase.from("dashboard_feedback")
-      .select("id,category,message,display_name,created_at,attachments")
-      .order("created_at", {ascending:false}).limit(100);
-    if (error) throw error;
-    bulletinList.replaceChildren();
-    if (!data?.length) {
-      const empty = document.createElement("p");
-      empty.className = "bulletin-loading";
-      empty.textContent = "No messages yet.";
-      bulletinList.append(empty);
-      return;
-    }
-    for (const item of data) {
-      const type = item.category === "criticism" ? "criticism"
-        : item.category === "bug_report" ? "bug" : "developer";
-      const card = document.createElement("article");
-      card.className = "bulletin-entry bulletin-entry-" + type;
-      const header = document.createElement("div");
-      header.className = "bulletin-entry-header";
-      const label = document.createElement("span");
-      label.className = "bulletin-entry-type";
-      label.textContent = item.display_name?.trim() || "Anonymous";
-      const meta = document.createElement("span");
-      meta.className = "bulletin-entry-meta";
-      const date = new Date(item.created_at);
-      meta.textContent = Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
-      header.append(label, meta);
-      const body = document.createElement("p");
-      body.className = "bulletin-entry-message";
-      body.textContent = item.message;
-      card.append(header, body);
-      if (Array.isArray(item.attachments) && item.attachments.length) {
-        const images = document.createElement("div");
-        images.className = "bulletin-entry-images";
-        const {data:urls, error:urlError} = await supabase.storage.from("feedback-attachments")
-          .createSignedUrls(item.attachments, 3600);
-        if (!urlError) for (const file of urls || []) {
-          if (!file.signedUrl) continue;
-          const image = document.createElement("img");
-          image.src = file.signedUrl;
-          image.alt = "Message attachment";
-          image.loading = "lazy";
-          images.append(image);
-        }
-        if (images.childElementCount) card.append(images);
-      }
-      bulletinList.append(card);
-    }
-  } catch (error) {
-    bulletinList.replaceChildren();
-    const failed = document.createElement("p");
-    failed.className = "bulletin-loading";
-    failed.textContent = error.message || "Could not load the bulletin.";
-    bulletinList.append(failed);
-  }
-}
-document.getElementById("open-bulletin-button").addEventListener("click", async event => {
-  event.preventDefault();
-  bulletinModal.hidden = false;
-  await loadBulletin();
-});
-bulletinModal.addEventListener("click", event => {
-  if (event.target.closest("[data-bulletin-close]")) closeBulletin();
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !bulletinModal.hidden) closeBulletin();
 });
 
 let activeAccountId = null, activeSession = null;
