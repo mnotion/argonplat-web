@@ -166,6 +166,7 @@
         <div class="feedback-json-window"><div class="feedback-json-toolbar"><span></span><span></span><span></span><small>feedback-payload.json</small></div>
         <pre class="feedback-json-code"><code>{
   <span class="json-key">"submitted_at_utc"</span>: <span class="json-string">"2026-12-12T16:30:35.672Z"</span>,
+  <span class="json-key">"submission_channel"</span>: <span class="json-string">"website_feedback_form"</span>,
   <span class="json-key">"category"</span>: <span class="json-string">"bug_report"</span>,
   <span class="json-key">"message"</span>: <span class="json-string">"The bucket page takes too long to load."</span>,
   <span class="json-key">"sender"</span>: {
@@ -174,11 +175,49 @@
   <span class="json-key">"browser_metadata"</span>: {
     <span class="json-key">"page_path"</span>: <span class="json-string">"/dashboard/"</span>,
     <span class="json-key">"page_title"</span>: <span class="json-string">"mnotion"</span>,
+    <span class="json-key">"referrer_path"</span>: <span class="json-string">"/buckets/"</span>,
     <span class="json-key">"browser"</span>: <span class="json-string">"Chromium-based"</span>,
     <span class="json-key">"operating_system"</span>: <span class="json-string">"Windows"</span>,
-    <span class="json-key">"device_type"</span>: <span class="json-string">"Desktop"</span>
+    <span class="json-key">"device_type"</span>: <span class="json-string">"Desktop"</span>,
+    <span class="json-key">"screen"</span>: {
+      <span class="json-key">"width"</span>: <span class="json-number">1920</span>,
+      <span class="json-key">"height"</span>: <span class="json-number">1080</span>,
+      <span class="json-key">"color_depth"</span>: <span class="json-number">24</span>
+    },
+    <span class="json-key">"viewport"</span>: {
+      <span class="json-key">"width"</span>: <span class="json-number">1365</span>,
+      <span class="json-key">"height"</span>: <span class="json-number">768</span>,
+      <span class="json-key">"device_pixel_ratio"</span>: <span class="json-number">1.25</span>
+    },
+    <span class="json-key">"input"</span>: {
+      <span class="json-key">"touch_points"</span>: <span class="json-number">0</span>,
+      <span class="json-key">"pointer_coarse"</span>: <span class="json-number">false</span>
+    },
+    <span class="json-key">"browser_capabilities"</span>: {
+      <span class="json-key">"cookies_enabled"</span>: <span class="json-number">true</span>,
+      <span class="json-key">"online"</span>: <span class="json-number">true</span>,
+      <span class="json-key">"do_not_track"</span>: <span class="json-string">"unspecified"</span>
+    },
+    <span class="json-key">"display_preferences"</span>: {
+      <span class="json-key">"color_scheme"</span>: <span class="json-string">"light"</span>,
+      <span class="json-key">"reduced_motion"</span>: <span class="json-number">false</span>
+    },
+    <span class="json-key">"network"</span>: {
+      <span class="json-key">"effective_type"</span>: <span class="json-string">"4g"</span>,
+      <span class="json-key">"save_data"</span>: <span class="json-number">false</span>
+    },
+    <span class="json-key">"page_state"</span>: {
+      <span class="json-key">"visibility"</span>: <span class="json-string">"visible"</span>,
+      <span class="json-key">"focused"</span>: <span class="json-number">true</span>
+    }
   },
-  <span class="json-key">"attachments"</span>: <span class="json-array">[]</span>
+  <span class="json-key">"attachment_count"</span>: <span class="json-number">0</span>,
+  <span class="json-key">"attachments"</span>: <span class="json-array">[]</span>,
+  <span class="json-key">"privacy"</span>: {
+    <span class="json-key">"ip_address_in_feedback_payload"</span>: <span class="json-number">false</span>,
+    <span class="json-key">"account_identifier_in_email"</span>: <span class="json-number">false</span>,
+    <span class="json-key">"authentication_email_in_email"</span>: <span class="json-number">false</span>
+  }
 }</code></pre></div>
         <h3 class="feedback-preview-section-title">Example email</h3>
         <article class="feedback-email-preview">
@@ -188,9 +227,20 @@
           <div class="feedback-email-preview-meta">
             <div><span>From</span><strong>Guest-4821</strong></div>
             <div><span>Submitted</span><strong>12 Dec 2026 · 16:30 UTC</strong></div>
-            <div><span>Page</span><strong>/dashboard/</strong></div>
-            <div><span>Browser</span><strong>Chromium-based · Windows · Desktop</strong></div>
-            <div><span>Attachments</span><strong>None</strong></div>
+            <div><span>Reference</span><strong>Feedback form · Bug report</strong></div>
+            <div><span>Page</span><strong>/dashboard/ · mnotion</strong></div>
+            <div><span>Previous page</span><strong>/buckets/</strong></div>
+            <div><span>Browser</span><strong>Chromium-based</strong></div>
+            <div><span>Operating system</span><strong>Windows · Desktop</strong></div>
+            <div><span>Screen</span><strong>1920 × 1080 · 24-bit</strong></div>
+            <div><span>Browser window</span><strong>1365 × 768</strong></div>
+            <div><span>Display scale</span><strong>125% (1.25×)</strong></div>
+            <div><span>Input</span><strong>Mouse / pointer · 0 touch points</strong></div>
+            <div><span>Connection</span><strong>Online · 4G effective type</strong></div>
+            <div><span>Browser settings</span><strong>Cookies enabled · DNT unspecified</strong></div>
+            <div><span>Display settings</span><strong>Light mode · Standard motion</strong></div>
+            <div><span>Page state</span><strong>Visible · Window focused</strong></div>
+            <div><span>Attachments</span><strong>None · 0 files</strong></div>
           </div>
           <div class="feedback-email-message"><span>Message</span><p>The bucket page takes too long to load.</p></div>
         </article>
