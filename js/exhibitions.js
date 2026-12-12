@@ -381,12 +381,16 @@ async function refreshForkedShopBuckets(){
  try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"my_forks"}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load forks.");
  const forks=Array.isArray(data?.forks)?data.forks:[];grid.replaceChildren();title.hidden=!forks.length;
  if(!forks.length){const empty=document.createElement("p");empty.className="shared-bucket-empty";empty.textContent="You haven't forked any buckets yet";grid.append(empty);return;}
- for(const fork of forks){const card=document.createElement("article");card.className="shared-bucket-card-owner";
- const open=document.createElement("button");open.type="button";open.className="shared-bucket-card-open";
+ for(const fork of forks){const card=document.createElement("article");card.className="shared-bucket-card-owner forked-bucket-card";
+ const open=document.createElement("button");open.type="button";open.className="shared-bucket-card-open forked-bucket-card-open";
+ const artwork=document.createElement("div");artwork.className="forked-bucket-artwork";
+ const icon=document.createElement("div");icon.className="shop-listing-bucket-icon";icon.innerHTML=bucketSvg;
+ const forkColor=typeof fork.folderColor==="string"&&/^#[0-9a-f]{6}$/i.test(fork.folderColor)?fork.folderColor:"#4b9b76";
+ icon.style.color=forkColor;icon.querySelector("svg")?.style.setProperty("stroke",forkColor,"important");
+ artwork.append(icon);
  const name=document.createElement("span");name.className="shared-bucket-name";name.textContent=fork.bucketName||"Untitled bucket";
- const owner=document.createElement("span");owner.className="shared-bucket-owner";owner.textContent="Forked from "+(fork.ownerUsername||"Unknown creator");
- const bid=document.createElement("span");bid.className="shared-bucket-owner-status";bid.textContent=fork.bID+" · Live";
- open.append(name,owner,bid);card.append(open);
+ const owner=document.createElement("span");owner.className="forked-bucket-owner";owner.textContent=(fork.ownerUsername||"Unknown creator")+" · Live";
+ open.append(artwork,name,owner);card.append(open);
  open.addEventListener("click",async()=>{open.disabled=true;try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"resolve",publicationId:fork.publicationId}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load fork.");const w=window.open("about:blank","_blank");if(!w)throw new Error("Allow pop-ups to open fork files.");w.document.title=fork.bucketName;const h=w.document.createElement("h2");h.textContent=fork.bucketName+" · Live";w.document.body.append(h);for(const file of data.files||[]){const a=w.document.createElement("a");a.href=file.url;a.textContent=file.path;a.style.display="block";w.document.body.append(a);}}catch(e){alert(e.message||"Could not open fork.");}finally{open.disabled=false;}});
  const remove=document.createElement("button");remove.type="button";remove.className="shared-bucket-manage";remove.textContent="Remove";remove.addEventListener("click",async()=>{remove.disabled=true;try{const r=await supabase.functions.invoke(shopFunction,{body:{action:"unfork",forkId:fork.id}});if(r.error||r.data?.error)throw new Error(r.data?.error||r.error?.message);await refreshForkedShopBuckets();}catch(e){remove.disabled=false;alert(e.message||"Could not remove fork.");}});card.append(remove);grid.append(card);}
  }catch(e){grid.replaceChildren();const p=document.createElement("p");p.className="shared-bucket-empty";p.textContent=e.message||"Could not load forks.";grid.append(p);}
