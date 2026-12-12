@@ -119,16 +119,45 @@
       </a>
     </li>
     <li style="--i: 1" class="menu-tooltip-20-circle-box">
-      <a href="#" class="menu-tooltip-20-anchor" aria-label="Music" data-tooltip="brown noise" onclick="event.preventDefault()">
+      <a href="#" class="menu-tooltip-20-anchor" aria-label="Noises" data-tooltip="Noises" onclick="event.preventDefault()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13" fill="none" stroke="#111111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="#111111"/><circle cx="18" cy="16" r="3" fill="#111111"/></svg>
       </a>
     </li>
     <li style="--i: 2" class="menu-tooltip-20-circle-box">
-      <a href="#" class="menu-tooltip-20-anchor" aria-label="Leave feedback" data-tooltip="leave some feedback!" onclick="event.preventDefault()">
+      <a href="#" class="menu-tooltip-20-anchor" aria-label="Leave feedback" data-tooltip="leave some feedback!" id="leave-feedback-button" onclick="event.preventDefault()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.8 2.9 10.2c-.9.36-.85 1.65.08 1.94l7.2 2.25 2.25 7.2c.29.93 1.58.98 1.94.08L21.8 3.5c.18-.42.12-.72-.3-.7ZM10.2 14.1 21 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
     </li>
   </aside>
+
+
+  <div class="feedback-modal" id="feedback-modal" hidden>
+    <div class="feedback-backdrop" data-feedback-close></div>
+    <section class="feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-title" aria-describedby="feedback-anonymous-note">
+      <div class="feedback-dialog-head">
+        <h2 id="feedback-title">Let's get some feedback</h2>
+        <button class="feedback-close" type="button" data-feedback-close aria-label="Close feedback">×</button>
+      </div>
+      <div id="feedback-choice-step">
+        <p class="feedback-intro">What would you like to send?</p>
+        <div class="feedback-choices">
+          <button class="feedback-choice" type="button" data-feedback-category="criticism">Critisize me!</button>
+          <button class="feedback-choice" type="button" data-feedback-category="bug_report">Report a bug!</button>
+        </div>
+      </div>
+      <form id="feedback-form" hidden>
+        <p class="feedback-intro" id="feedback-prompt">Tell me what you think.</p>
+        <label class="feedback-label" for="feedback-message">Your message</label>
+        <textarea id="feedback-message" name="message" maxlength="3000" minlength="5" rows="5" placeholder="Write your feedback here…" required></textarea>
+        <p class="feedback-anonymous-note" id="feedback-anonymous-note">Anonymous: your name, email, and account ID are not attached to this message.</p>
+        <p class="feedback-status" id="feedback-status" role="status" aria-live="polite"></p>
+        <div class="feedback-actions">
+          <button class="feedback-back" id="feedback-back" type="button">Back</button>
+          <button class="feedback-submit" id="feedback-submit" type="submit">Send anonymously</button>
+        </div>
+      </form>
+    </section>
+  </div>
 
   <div class="profile-backdrop" id="profile-backdrop" hidden></div>
   <aside class="profile-drawer" id="profile-drawer" aria-label="Account menu" aria-hidden="true">
