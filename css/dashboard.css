@@ -3822,3 +3822,55 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
     transition:none!important;
   }
 }
+
+
+/* Fix collapsed streak control: keep it above overlays and make the whole tile clickable. */
+.study-streak-card,
+.study-streak-card.is-collapsed,
+.study-streak-card.is-expanded {
+  z-index:1000!important;
+  pointer-events:auto!important;
+}
+.study-streak-card.is-collapsed {
+  width:58px!important;
+  height:58px!important;
+  min-height:58px!important;
+  padding:5px!important;
+}
+.study-streak-card .streak-panel-head {
+  position:relative!important;
+  z-index:1002!important;
+  width:100%;
+  min-height:38px;
+  margin:0;
+  pointer-events:auto!important;
+}
+.study-streak-card.is-collapsed .streak-panel-head {
+  display:flex!important;
+  align-items:center;
+  justify-content:center!important;
+}
+.study-streak-card .dashboard-panel-toggle,
+.study-streak-card.is-collapsed .dashboard-panel-toggle {
+  position:relative!important;
+  z-index:1003!important;
+  display:inline-flex!important;
+  flex:0 0 42px!important;
+  width:42px!important;
+  height:42px!important;
+  min-width:42px!important;
+  min-height:42px!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  cursor:pointer!important;
+  touch-action:manipulation;
+}
+.study-streak-card.is-collapsed .streak-panel-title,
+.study-streak-card.is-collapsed .study-streak-copy,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks {
+  display:none!important;
+}
