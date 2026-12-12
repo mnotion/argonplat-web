@@ -3478,3 +3478,10 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
 @media(max-width:360px){
   .noise-picker{grid-template-columns:repeat(2,minmax(112px,1fr))!important;column-gap:6px!important;padding:7px!important}
 }
+
+
+/* Respect the native hidden state; prevent the close button showing by itself. */
+.brown-player[hidden],
+.noise-youtube-wrap[hidden]{
+  display:none!important;
+}
