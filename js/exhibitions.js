@@ -14,6 +14,20 @@ if (sessionError || !session) {
 void window.CoolanasTheme?.loadForSession(session).catch(error => console.warn("Remote appearance settings deferred:", error));
 const user = session.user;
 
+// Keep the Buckets page's global navigation explicit. The authenticated
+// Supabase session is persisted by the client above, so same-site navigation
+// to these routes retains the active account session.
+document.querySelector('.bucket-global-navigation a[data-nav="home"]')
+    ?.addEventListener("click", event => {
+      event.preventDefault();
+      location.assign("https://argonplat.com/dashboard/");
+    });
+document.querySelector('.bucket-global-navigation a[data-nav="analytics"]')
+    ?.addEventListener("click", event => {
+      event.preventDefault();
+      location.assign("https://argonplat.com/analytics/");
+    });
+
 function startCoolanasPresence(session){
   if(!session?.user)return;
   const send=async()=>{
