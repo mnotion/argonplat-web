@@ -1859,6 +1859,9 @@ function hideUploadProgress() {
   uploadCancelled = false;
 }
 async function loadItems({force = false} = {}) {
+  // A live fork is rendered from its signed, read-only virtual tree. Do not
+  // replace it with the owner's workspace cache during background refreshes.
+  if (activeSharedBucket?.isFork) return;
   const cached = !force ? readWorkspaceCache() : null;
   const cacheIsFresh = cached && cached.rootId === exhibitionRootId;
   if (cacheIsFresh) {
