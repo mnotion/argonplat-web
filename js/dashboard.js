@@ -2057,7 +2057,10 @@ document.getElementById("profile-signout").addEventListener("click", async () =>
   }
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeProfileDrawer();
+  if (event.key === "Escape") {
+    closeProfileDrawer();
+    if (!feedbackModal.hidden) closeFeedbackModal();
+  }
 });
 
 /* Anonymous dashboard feedback. Only category and message are sent; no account identifier is included. */
