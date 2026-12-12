@@ -84,6 +84,13 @@
     </button><button id="profile-button" class="profile-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="profile-drawer"><img id="profile-avatar" alt="" hidden><span id="profile-avatar-fallback" aria-hidden="true">?</span></button></div>
 </header>
   <main aria-label="Dashboard"><div id="account-status" class="visually-hidden" aria-live="polite"></div>
+    <div id="study-streak-card" class="study-streak-card" aria-label="Study streak">
+      <div class="study-streak-copy"><strong id="study-streak-count">0</strong><span>Streak Days</span></div>
+      <svg class="study-streak-flame" viewBox="0 0 120 150" aria-hidden="true">
+        <path class="study-streak-flame-outer" d="M69 4C79 31 65 39 84 56c12 11 23 28 19 48-5 28-28 43-54 39C18 138 3 119 7 94c3-19 18-31 22-52 9 11 10 20 9 29C54 53 62 32 69 4Z"/>
+        <path class="study-streak-flame-inner" d="M66 72c3 17 19 20 17 39-2 15-13 25-27 24-15-1-24-13-20-27 3-9 12-14 15-26 5 7 5 11 5 16 6-7 8-15 10-26Z"/>
+      </svg>
+    </div>
     <section class="mail-popover" id="mail-popover" aria-label="Mail" hidden><h2>Mail</h2><div class="mail-notifications" id="mail-notifications"><p class="mail-empty">Loading mail…</p></div></section>
     
     <section class="study-stopwatch" aria-label="Study timer">
