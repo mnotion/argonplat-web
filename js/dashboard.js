@@ -2069,12 +2069,21 @@ const feedbackChoiceStep = document.getElementById("feedback-choice-step");
 const feedbackForm = document.getElementById("feedback-form");
 const feedbackMessage = document.getElementById("feedback-message");
 const feedbackDisplayName = document.getElementById("feedback-display-name");
+const feedbackAnonymousNote = document.getElementById("feedback-anonymous-note");
 const feedbackImagePreviews = document.getElementById("feedback-image-previews");
 const feedbackImageFiles = [];
 const feedbackPrompt = document.getElementById("feedback-prompt");
 const feedbackStatus = document.getElementById("feedback-status");
 const feedbackSubmit = document.getElementById("feedback-submit");
 let selectedFeedbackCategory = null;
+function updateFeedbackIdentity() {
+  const name = feedbackDisplayName.value.trim();
+  feedbackAnonymousNote.textContent = name
+    ? "Your name will appear as " + name + "."
+    : "You are anonymous.";
+  feedbackSubmit.textContent = name ? "Send as " + name : "Send anonymously";
+}
+feedbackDisplayName.addEventListener("input", updateFeedbackIdentity);
 function closeFeedbackModal() {
   feedbackModal.hidden = true;
   feedbackChoiceStep.hidden = false;
@@ -2087,6 +2096,7 @@ function closeFeedbackModal() {
   feedbackMessage.contentEditable = "true";
   feedbackSubmit.disabled = false;
   feedbackSubmit.textContent = "Send anonymously";
+  feedbackAnonymousNote.textContent = "You are anonymous.";
   feedbackStatus.textContent = "";
   selectedFeedbackCategory = null;
 }
@@ -2097,8 +2107,14 @@ document.getElementById("leave-feedback-button").addEventListener("click", event
   feedbackForm.hidden = true;
   feedbackStatus.textContent = "";
 });
-feedbackModal.addEventListener("click", event => {
+feedbackModal.addEventListener("click", async event => {
   if (event.target.closest("[data-feedback-close]")) closeFeedbackModal();
+  if (event.target.closest("[data-open-bulletin]")) {
+    closeFeedbackModal();
+    bulletinModal.hidden = false;
+    await loadBulletin();
+    return;
+  }
   const choice = event.target.closest("[data-feedback-category]");
   if (!choice) return;
   selectedFeedbackCategory = choice.dataset.feedbackCategory;
@@ -2194,7 +2210,10 @@ feedbackForm.addEventListener("submit", async event => {
       attachments:attachmentPaths
     });
     if (error) throw error;
-    feedbackStatus.textContent = "Thanks. Your feedback was sent anonymously.";
+    const postedName = feedbackDisplayName.value.trim();
+    feedbackStatus.textContent = postedName
+      ? "Thanks. Your feedback was sent as " + postedName + "."
+      : "Thanks. Your feedback was sent anonymously.";
     feedbackMessage.contentEditable = "false";
     feedbackSubmit.disabled = true;
     feedbackSubmit.textContent = "Sent";
