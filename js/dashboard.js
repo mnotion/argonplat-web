@@ -84,9 +84,16 @@ async function getDashboardSession() {
     return cached;
   }
   if (!navigator.onLine) return null;
-  const {data, error} = await supabase.auth.getSession();
-  if (error) throw error;
-  return data.session || null;
+  // Never let a stalled Supabase auth lock hold the entire dashboard behind
+  // the navigation loader. A cached session was checked above; without one,
+  // fail closed after a short bounded check.
+  const result = await Promise.race([
+    supabase.auth.getSession(),
+    new Promise((_, reject) => window.setTimeout(
+      () => reject(new Error("Session check timed out. Please refresh and try again.")), 5000))
+  ]);
+  if (result.error) throw result.error;
+  return result.data.session || null;
 }
 function validateUsername(value) {
   const length = [...value].length;
