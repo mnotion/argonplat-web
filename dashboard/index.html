@@ -10,7 +10,7 @@
   <title>mnotion</title>
   <script src="/js/theme.js?v=theme-account-cache-1"></script>
   <script src="/js/offline-navigation.js?v=2" defer></script>
-  <link rel="stylesheet" href="/css/dashboard.css?v=feedback-recipient-preview-1">
+  <link rel="stylesheet" href="/css/dashboard.css?v=feedback-anonymous-preview-2">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -147,8 +147,6 @@
       </div>
       <form id="feedback-form" hidden>
         <p class="feedback-intro" id="feedback-prompt">Tell me what you think.</p>
-        <label class="feedback-name-label" for="feedback-display-name">Name (optional)</label>
-        <input id="feedback-display-name" class="feedback-name-input" type="text" maxlength="40" placeholder="Your name (optional)">
         <div id="feedback-message" class="feedback-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Feedback message" data-placeholder="Write your feedback here…"></div>
         <div id="feedback-image-previews" class="feedback-image-previews" aria-live="polite"></div>
         <p class="feedback-anonymous-note" id="feedback-data-notice"><button class="feedback-recipient-link" id="feedback-recipient-link" type="button">What will the recipient see?</button></p>
@@ -163,36 +161,41 @@
       <div class="feedback-recipient-backdrop" data-recipient-close></div>
       <section class="feedback-recipient-dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-recipient-title">
         <div class="feedback-dialog-head"><h2 id="feedback-recipient-title">What the recipient sees</h2><button class="feedback-close" type="button" data-recipient-close aria-label="Close preview">×</button></div>
-        <p class="feedback-recipient-caption">Example only · sample values, not real account data</p>
+        <p class="feedback-recipient-caption">Sample values only. Your account details and IP address are not included in the email.</p>
         <h3 class="feedback-preview-section-title">Submitted data (JSON)</h3>
         <div class="feedback-json-window"><div class="feedback-json-toolbar"><span></span><span></span><span></span><small>feedback-payload.json</small></div>
         <pre class="feedback-json-code"><code>{
-  <span class="json-key">"category"</span>: <span class="json-string">"criticism"</span>,
-  <span class="json-key">"message"</span>: <span class="json-string">"The website is difficult to navigate."</span>,
-  <span class="json-key">"display_name"</span>: <span class="json-string">"Alex"</span>,
-  <span class="json-key">"attachment_paths"</span>: <span class="json-array">[]</span>,
+  <span class="json-key">"submitted_at_utc"</span>: <span class="json-string">"2026-12-12T16:30:35.672Z"</span>,
+  <span class="json-key">"category"</span>: <span class="json-string">"bug_report"</span>,
+  <span class="json-key">"message"</span>: <span class="json-string">"The bucket page takes too long to load."</span>,
+  <span class="json-key">"sender"</span>: {
+    <span class="json-key">"display_name"</span>: <span class="json-string">"Guest-4821"</span>
+  },
   <span class="json-key">"browser_metadata"</span>: {
-    <span class="json-key">"page_url"</span>: <span class="json-string">"https://argonplat.com/dashboard/"</span>,
+    <span class="json-key">"page_path"</span>: <span class="json-string">"/dashboard/"</span>,
+    <span class="json-key">"page_title"</span>: <span class="json-string">"mnotion"</span>,
     <span class="json-key">"timezone"</span>: <span class="json-string">"Europe/London"</span>,
     <span class="json-key">"locale"</span>: <span class="json-string">"en-GB"</span>,
-    <span class="json-key">"platform"</span>: <span class="json-string">"Win32"</span>,
-    <span class="json-key">"user_agent"</span>: <span class="json-string">"Example browser user agent"</span>,
-    <span class="json-key">"screen"</span>: { <span class="json-key">"width"</span>: <span class="json-number">1920</span>, <span class="json-key">"height"</span>: <span class="json-number">1080</span> },
-    <span class="json-key">"viewport"</span>: { <span class="json-key">"width"</span>: <span class="json-number">1365</span>, <span class="json-key">"height"</span>: <span class="json-number">768</span> }
-  }
+    <span class="json-key">"browser"</span>: <span class="json-string">"Chromium-based"</span>,
+    <span class="json-key">"operating_system"</span>: <span class="json-string">"Windows"</span>,
+    <span class="json-key">"device_type"</span>: <span class="json-string">"Desktop"</span>
+  },
+  <span class="json-key">"attachments"</span>: <span class="json-array">[]</span>
 }</code></pre></div>
         <h3 class="feedback-preview-section-title">Example email</h3>
         <article class="feedback-email-preview">
           <div class="feedback-email-preview-top"><span>To</span><strong>argonplat@gmail.com</strong></div>
-          <div class="feedback-email-preview-top"><span>Subject</span><strong>Coolanas feedback · Criticism</strong></div>
-          <hr><h4>New feedback received</h4>
+          <div class="feedback-email-preview-top"><span>Subject</span><strong>[Bug report] Guest-4821</strong></div>
+          <hr><h4>Coolanas feedback: Bug report</h4>
           <div class="feedback-email-preview-meta">
-            <div><span>Name</span><strong>Alex</strong></div><div><span>Account ID</span><strong>Example authenticated user ID</strong></div>
-            <div><span>Submitted</span><strong>12 Dec 2026 · 15:48 UTC</strong></div><div><span>IP address</span><strong>Captured by the server</strong></div>
-            <div><span>Page</span><strong>argonplat.com/dashboard/</strong></div><div><span>Browser / device</span><strong>Browser and device metadata</strong></div>
+            <div><span>From</span><strong>Guest-4821</strong></div>
+            <div><span>Submitted</span><strong>12 Dec 2026 · 16:30 UTC</strong></div>
+            <div><span>Page</span><strong>/dashboard/</strong></div>
+            <div><span>Browser</span><strong>Chromium-based · Windows · Desktop</strong></div>
+            <div><span>Timezone</span><strong>Europe/London</strong></div>
+            <div><span>Attachments</span><strong>None</strong></div>
           </div>
-          <div class="feedback-email-message"><span>Message</span><p>The website is difficult to navigate.</p></div>
-          <p class="feedback-email-footnote">Illustrative preview. Actual email fields and formatting are determined by the server.</p>
+          <div class="feedback-email-message"><span>Message</span><p>The bucket page takes too long to load.</p></div>
         </article>
         <div class="feedback-recipient-actions"><button class="feedback-back" type="button" data-recipient-close>Close preview</button></div>
       </section>
@@ -234,7 +237,7 @@
   </section>
 
 
-  <script type="module" src="/js/dashboard.js?v=feedback-recipient-preview-1"></script>
+  <script type="module" src="/js/dashboard.js?v=feedback-anonymous-preview-2"></script>
   <script defer src="/js/brown-noise-player.js?v=12"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
 </body>
