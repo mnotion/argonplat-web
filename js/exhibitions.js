@@ -3770,7 +3770,9 @@ async function openFile(item) {
     } else {
       const frame = document.createElement("iframe");
       frame.title = item.name;
-      frame.src = previewUrl;
+      frame.src = /\\.pdf(?:$|[?#])/i.test(item.name)
+          ? previewUrl + (previewUrl.includes("#") ? "&" : "#") + "toolbar=0&navpanes=0"
+          : previewUrl;
       frame.referrerPolicy = "no-referrer";
       viewerContent.append(frame);
     }
