@@ -5712,3 +5712,91 @@ html.dark-mode #card-settings-overlay .settings-danger-section { background:rgba
     transition-duration:.01ms !important;
   }
 }
+
+
+/* Bucket dark-mode surfaces: navigation, publish wizard and file previews. */
+html.dark-mode .site-topbar.bucket-topbar {
+  background:#24272d!important;
+  background-image:none!important;
+  border-color:#3b424e!important;
+  color:#edf0f5!important;
+}
+html.dark-mode .bucket-global-navigation,
+html.dark-mode .bucket-nav-link {
+  background:#292e37!important;
+  border-color:#414956!important;
+  color:#dce2eb!important;
+}
+html.dark-mode .bucket-global-navigation a[aria-current="page"],
+html.dark-mode .bucket-nav-link.is-active {
+  background:#3a424e!important;
+  color:#fff!important;
+}
+html.dark-mode .mail-button,
+html.dark-mode .profile-button {
+  background:#303640!important;
+  border-color:#4a5361!important;
+  color:#edf0f5!important;
+}
+html.dark-mode .publish-modal {
+  background:#22262d!important;
+  border-color:#414956!important;
+  color:#edf0f5!important;
+}
+html.dark-mode .publish-modal-header h2,
+html.dark-mode .publish-field h3,
+html.dark-mode .publish-choice strong,
+html.dark-mode .publish-preview-card strong {
+  color:#edf0f5!important;
+}
+html.dark-mode .publish-close,
+html.dark-mode .publish-choice,
+html.dark-mode .publish-bucket-tile,
+html.dark-mode .publish-number-options button,
+html.dark-mode .publish-text-input {
+  background:#292e37!important;
+  border-color:#414956!important;
+  color:#edf0f5!important;
+}
+html.dark-mode .publish-choice:has(input:checked),
+html.dark-mode .publish-bucket-tile.is-selected,
+html.dark-mode .publish-number-options button.is-selected {
+  background:#35465c!important;
+  border-color:#6485ad!important;
+  color:#fff!important;
+}
+html.dark-mode .publish-choice small,
+html.dark-mode .publish-hint,
+html.dark-mode .publish-step-description,
+html.dark-mode .publish-bucket-empty,
+html.dark-mode .publish-preview-card small {
+  color:#a6afbd!important;
+}
+html.dark-mode .publish-legal-note {
+  background:#302d25!important;
+  border-color:#514936!important;
+  color:#d3c69e!important;
+}
+html.dark-mode .publish-preview-card {
+  background:color-mix(in srgb,var(--publish-preview-colour,#d7ad22) 12%,#22262d)!important;
+  border-color:#414956!important;
+}
+html.dark-mode .publish-modal-footer {
+  border-color:#414956!important;
+}
+html.dark-mode .publish-modal-footer button:not(.primary) {
+  background:#292e37!important;
+  border-color:#414956!important;
+  color:#edf0f5!important;
+}
+html.dark-mode .viewer-panel,
+html.dark-mode .viewer-head,
+html.dark-mode .viewer-content {
+  background:#22262d!important;
+  color:#edf0f5!important;
+  border-color:#414956!important;
+}
+html.dark-mode .viewer-close {
+  background:#343b46!important;
+  color:#edf0f5!important;
+}
