@@ -430,7 +430,7 @@ function renderForkedShopBuckets(forks) {
     remove.title = "Remove fork";
     remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
     remove.addEventListener("click", async () => {
-      const confirmed = window.confirm("Nullify access to “" + (fork.bucketName || "this bucket") + "”?\n\nThis will remove the fork from My Stuff.");
+      const confirmed = window.confirm("Nullify access to “" + (fork.bucketName || "this bucket") + "”?");
       if (!confirmed) return;
       remove.disabled = true;
       try {
