@@ -6,7 +6,7 @@ Coolanas is a static web application with Supabase authentication and a Backblaz
 
 - `index.html` is the sign-in page.
 - `/dashboard/` (source: `dashboard/index.html`) is the account home and study dashboard.
-- `/exhibitions/` (source: `exhibitions/index.html`) is the file workspace. `/files/` redirects older links to it.
+- `/buckets/` (source: `exhibitions/index.html`) is the file workspace. `/files/` redirects older links to it.
 - `/analytics/`, `/settings/`, and `/sca-archive/` are the other workspace pages.
 - `/auth-callback/` completes email verification.
 - `css/<page>.css` contains the styles for that page.
@@ -22,7 +22,7 @@ Pages are served from directory index files so public URLs do not expose `.html`
 
 ## File workspace synchronisation
 
-The workspace page (`/exhibitions/`) keeps metadata changes in a user-scoped IndexedDB queue and attempts to synchronise them every five seconds. It also attempts a flush when the page is backgrounded or closed. Browser shutdown events are best-effort only; the persisted queue is retained and retried when the user returns.
+The workspace page (`/buckets/`) keeps metadata changes in a user-scoped IndexedDB queue and attempts to synchronise them every five seconds. It also attempts a flush when the page is backgrounded or closed. Browser shutdown events are best-effort only; the persisted queue is retained and retried when the user returns.
 
 File bytes continue to upload directly to Backblaze using short-lived signed URLs. They are not held in the metadata queue.
 
