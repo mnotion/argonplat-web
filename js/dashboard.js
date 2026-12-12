@@ -2148,6 +2148,7 @@ feedbackMessage.addEventListener("paste", event => {
     const image = document.createElement("img");
     image.src = previewUrl;
     image.alt = "Pasted image preview";
+    image.draggable = false;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "×";
