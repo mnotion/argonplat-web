@@ -3329,10 +3329,24 @@ body.brown-player-open{padding-bottom:0}
 }
 @media(prefers-reduced-motion:reduce){.brown-player *{transition:none!important}}
 
-/* Noise selector floats above the music quick-link */
-.noise-picker{position:fixed;z-index:950;display:flex;flex-direction:column;gap:5px;min-width:144px;padding:7px;border:1px solid rgba(128,128,128,.22);border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 5px 22px rgba(0,0,0,.14);backdrop-filter:blur(12px)}
+/* Separate floating noise choices with staggered pop-in motion */
+.noise-picker{
+ position:fixed;z-index:950;display:flex;flex-direction:column;align-items:flex-start;
+ gap:8px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;
+ box-shadow:none;backdrop-filter:none;pointer-events:none
+}
 .noise-picker[hidden]{display:none}
-.noise-picker button{width:100%;padding:9px 11px;border:0;border-radius:7px;background:transparent;color:#222;text-align:left;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
-.noise-picker button:hover,.noise-picker button:focus-visible{background:rgba(30,215,96,.16);outline:none}
-html.dark-mode .noise-picker{background:rgba(30,32,36,.96);border-color:rgba(255,255,255,.12)}
-html.dark-mode .noise-picker button{color:#f3f3f3}
+.noise-picker button{
+ display:block;width:auto;min-width:132px;padding:10px 14px;border:1px solid rgba(128,128,128,.2);
+ border-radius:13px;background:var(--noise-option-bg,#fff);color:var(--noise-option-fg,#222);
+ box-shadow:0 4px 14px rgba(0,0,0,.13);text-align:left;
+ font:600 12px Inter,system-ui,sans-serif;cursor:pointer;pointer-events:auto;
+ opacity:0;transform:translateY(13px) scale(.88);transform-origin:bottom center
+}
+.noise-picker.is-open button{animation:noise-option-pop .34s cubic-bezier(.2,.85,.25,1.25) forwards}
+.noise-picker.is-open button:nth-child(2){animation-delay:.055s}
+.noise-picker.is-open button:nth-child(3){animation-delay:.11s}
+.noise-picker button:hover,.noise-picker button:focus-visible{background:#eafff0;color:#111;outline:2px solid rgba(30,215,96,.45);transform:translateY(-2px)}
+html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:#f3f3f3;border-color:rgba(255,255,255,.12)}
+@keyframes noise-option-pop{0%{opacity:0;transform:translateY(13px) scale(.88)}75%{opacity:1;transform:translateY(-2px) scale(1.025)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.noise-picker.is-open button{animation:none;opacity:1;transform:none}}
