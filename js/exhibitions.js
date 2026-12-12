@@ -408,13 +408,14 @@ function renderShopCatalog() {
   if (!shopListings) return;
   const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
   let listings = [...shopCatalogListings];
-  if (activeShopFilter === "paid") listings = [];
-  else if (activeShopFilter === "free") listings = listings.filter(item => item.type === "live");
+  if (activeShopFilter === "mine") listings = listings.filter(item => item.isOwner === true);
+  else if (activeShopFilter === "free") listings = listings.filter(item => !item.accessRequired);
+  else if (activeShopFilter === "protected") listings = listings.filter(item => item.accessRequired === true);
   if (query) listings = listings.filter(item => [item.bucketName,item.ownerUsername,item.ownerUit,item.bID].some(value => String(value || "").toLocaleLowerCase().includes(query)));
   shopListings.replaceChildren();
   if (!listings.length) {
-    const title = activeShopFilter === "paid" ? "Paid listings aren't available yet" : query ? "No matching buckets" : "Nothing listed yet";
-    const description = activeShopFilter === "paid" ? "Payments are not enabled in Bucket Shop yet." : query ? "There are no published buckets matching “" + query + "”." : "Buckets will appear here when they are published to the Shop.";
+    const title = activeShopFilter === "mine" ? "No posts by you" : activeShopFilter === "protected" ? "No password-protected posts" : query ? "No matching buckets" : "Nothing listed yet";
+    const description = activeShopFilter === "mine" ? "Your published buckets will appear here." : activeShopFilter === "protected" ? "Password-protected buckets will appear here." : query ? "There are no published buckets matching “" + query + "”." : "Buckets will appear here when they are published to the Shop.";
     shopListings.append(shopEmptyState(title,description)); return;
   }
 
