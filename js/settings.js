@@ -53,8 +53,24 @@ function setStatus(id, message, type = "") {
   el.textContent = message;
   el.className = "status" + (type ? " " + type : "");
 }
-// Appearance is fixed to the light theme across Coolanas.
-window.CoolanasTheme?.apply("light");
+// Appearance is controlled from Personalisation and shared across Coolanas pages.
+function applyTheme(mode) {
+  const dark = mode === "dark";
+  document.documentElement.classList.toggle("dark-mode", dark);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("theme-switch").setAttribute("aria-checked", String(dark));
+  $("theme-label").textContent = dark ? "On" : "Off";
+}
+applyTheme(window.CoolanasTheme?.get() || "light");
+window.addEventListener("coolanas:themechange", event => applyTheme(event.detail?.mode || "light"));
+$("theme-switch").addEventListener("click", () => {
+  const next = document.documentElement.classList.contains("dark-mode") ? "light" : "dark";
+  window.CoolanasTheme?.set(next);
+  applyTheme(next);
+});
+window.addEventListener("storage", event => {
+  if (event.key === "coolanas-theme") applyTheme(event.newValue === "dark" ? "dark" : "light");
+});
 for (const button of document.querySelectorAll(".topic"))
   button.addEventListener("click", () => {
     for (const b of document.querySelectorAll(".topic")) {
