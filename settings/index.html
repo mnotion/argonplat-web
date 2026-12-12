@@ -5,15 +5,30 @@
   <meta charset="utf-8">
   <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
   <title>Settings · Coolanas</title>
   <script src="/js/theme.js?v=theme-offline-2"></script>
-  <link rel="stylesheet" href="/css/settings.css?v=tier-expand-1">
+  <link rel="stylesheet" href="/css/settings.css?v=settings-cache-dark-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/loading.css?v=argon-cloud-1">
   <script src="/js/loading.js?v=argon-cloud-1"></script>
+  <script>
+    (() => {
+      try {
+        const auth = JSON.parse(localStorage.getItem("sb-nacwftrsdpglzrhasmit-auth-token") || "null");
+        const session = auth?.currentSession || auth?.session || auth;
+        const userId = session?.user?.id;
+        if (!userId) return;
+        const profile = JSON.parse(localStorage.getItem("coolanas-settings-profile-v1:" + userId) || "null");
+        const planner = JSON.parse(localStorage.getItem("coolanas-settings-planner-cache-v1:" + userId) || "null");
+        const theme = localStorage.getItem("coolanas-theme:" + userId);
+        if (theme === "dark" || theme === "light") {
+          document.documentElement.classList.toggle("dark-mode", theme === "dark");
+          document.documentElement.dataset.theme = theme;
+        }
+        if (profile?.userId === userId || planner) document.documentElement.classList.add("settings-cache-ready");
+      } catch {}
+    })();
+  </script>
 </head>
 <body>
   <div class="argon-sync-screen" id="argon-sync-screen" data-default-label="Loading settings" role="status" aria-live="polite" aria-busy="true">
@@ -178,8 +193,37 @@
       </section>
     </div>
   </main>
-  <script type="module" src="/js/settings.js?v=theme-personalisation-2"></script>
+  <script>
+    (() => {
+      try {
+        const auth = JSON.parse(localStorage.getItem("sb-nacwftrsdpglzrhasmit-auth-token") || "null");
+        const session = auth?.currentSession || auth?.session || auth;
+        const userId = session?.user?.id;
+        if (!userId) return;
+        const cached = JSON.parse(localStorage.getItem("coolanas-settings-profile-v1:" + userId) || "null");
+        if (!cached || cached.userId !== userId) return;
+        const username = document.getElementById("username");
+        const tier = document.getElementById("account-tier-value");
+        if (username) username.value = cached.username || "";
+        if (tier) tier.textContent = cached.tier || "Not set";
+        for (const button of document.querySelectorAll(".tier-dropdown-option")) {
+          const selected = button.dataset.tier === cached.tier;
+          button.classList.toggle("selected", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        }
+        if (cached.pictureUrl) {
+          const picture = document.getElementById("profile-picture");
+          const fallback = document.getElementById("picture-fallback");
+          if (picture) { picture.src = cached.pictureUrl; picture.hidden = false; }
+          if (fallback) fallback.hidden = true;
+          const removeRow = document.getElementById("remove-picture-row");
+          if (removeRow) removeRow.hidden = false;
+        }
+      } catch {}
+    })();
+  </script>
+  <script type="module" src="/js/settings.js?v=settings-cache-dark-1"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
-  <script type="module" src="/js/settings-planner.js?v=argon-cloud-loader-1"></script>
+  <script type="module" src="/js/settings-planner.js?v=settings-cache-1"></script>
 </body>
 </html>
