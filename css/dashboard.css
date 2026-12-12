@@ -3269,3 +3269,29 @@ html.dark-mode .menu-tooltip-20-toggle {
 @media(prefers-reduced-motion:reduce) {
   .menu-tooltip-20-toggle,.menu-tooltip-20-circle-box,.menu-tooltip-20-anchor::after {transition:none!important;}
 }
+
+
+/* Dashboard quick links: hide the launcher and all options while studying. */
+body.timer-focus .menu-tooltip-20 {
+  display:none !important;
+}
+
+/* Give each quick-link option its own restrained hover response. */
+.menu-tooltip-20-anchor {
+  transition:transform .2s ease, border-color .2s ease;
+}
+.menu-tooltip-20-circle-box:nth-of-type(1) .menu-tooltip-20-anchor:hover,
+.menu-tooltip-20-circle-box:nth-of-type(1) .menu-tooltip-20-anchor:focus-visible {
+  transform:translateY(-3px) rotate(-8deg) scale(1.08);
+}
+.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor:hover,
+.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor:focus-visible {
+  transform:scale(1.12) rotate(4deg);
+}
+.menu-tooltip-20-circle-box:nth-of-type(3) .menu-tooltip-20-anchor:hover,
+.menu-tooltip-20-circle-box:nth-of-type(3) .menu-tooltip-20-anchor:focus-visible {
+  transform:translateY(-3px) rotate(12deg) scale(1.08);
+}
+@media(prefers-reduced-motion:reduce) {
+  .menu-tooltip-20-anchor {transition:none!important;}
+}
