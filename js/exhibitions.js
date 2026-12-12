@@ -2732,16 +2732,19 @@ function openFolder(id) {
 function buildForkWorkspace(fork,data) {
   const rootId="fork-root-"+fork.id;
   const virtualItems=[{id:rootId,parent_id:null,name:data.bucketName||fork.bucketName||"Forked bucket",item_type:"folder",folder_color:fork.folderColor||"#4b9b76"}];
-  const folderIds=new Map([["",rootId]]);
   const entries=Array.isArray(data.entries)?data.entries:[];
-  for(const entry of entries.filter(value=>value.type==="folder").sort((a,b)=>a.path.localeCompare(b.path))) {
-    const parts=entry.path.split("/");const name=parts.pop();const parentId=folderIds.get(parts.join("/"));
-    if(!parentId)continue;const id=rootId+"/"+entry.path;folderIds.set(entry.path,id);
-    virtualItems.push({id,parent_id:parentId,name,item_type:"folder",folder_color:fork.folderColor||"#4b9b76"});
+  const folderIds=new Map([[data.sourceBucketId||"",rootId]]);
+  const folders=entries.filter(value=>value.type==="folder").sort((a,b)=>a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path));
+  for(const entry of folders) {
+    const parentId=folderIds.get(entry.parentSourceId);
+    if(!parentId)continue;
+    const id=rootId+"/folder/"+(entry.sourceId||encodeURIComponent(entry.path));
+    folderIds.set(entry.sourceId,id);
+    virtualItems.push({id,parent_id:parentId,name:entry.path.split("/").pop(),item_type:"folder",folder_color:fork.folderColor||"#4b9b76"});
   }
   for(const entry of entries.filter(value=>value.type==="file")) {
-    const parts=entry.path.split("/");const name=parts.pop();const parentId=folderIds.get(parts.join("/"));
-    if(parentId)virtualItems.push({id:rootId+"/file/"+entry.path,parent_id:parentId,name,item_type:"file",forkedUrl:entry.url||"",forkedPath:entry.path});
+    const parentId=folderIds.get(entry.parentSourceId);
+    if(parentId)virtualItems.push({id:rootId+"/file/"+(entry.sourceId||encodeURIComponent(entry.path)),parent_id:parentId,name:entry.path.split("/").pop(),item_type:"file",forkedUrl:entry.url||"",forkedPath:entry.path});
   }
   return {rootId,virtualItems,name:data.bucketName||fork.bucketName||"Forked bucket"};
 }
