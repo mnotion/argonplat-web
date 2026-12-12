@@ -10,7 +10,7 @@
   <title>mnotion</title>
   <script src="/js/theme.js?v=theme-account-cache-1"></script>
   <script src="/js/offline-navigation.js?v=2" defer></script>
-  <link rel="stylesheet" href="/css/dashboard.css?v=private-feedback-email-15">
+  <link rel="stylesheet" href="/css/dashboard.css?v=feedback-recipient-preview-1">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -133,7 +133,7 @@
 
   <div class="feedback-modal" id="feedback-modal" hidden>
     <div class="feedback-backdrop" data-feedback-close></div>
-    <section class="feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-title" aria-describedby="feedback-data-notice">
+    <section class="feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-title" aria-describedby="feedback-prompt">
       <div class="feedback-dialog-head">
         <h2 id="feedback-title">Let's get some feedback</h2>
         <button class="feedback-close" type="button" data-feedback-close aria-label="Close feedback">×</button>
@@ -151,7 +151,7 @@
         <input id="feedback-display-name" class="feedback-name-input" type="text" maxlength="40" placeholder="Your name (optional)">
         <div id="feedback-message" class="feedback-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Feedback message" data-placeholder="Write your feedback here…"></div>
         <div id="feedback-image-previews" class="feedback-image-previews" aria-live="polite"></div>
-        <p class="feedback-anonymous-note" id="feedback-data-notice">When you submit, your message, account details, IP address and browser/device metadata are emailed to argonplat@gmail.com. Do not include passwords or private access codes.</p>
+        <p class="feedback-anonymous-note" id="feedback-data-notice"><button class="feedback-recipient-link" id="feedback-recipient-link" type="button">What will the recipient see?</button></p>
         <p class="feedback-status" id="feedback-status" role="status" aria-live="polite"></p>
         <div class="feedback-actions">
           <button class="feedback-back" id="feedback-back" type="button">Back</button>
@@ -159,6 +159,44 @@
         </div>
       </form>
     </section>
+    <div class="feedback-recipient-preview" id="feedback-recipient-preview" hidden>
+      <div class="feedback-recipient-backdrop" data-recipient-close></div>
+      <section class="feedback-recipient-dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-recipient-title">
+        <div class="feedback-dialog-head"><h2 id="feedback-recipient-title">What the recipient sees</h2><button class="feedback-close" type="button" data-recipient-close aria-label="Close preview">×</button></div>
+        <p class="feedback-recipient-caption">Example only · sample values, not real account data</p>
+        <h3 class="feedback-preview-section-title">Submitted data (JSON)</h3>
+        <div class="feedback-json-window"><div class="feedback-json-toolbar"><span></span><span></span><span></span><small>feedback-payload.json</small></div>
+        <pre class="feedback-json-code"><code>{
+  <span class="json-key">"category"</span>: <span class="json-string">"criticism"</span>,
+  <span class="json-key">"message"</span>: <span class="json-string">"The website is difficult to navigate."</span>,
+  <span class="json-key">"display_name"</span>: <span class="json-string">"Alex"</span>,
+  <span class="json-key">"attachment_paths"</span>: <span class="json-array">[]</span>,
+  <span class="json-key">"browser_metadata"</span>: {
+    <span class="json-key">"page_url"</span>: <span class="json-string">"https://argonplat.com/dashboard/"</span>,
+    <span class="json-key">"timezone"</span>: <span class="json-string">"Europe/London"</span>,
+    <span class="json-key">"locale"</span>: <span class="json-string">"en-GB"</span>,
+    <span class="json-key">"platform"</span>: <span class="json-string">"Win32"</span>,
+    <span class="json-key">"user_agent"</span>: <span class="json-string">"Example browser user agent"</span>,
+    <span class="json-key">"screen"</span>: { <span class="json-key">"width"</span>: <span class="json-number">1920</span>, <span class="json-key">"height"</span>: <span class="json-number">1080</span> },
+    <span class="json-key">"viewport"</span>: { <span class="json-key">"width"</span>: <span class="json-number">1365</span>, <span class="json-key">"height"</span>: <span class="json-number">768</span> }
+  }
+}</code></pre></div>
+        <h3 class="feedback-preview-section-title">Example email</h3>
+        <article class="feedback-email-preview">
+          <div class="feedback-email-preview-top"><span>To</span><strong>argonplat@gmail.com</strong></div>
+          <div class="feedback-email-preview-top"><span>Subject</span><strong>Coolanas feedback · Criticism</strong></div>
+          <hr><h4>New feedback received</h4>
+          <div class="feedback-email-preview-meta">
+            <div><span>Name</span><strong>Alex</strong></div><div><span>Account ID</span><strong>Example authenticated user ID</strong></div>
+            <div><span>Submitted</span><strong>12 Dec 2026 · 15:48 UTC</strong></div><div><span>IP address</span><strong>Captured by the server</strong></div>
+            <div><span>Page</span><strong>argonplat.com/dashboard/</strong></div><div><span>Browser / device</span><strong>Browser and device metadata</strong></div>
+          </div>
+          <div class="feedback-email-message"><span>Message</span><p>The website is difficult to navigate.</p></div>
+          <p class="feedback-email-footnote">Illustrative preview. Actual email fields and formatting are determined by the server.</p>
+        </article>
+        <div class="feedback-recipient-actions"><button class="feedback-back" type="button" data-recipient-close>Close preview</button></div>
+      </section>
+    </div>
   </div>
 
   <div class="profile-backdrop" id="profile-backdrop" hidden></div>
@@ -196,7 +234,7 @@
   </section>
 
 
-  <script type="module" src="/js/dashboard.js?v=private-feedback-email-4"></script>
+  <script type="module" src="/js/dashboard.js?v=feedback-recipient-preview-1"></script>
   <script defer src="/js/brown-noise-player.js?v=12"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
 </body>
