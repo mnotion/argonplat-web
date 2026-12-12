@@ -58,6 +58,12 @@
     picker.classList.remove("is-open");
     picker.classList.add("is-closing");
     icon.setAttribute("aria-expanded","false");
+    window.setTimeout(()=>{
+      if(picker.classList.contains("is-closing")){
+        picker.hidden=true;
+        picker.classList.remove("is-closing");
+      }
+    },220);
   }
   picker.addEventListener("animationend",event=>{
     if(event.target!==picker||event.animationName!=="noise-picker-close")return;
