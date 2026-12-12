@@ -2784,7 +2784,7 @@ function openForkedBucket(fork,trigger) {
   const cachedData=cached?.data&&Array.isArray(cached.data.entries)?cached.data:null;
   const built=buildForkWorkspace(fork,cachedData||{bucketName:fork.bucketName,entries:[]});
   activeSharedBucket={id:built.rootId,name:built.name,ownerUsername:fork.ownerUsername||"Unknown creator",permission:"view_download",isFork:true,forkId:fork.id};
-  sharedReturnView="my-stuff";setBucketView("my-stuff");items=built.virtualItems;ownedItems=items;
+  sharedReturnView="my-stuff";setBucketView("my-stuff");items=built.virtualItems;
   currentFolderId=built.rootId;searchQuery="";clearSelection();renderItems();
   if(trigger)trigger.blur();
   // Network sync is deliberately passive: the workspace opens from cache (or
