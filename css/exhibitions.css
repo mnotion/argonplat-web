@@ -5831,3 +5831,12 @@ html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:hover {
 html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:focus-within {
   outline-color:#aebdc6 !important;
 }
+
+
+/* Theme controls live in Settings > Personalisation, never in the Buckets menu. */
+.profile-drawer #theme-toggle,
+.profile-drawer #files-theme-toggle,
+.bucket-topbar #theme-toggle,
+.bucket-topbar #files-theme-toggle {
+  display: none !important;
+}
