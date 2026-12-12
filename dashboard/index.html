@@ -128,6 +128,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.8 2.9 10.2c-.9.36-.85 1.65.08 1.94l7.2 2.25 2.25 7.2c.29.93 1.58.98 1.94.08L21.8 3.5c.18-.42.12-.72-.3-.7ZM10.2 14.1 21 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
     </li>
+    <li style="--i: 3" class="menu-tooltip-20-circle-box">
+      <a href="#" class="menu-tooltip-20-anchor" aria-label="Bulletin" data-tooltip="Bulletin" id="open-bulletin-button" onclick="event.preventDefault()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h7"/></svg>
+      </a>
+    </li>
   </aside>
 
 
@@ -147,15 +152,26 @@
       </div>
       <form id="feedback-form" hidden>
         <p class="feedback-intro" id="feedback-prompt">Tell me what you think.</p>
+        <label class="feedback-name-label" for="feedback-display-name">Name (optional)</label>
+        <input id="feedback-display-name" class="feedback-name-input" type="text" maxlength="40" placeholder="Anonymous">
         <div id="feedback-message" class="feedback-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Feedback message" data-placeholder="Write your feedback here…"></div>
         <div id="feedback-image-previews" class="feedback-image-previews" aria-live="polite"></div>
-        <p class="feedback-anonymous-note" id="feedback-anonymous-note">Anonymous: your name, email, and account ID are not attached to this message.</p>
+        <p class="feedback-anonymous-note" id="feedback-anonymous-note">Your email and account ID are never attached. Leave the name blank to post as Anonymous.</p>
         <p class="feedback-status" id="feedback-status" role="status" aria-live="polite"></p>
         <div class="feedback-actions">
           <button class="feedback-back" id="feedback-back" type="button">Back</button>
           <button class="feedback-submit" id="feedback-submit" type="submit">Send anonymously</button>
         </div>
       </form>
+    </section>
+  </div>
+
+  <div class="bulletin-modal" id="bulletin-modal" hidden>
+    <div class="feedback-backdrop" data-bulletin-close></div>
+    <section class="bulletin-dialog" role="dialog" aria-modal="true" aria-labelledby="bulletin-title">
+      <div class="feedback-dialog-head"><div><h2 id="bulletin-title">Bulletin</h2><p class="bulletin-subtitle">Updates and messages from the Coolanas community.</p></div><button class="feedback-close" type="button" data-bulletin-close aria-label="Close bulletin">×</button></div>
+      <div class="bulletin-legend"><span class="bulletin-legend-item bulletin-criticism">Criticism</span><span class="bulletin-legend-item bulletin-bug">Bug report</span><span class="bulletin-legend-item bulletin-developer">Developer</span></div>
+      <div class="bulletin-list" id="bulletin-list" aria-live="polite"><p class="bulletin-loading">Loading messages…</p></div>
     </section>
   </div>
 
