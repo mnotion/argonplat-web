@@ -3230,7 +3230,7 @@ body.timer-paused .study-stopwatch-time {
 .menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor {background:#111;border-color:#111;}
 .menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg {fill:none;stroke:none;}
 .menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg circle {fill:#111;stroke:none;}
-.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg path {fill:none;stroke:#1ed760;stroke-width:1.8;stroke-linecap:round;}
+.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg path {fill:none;stroke:#1ed760;stroke-width:2.7;stroke-linecap:round;}
 .menu-tooltip-20-anchor::before {content:none;}
 .menu-tooltip-20-anchor::after {
   content:attr(data-tooltip);
