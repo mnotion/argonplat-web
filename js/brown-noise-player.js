@@ -54,22 +54,11 @@
     if(wasHidden)picker.hidden=true;
   }
   function closePicker(){
-    if(picker.hidden||picker.classList.contains("is-closing"))return;
-    picker.classList.remove("is-open");
-    picker.classList.add("is-closing");
-    icon.setAttribute("aria-expanded","false");
-    window.setTimeout(()=>{
-      if(picker.classList.contains("is-closing")){
-        picker.hidden=true;
-        picker.classList.remove("is-closing");
-      }
-    },220);
-  }
-  picker.addEventListener("animationend",event=>{
-    if(event.target!==picker||event.animationName!=="noise-picker-close")return;
     picker.hidden=true;
-    picker.classList.remove("is-closing");
-  });
+    picker.classList.remove("is-open","is-closing");
+    picker.style.visibility="";
+    icon.setAttribute("aria-expanded","false");
+  }
   icon.setAttribute("aria-haspopup","true");icon.setAttribute("aria-expanded","false");
   icon.addEventListener("click",event=>{
     event.preventDefault();
@@ -82,10 +71,15 @@
     if(!button)return;
     closePicker();startYoutube(button.dataset.sound);
   });
-  document.addEventListener("pointerdown",event=>{
-    if(!picker.hidden&&!picker.contains(event.target)&&!icon.contains(event.target))closePicker();
-  },true);
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!picker.hidden)closePicker();});
+  function dismissIfOutside(event){
+    if(picker.hidden)return;
+    if(picker.contains(event.target)||icon.contains(event.target))return;
+    closePicker();
+  }
+  document.addEventListener("pointerdown",dismissIfOutside,true);
+  document.addEventListener("click",dismissIfOutside,true);
+  document.addEventListener("touchstart",dismissIfOutside,{capture:true,passive:true});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")closePicker();});
   window.addEventListener("resize",()=>{if(!picker.hidden)positionPicker();});
   document.getElementById("brown-player-close").addEventListener("click",()=>{
     stopYoutube();player.hidden=true;document.body.classList.remove("brown-player-open");
