@@ -1,26 +1,62 @@
-const CLIENT_ID="8250ee5433ae467faca668e0276108b2",REDIRECT="https://argonplat.com/spotify/callback/";
-const $=id=>document.getElementById(id),ids=["spotify-playlist-drawer","spotify-playlist-close","spotify-playlists-toggle","spotify-connect","spotify-player-status","spotify-track-art","spotify-track-name","spotify-track-artist","spotify-play","spotify-previous","spotify-next","spotify-shuffle","spotify-seek","spotify-current-time","spotify-duration","spotify-volume","spotify-playlist-list","spotify-track-list","spotify-back-playlists","spotify-selected-playlist","spotify-playlist-tracks"];
-const e=Object.fromEntries(ids.map(id=>[id,$(id)]));
-let account="guest";try{const a=JSON.parse(localStorage.getItem("sb-nacwftrsdpglzrhasmit-auth-token")||"null");account=(a?.currentSession||a?.session||a)?.user?.id||"guest";}catch{}
-const key="coolanas-spotify-v1:"+account,stored=()=>{try{return JSON.parse(localStorage.getItem(key)||"null")}catch{return null}};
-let token=stored(),current=null,duration=0,seeking=false,poll=null;
-const status=s=>e["spotify-player-status"].textContent=s||"";
-const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>("0"+b.toString(16)).slice(-2)).join("");
-const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-async function connect(){const verifier=rand(32),state=rand(16);sessionStorage.setItem("coolanas-spotify-verifier",verifier);sessionStorage.setItem("coolanas-spotify-state",state);const challenge=b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));const u=new URL("https://accounts.spotify.com/authorize");u.search=new URLSearchParams({client_id:CLIENT_ID,response_type:"code",redirect_uri:REDIRECT,code_challenge_method:"S256",code_challenge:challenge,state,scope:"user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative"});location.assign(u);}
-async function access(){if(!token?.refresh_token)return null;if(token.expires_at>Date.now()+60000)return token.access_token;const r=await fetch("https://accounts.spotify.com/api/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:token.refresh_token,client_id:CLIENT_ID})});const d=await r.json();if(!r.ok)throw Error(d.error_description||"Reconnect Spotify.");token={...token,...d,expires_at:Date.now()+d.expires_in*1000};localStorage.setItem(key,JSON.stringify(token));return token.access_token;}
-async function api(path,opts={}){const t=await access();if(!t)throw Error("Connect Spotify first.");const r=await fetch("https://api.spotify.com/v1"+path,{...opts,headers:{Authorization:"Bearer "+t,...(opts.body?{"Content-Type":"application/json"}:{}),...(opts.headers||{})}});if(r.status===204)return null;const d=await r.json().catch(()=>null);if(!r.ok)throw Error(d?.error?.message||"Spotify request failed ("+r.status+").");return d;}
-const tm=n=>{n=Math.max(0,Math.floor((n||0)/1000));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")};
-function render(track,playing=false,pos=0){current=track;duration=track?.duration_ms||0;e["spotify-track-name"].textContent=track?.name||"Nothing playing";e["spotify-track-artist"].textContent=track?.artists?.map(a=>a.name).join(", ")||"Open Spotify on a device to listen";const art=track?.album?.images?.[0]?.url;e["spotify-track-art"].hidden=!art;if(art)e["spotify-track-art"].src=art;e["spotify-play"].textContent=playing?"Ⅱ":"▶";e["spotify-play"].setAttribute("aria-label",playing?"Pause":"Play");e["spotify-current-time"].textContent=tm(pos);e["spotify-duration"].textContent=tm(duration);if(!seeking)e["spotify-seek"].value=duration?pos/duration*1000:0;}
-async function refresh(){if(!token?.refresh_token)return;try{const s=await api("/me/player");if(!s){render(null);status("Open Spotify on a device to start playback.");return;}render(s.item,s.is_playing,s.progress_ms);e["spotify-volume"].value=s.device?.volume_percent??50;e["spotify-shuffle"].classList.toggle("active",!!s.shuffle_state);status("");}catch(x){status(x.message);}}
-async function command(path,method="PUT",body){try{await api(path,{method,...(body?{body:JSON.stringify(body)}:{})});setTimeout(refresh,600);}catch(x){status(x.message);}}
-function drawer(open){const d=e["spotify-playlist-drawer"];d.hidden=!open;d.classList.toggle("open",open);d.setAttribute("aria-hidden",String(!open));if(open)loadPlaylists();}
-async function loadPlaylists(){const list=e["spotify-playlist-list"];list.replaceChildren();e["spotify-track-list"].hidden=true;list.hidden=false;try{let next="/me/playlists?limit=50";const all=[];while(next){const p=await api(next);all.push(...(p.items||[]));next=p.next?.replace("https://api.spotify.com/v1","")||null;}for(const p of all){const b=document.createElement("button");b.className="spotify-playlist-item";b.type="button";const img=document.createElement("img");img.alt="";img.src=p.images?.[0]?.url||"";const s=document.createElement("span"),n=document.createElement("strong"),c=document.createElement("small");n.textContent=p.name;c.textContent=(p.tracks?.total??0)+" songs";s.append(n,c);b.append(img,s);b.onclick=()=>loadPlaylist(p);list.append(b);}if(!all.length)list.textContent="No playlists found.";}catch(x){list.textContent=x.message;}}
-async function loadPlaylist(p){e["spotify-playlist-list"].hidden=true;e["spotify-track-list"].hidden=false;e["spotify-selected-playlist"].textContent=p.name;const box=e["spotify-playlist-tracks"];box.replaceChildren();try{const page=await api("/playlists/"+encodeURIComponent(p.id)+"/items?limit=50");for(const row of page.items||[]){const t=row.item;if(!t)continue;const b=document.createElement("button");b.className="spotify-song-item";b.type="button";const n=document.createElement("strong"),a=document.createElement("span");n.textContent=t.name;a.textContent=t.artists?.map(x=>x.name).join(", ")||"";b.append(n,a);b.onclick=()=>command("/me/player/play","PUT",{context_uri:p.uri,offset:{uri:t.uri}});box.append(b);}if(!box.children.length)box.textContent="No playable songs found.";}catch(x){box.textContent=x.message;}}
-e["spotify-connect"].onclick=()=>connect().catch(x=>status(x.message||"Could not start Spotify sign-in."));e["spotify-playlists-toggle"].onclick=()=>drawer(e["spotify-playlist-drawer"].hidden);e["spotify-playlist-close"].onclick=()=>drawer(false);e["spotify-back-playlists"].onclick=()=>{e["spotify-track-list"].hidden=true;e["spotify-playlist-list"].hidden=false;};
-e["spotify-play"].onclick=()=>command(current?"/me/player/"+(e["spotify-play"].textContent==="Ⅱ"?"pause":"play"):"/me/player/play");
-e["spotify-previous"].onclick=()=>command("/me/player/previous","POST");e["spotify-next"].onclick=()=>command("/me/player/next","POST");
-e["spotify-shuffle"].onclick=async()=>{try{const s=await api("/me/player");await api("/me/player/shuffle?state="+(!s?.shuffle_state),{method:"PUT"});refresh();}catch(x){status(x.message);}};
-e["spotify-seek"].oninput=()=>{seeking=true;e["spotify-current-time"].textContent=tm(Number(e["spotify-seek"].value)/1000*duration)};e["spotify-seek"].onchange=()=>{seeking=false;command("/me/player/seek?position_ms="+Math.round(Number(e["spotify-seek"].value)/1000*duration));};
-e["spotify-volume"].onchange=()=>command("/me/player/volume?volume_percent="+e["spotify-volume"].value);
-if(token?.refresh_token){e["spotify-connect"].textContent="Spotify connected";refresh();poll=setInterval(refresh,10000);}else status("Connect Spotify to use the player.");
+const $=id=>document.getElementById(id);
+const drawer=$("spotify-playlist-drawer"),list=$("spotify-playlist-list"),wrap=$("spotify-embed-wrap");
+let account="guest";
+try{const a=JSON.parse(localStorage.getItem("sb-nacwftrsdpglzrhasmit-auth-token")||"null");account=(a?.currentSession||a?.session||a)?.user?.id||"guest";}catch{}
+const storageKey="coolanas-spotify-embeds-v1:"+account;
+const read=()=>{try{const x=JSON.parse(localStorage.getItem(storageKey)||"[]");return Array.isArray(x)?x:[]}catch{return[]}};
+let saved=read(),activeId=saved[0]?.id||null;
+const status=(message)=>{const el=$("spotify-embed-subtitle");if(el)el.textContent=message||"Choose a playlist";};
+function parseSpotifyLink(raw){
+  let u;try{u=new URL(raw.trim())}catch{throw Error("Paste a valid Spotify link.");}
+  if(!["open.spotify.com","www.open.spotify.com"].includes(u.hostname))throw Error("Use a link from open.spotify.com.");
+  const parts=u.pathname.split("/").filter(Boolean);
+  if(parts[0]==="embed")parts.shift();
+  if(parts[0]==="intl-en"||parts[0]==="intl-de"||parts[0]==="intl-es")parts.shift();
+  const type=parts[0],id=parts[1];
+  if(!["playlist","album","track"].includes(type)||!id||!/^[A-Za-z0-9]+$/.test(id))throw Error("That link must be a Spotify playlist, album or track.");
+  return {id,type,uri:"https://open.spotify.com/"+type+"/"+id,title:type[0].toUpperCase()+type.slice(1)};
+}
+function persist(){localStorage.setItem(storageKey,JSON.stringify(saved));}
+function select(item){
+  activeId=item.id;wrap.replaceChildren();
+  const frame=document.createElement("iframe");
+  frame.title="Spotify "+item.type+" player";
+  frame.src="https://open.spotify.com/embed/"+item.type+"/"+encodeURIComponent(item.id)+"?utm_source=generator&theme=0";
+  frame.allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+  frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";
+  wrap.append(frame);
+  $("spotify-embed-title").textContent=item.name||item.title||"Spotify";
+  status("Embedded from Spotify");
+  renderList();
+}
+function renderList(){
+  list.replaceChildren();
+  if(!saved.length){const p=document.createElement("p");p.className="spotify-muted";p.textContent="No saved links yet. Paste a Spotify link above.";list.append(p);return;}
+  for(const item of saved){
+    const row=document.createElement("div");row.className="spotify-saved-item";
+    const choose=document.createElement("button");choose.type="button";choose.className="spotify-playlist-item"+(item.id===activeId?" active":"");
+    const mark=document.createElement("span");mark.className="spotify-saved-icon";mark.textContent=item.type==="playlist"?"♫":item.type==="album"?"▤":"♪";
+    const copy=document.createElement("span"),name=document.createElement("strong"),kind=document.createElement("small");
+    name.textContent=item.name||item.title;kind.textContent=item.type[0].toUpperCase()+item.type.slice(1);
+    copy.append(name,kind);choose.append(mark,copy);choose.addEventListener("click",()=>select(item));
+    const remove=document.createElement("button");remove.type="button";remove.className="spotify-remove-link";remove.textContent="×";remove.setAttribute("aria-label","Remove "+(item.name||item.title));remove.addEventListener("click",()=>{saved=saved.filter(x=>x.id!==item.id);persist();if(activeId===item.id){activeId=null;wrap.replaceChildren();$("spotify-embed-title").textContent="Spotify";status("Choose a playlist");}renderList();});
+    row.append(choose,remove);list.append(row);
+  }
+}
+function openDrawer(open){drawer.hidden=!open;drawer.classList.toggle("open",open);drawer.setAttribute("aria-hidden",String(!open));if(open)$("spotify-playlist-url").focus();}
+$("spotify-playlists-toggle").addEventListener("click",()=>openDrawer(drawer.hidden));
+$("spotify-playlist-close").addEventListener("click",()=>openDrawer(false));
+$("spotify-add-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const input=$("spotify-playlist-url");
+  try{
+    const parsed=parseSpotifyLink(input.value);
+    const existing=saved.find(x=>x.id===parsed.id&&x.type===parsed.type);
+    if(existing){select(existing);input.value="";return;}
+    const item={...parsed,name:parsed.title+" "+parsed.id.slice(0,6)};
+    saved.unshift(item);persist();input.value="";select(item);
+  }catch(error){status(error.message);}
+});
+document.querySelector('.menu-tooltip-20-anchor[aria-label="Listen to your music"]')?.addEventListener("click",event=>{event.preventDefault();openDrawer(true);});
+renderList();
+if(activeId){const active=saved.find(x=>x.id===activeId);if(active)select(active);}
