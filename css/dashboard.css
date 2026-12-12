@@ -3648,3 +3648,77 @@ html.dark-mode .feedback-dialog{--panel-bg:#202329;--text-color:#f3f4f6;--muted-
 .feedback-recipient-actions{display:flex;justify-content:flex-end;margin-top:14px}
 html.dark-mode .feedback-email-preview{background:#171a1f}
 @media(max-width:540px){.feedback-recipient-dialog{padding:17px;border-radius:15px}.feedback-email-preview-meta{grid-template-columns:1fr}.feedback-json-code{font-size:10px}}
+
+
+/* Compact study streak card */
+.study-streak-card {
+  position:fixed;
+  z-index:12;
+  top:50%;
+  left:clamp(24px,5vw,76px);
+  transform:translateY(-50%);
+  width:168px;
+  height:168px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.35);
+  border-radius:22px;
+  background:linear-gradient(145deg,#347df0 0%,#2369df 100%);
+  color:#fff;
+  box-shadow:0 10px 28px rgba(31,102,218,.18);
+  isolation:isolate;
+}
+.study-streak-copy {
+  position:absolute;
+  z-index:2;
+  top:17px;
+  left:17px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  line-height:1.05;
+}
+.study-streak-copy strong {
+  font-size:38px;
+  font-weight:760;
+  letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums;
+}
+.study-streak-copy span {
+  margin-top:4px;
+  font-size:13px;
+  font-weight:600;
+  letter-spacing:-.015em;
+}
+.study-streak-flame {
+  position:absolute;
+  z-index:1;
+  width:116px;
+  height:145px;
+  right:-13px;
+  bottom:-17px;
+  filter:drop-shadow(0 4px 4px rgba(104,39,0,.16));
+}
+.study-streak-flame-outer { fill:#fff; }
+.study-streak-flame-inner { fill:#f04a0a; stroke:#ffc52e; stroke-width:4; stroke-linejoin:round; }
+@media(max-width:1050px) {
+  .study-streak-card { left:18px; width:138px; height:138px; border-radius:19px; }
+  .study-streak-copy { top:14px; left:14px; }
+  .study-streak-copy strong { font-size:33px; }
+  .study-streak-copy span { font-size:11px; }
+  .study-streak-flame { width:98px; height:123px; right:-13px; bottom:-15px; }
+}
+@media(max-width:760px) {
+  .study-streak-card {
+    top:auto;
+    bottom:18px;
+    left:16px;
+    transform:none;
+    width:112px;
+    height:112px;
+    border-radius:16px;
+  }
+  .study-streak-copy { top:11px; left:11px; }
+  .study-streak-copy strong { font-size:27px; }
+  .study-streak-copy span { font-size:10px; }
+  .study-streak-flame { width:78px; height:98px; right:-11px; bottom:-12px; }
+}
