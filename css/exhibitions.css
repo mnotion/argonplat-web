@@ -5370,3 +5370,17 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
     padding-left:12px !important;
   }
 }
+
+
+/* Correct the actual Shop section's outer gutter and sidebar offset. */
+@media (min-width:641px) {
+  #shop-view.bucket-shop-view {
+    width:100% !important;
+    max-width:none !important;
+    margin:0 !important;
+    padding:18px 12px 90px !important;
+  }
+  #shop-view .shop-layout {
+    gap:12px !important;
+  }
+}
