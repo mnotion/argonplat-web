@@ -3631,7 +3631,7 @@ html.dark-mode .feedback-dialog{--panel-bg:#202329;--text-color:#f3f4f6;--muted-
 .feedback-json-toolbar>span:nth-child(3){background:#34d399}
 .feedback-json-toolbar small{margin-left:6px;color:#aab4c4;font:10px ui-monospace,monospace}
 .feedback-json-code{box-sizing:border-box;max-height:none;overflow:visible;margin:0;padding:13px 15px;color:#d1d5db;font:11px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere}
-.json-key{color:#93c5fd}.json-string{color:#86efac}.json-number{color:#fca5a5}.json-array{color:#c4b5fd}
+.json-key{color:#93c5fd}.json-string{color:#86efac}.json-number{color:#fca5a5}.json-boolean{color:#f0abfc}.json-array{color:#c4b5fd}
 .feedback-email-preview{padding:15px;border:1px solid rgba(128,128,128,.22);border-radius:12px;background:var(--input-bg,rgba(128,128,128,.045))}
 .feedback-email-preview-top{display:flex;gap:12px;align-items:baseline;margin:0 0 7px;font-size:11px}
 .feedback-email-preview-top span,.feedback-email-preview-meta span,.feedback-email-message>span{width:68px;flex:0 0 68px;color:var(--muted-text,#888)}
