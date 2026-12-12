@@ -3970,3 +3970,145 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 @media(prefers-reduced-motion:reduce) {
   .task-list-card,.study-streak-card,.task-list-card *, .study-streak-card * {transition:none!important}
 }
+
+
+/* Final panel interaction corrections: closed on load, centered controls, animated content. */
+.task-list-card.is-collapsed,
+.study-streak-card.is-collapsed {
+  display:block!important;
+}
+.task-list-card.is-collapsed {
+  height:58px!important;
+  min-height:58px!important;
+  width:58px!important;
+  min-width:58px!important;
+  padding:5px!important;
+  overflow:hidden!important;
+}
+.task-list-card.is-collapsed .task-list-head {
+  width:100%!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+.task-list-card.is-collapsed .dashboard-panel-toggle,
+.study-streak-card.is-collapsed .dashboard-panel-toggle {
+  position:relative!important;
+  inset:auto!important;
+  margin:0 auto!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 42px!important;
+  width:42px!important;
+  height:42px!important;
+  min-width:42px!important;
+  min-height:42px!important;
+  line-height:1!important;
+  transform:none!important;
+}
+.task-list-card .task-list-head h2,
+.task-list-card .task-day-lock,
+.task-list-card .task-add-row,
+.task-list-card .task-items,
+.task-list-card .task-error,
+.study-streak-card .streak-panel-title,
+.study-streak-card .study-streak-copy,
+.study-streak-card .study-streak-week,
+.study-streak-card .study-streak-smile,
+.study-streak-card .study-streak-flame,
+.study-streak-card .study-streak-sparks {
+  opacity:1;
+  visibility:visible;
+  transform:translateY(0) scale(1);
+  transition:
+    opacity .28s ease,
+    transform .38s cubic-bezier(.22,.8,.25,1),
+    visibility 0s linear 0s;
+}
+.task-list-card.is-collapsed .task-list-head h2,
+.task-list-card.is-collapsed .task-day-lock,
+.task-list-card.is-collapsed .task-add-row,
+.task-list-card.is-collapsed .task-items,
+.task-list-card.is-collapsed .task-error,
+.study-streak-card.is-collapsed .streak-panel-title,
+.study-streak-card.is-collapsed .study-streak-copy,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks {
+  display:flex!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+  transform:translateY(9px) scale(.97)!important;
+  transition:
+    opacity .26s ease,
+    transform .38s cubic-bezier(.22,.8,.25,1),
+    visibility 0s linear .38s!important;
+}
+.task-list-card.is-collapsed .task-list-head h2,
+.task-list-card.is-collapsed .task-day-lock,
+.task-list-card.is-collapsed .task-add-row,
+.task-list-card.is-collapsed .task-items,
+.task-list-card.is-collapsed .task-error,
+.study-streak-card.is-collapsed .streak-panel-title,
+.study-streak-card.is-collapsed .study-streak-copy,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks {
+  display:block!important;
+}
+.task-list-card.is-collapsed .task-add-row,
+.task-list-card.is-collapsed .task-items,
+.task-list-card.is-collapsed .task-error,
+.task-list-card.is-collapsed .task-day-lock,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks {
+  display:block!important;
+}
+
+/* Keep the streak heading at its original top-left position; only the toggle sits outside. */
+.study-streak-card .streak-panel-head {
+  position:relative!important;
+  inset:auto!important;
+  width:100%!important;
+  min-height:24px!important;
+  margin:0 0 9px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+}
+.study-streak-card.is-expanded .streak-panel-head {
+  position:relative!important;
+  inset:auto!important;
+}
+.study-streak-card.is-expanded .streak-panel-head .dashboard-panel-toggle {
+  position:absolute!important;
+  top:-34px!important;
+  right:-34px!important;
+  z-index:1101!important;
+  margin:0!important;
+}
+.study-streak-card.is-collapsed .streak-panel-head {
+  width:100%!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  justify-content:center!important;
+}
+.study-streak-card.is-collapsed .streak-panel-head .dashboard-panel-toggle {
+  position:relative!important;
+  top:auto!important;
+  right:auto!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .task-list-card *, .study-streak-card * {transition:none!important}
+}
