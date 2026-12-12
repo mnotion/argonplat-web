@@ -18,6 +18,7 @@ const dailyTotalsKey=accountKey("coolanas-study-daily-time-v1");
 const dailySnapshotsKey=accountKey("coolanas-daily-congruency-history-v1");
 const consistencySnapshotsKey=accountKey("coolanas-daily-consistency-history-v1");
 const plannerDraftsKey=accountKey("coolanas-planner-drafts-v1");
+const plannerCacheKey=accountKey("coolanas-settings-planner-cache-v1");
 const defaultDaily=()=>({version:1,values:Array(24).fill(0),locked:false,updatedAt:null});
 const defaultWeekly=()=>({version:2,sessions:Array(7).fill(0),axisMax:5,sessionMinutes:60,updatedAt:null});
 function normaliseDaily(value){
@@ -105,10 +106,18 @@ function effectiveDailyTimestamp(){
 }
 function effectiveWeeklyTimestamp(){return nextMinute();}
 function saveCache(){
- localStorage.setItem(dailyPlanKey,JSON.stringify(dailyPlan));
- localStorage.setItem(weeklyPlanKey,JSON.stringify(weeklyPlan));
- localStorage.setItem(accountKey("coolanas-study-daily-plan-versions-v1"),JSON.stringify(dailyPlanVersions));
- localStorage.setItem(accountKey("coolanas-study-weekly-plan-versions-v1"),JSON.stringify(weeklyPlanVersions));
+ try{
+  localStorage.setItem(dailyPlanKey,JSON.stringify(dailyPlan));
+  localStorage.setItem(weeklyPlanKey,JSON.stringify(weeklyPlan));
+  localStorage.setItem(accountKey("coolanas-study-daily-plan-versions-v1"),JSON.stringify(dailyPlanVersions));
+  localStorage.setItem(accountKey("coolanas-study-weekly-plan-versions-v1"),JSON.stringify(weeklyPlanVersions));
+  localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
+  localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+  localStorage.setItem(plannerCacheKey,JSON.stringify({
+   savedAt:Date.now(),dailyPlan,weeklyPlan,dailyPlanVersions,weeklyPlanVersions,
+   dailyHours,dailyMinutes,dailyTotals,dailyCongruencySnapshots,dailyConsistencySnapshots
+  }));
+ }catch(error){console.warn("Could not save planner cache:",error);}
 }
 async function savePlanVersion(type,plan,effectiveDate,baseline=false){
  const payload={action:"analytics_sync",records:[],snapshot:{planChange:{
@@ -506,13 +515,43 @@ async function refreshRemotePlannerState(){
   queueSnapshotSync();
  }catch(error){console.warn("Could not refresh planner versions:",error);}
 }
+function renderPlannerFromCache(){
+ const cached=readJSON(plannerCacheKey,null);
+ if(cached&&typeof cached==="object"){
+  dailyHours=cached.dailyHours||{};
+  dailyMinutes=cached.dailyMinutes||{};
+  dailyTotals=cached.dailyTotals||{};
+  dailyCongruencySnapshots=cached.dailyCongruencySnapshots||readJSON(dailySnapshotsKey,{});
+  dailyConsistencySnapshots=cached.dailyConsistencySnapshots||readJSON(consistencySnapshotsKey,{});
+  dailyPlanVersions=Array.isArray(cached.dailyPlanVersions)?cached.dailyPlanVersions:readJSON(accountKey("coolanas-study-daily-plan-versions-v1"),[]);
+  weeklyPlanVersions=Array.isArray(cached.weeklyPlanVersions)?cached.weeklyPlanVersions:readJSON(accountKey("coolanas-study-weekly-plan-versions-v1"),[]);
+  dailyPlan=normaliseDaily(cached.dailyPlan)||normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily();
+  weeklyPlan=normaliseWeekly(cached.weeklyPlan)||normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly();
+ }else{
+  dailyPlan=normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily();
+  weeklyPlan=normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly();
+  dailyCongruencySnapshots=readJSON(dailySnapshotsKey,{});
+  dailyConsistencySnapshots=readJSON(consistencySnapshotsKey,{});
+  dailyPlanVersions=readJSON(accountKey("coolanas-study-daily-plan-versions-v1"),[]);
+  weeklyPlanVersions=readJSON(accountKey("coolanas-study-weekly-plan-versions-v1"),[]);
+ }
+ dailyPlan=normaliseDaily(pendingDailyPlans[dateKey(selectedDate)]?.plan||dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
+ if(pendingWeeklyPlan)weeklyPlan=normaliseWeekly(pendingWeeklyPlan.plan)||weeklyPlan;
+ bind();renderDuration();renderDaily();renderWeekly();renderPlannerSaveState();
+}
 async function load(){
+ // Show the last saved planner immediately, then refresh it from the account.
+ renderPlannerFromCache();
+ window.CoolanasLoading?.end(settingsPlannerLoadingToken);
  try{
   const {data,error}=await supabase.functions.invoke("coolanas-files-b2",{body:{action:"analytics_get",timeZone}});
   if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load planner data.");
-  dailyHours=data.dailyHours||{};dailyMinutes=data.dailyMinutes||{};dailyTotals=data.daily||{};
+  dailyHours=data.dailyHours||{};
+  dailyMinutes=data.dailyMinutes||{};
+  dailyTotals=data.daily||{};
   const cutoff=dateKey(new Date());
-  const localDailyScores=readJSON(dailySnapshotsKey,{}),localConsistencyScores=readJSON(consistencySnapshotsKey,{});
+  const localDailyScores=readJSON(dailySnapshotsKey,{});
+  const localConsistencyScores=readJSON(consistencySnapshotsKey,{});
   const completedOnly=map=>Object.fromEntries(Object.entries(map||{}).filter(([key])=>key<cutoff));
   dailyCongruencySnapshots={...completedOnly(localDailyScores),...completedOnly(data.dailyCongruencySnapshots)};
   dailyConsistencySnapshots={...completedOnly(localConsistencyScores),...completedOnly(data.dailyConsistencySnapshots)};
@@ -523,18 +562,14 @@ async function load(){
   if(!weeklyPlanVersions.length)weeklyPlanVersions=readJSON(accountKey("coolanas-study-weekly-plan-versions-v1"),[]);
   dailyPlan=normaliseDaily(dailyPlanAt(Date.now()))||defaultDaily();
   weeklyPlan=normaliseWeekly(latestWeeklyPlan())||defaultWeekly();
+  dailyPlan=normaliseDaily(pendingDailyPlans[dateKey(selectedDate)]?.plan||dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
+  if(pendingWeeklyPlan)weeklyPlan=normaliseWeekly(pendingWeeklyPlan.plan)||weeklyPlan;
   saveCache();
-  localStorage.setItem(dailySnapshotsKey,JSON.stringify(dailyCongruencySnapshots));
-  localStorage.setItem(consistencySnapshotsKey,JSON.stringify(dailyConsistencySnapshots));
+  renderDuration();renderDaily();renderWeekly();renderPlannerSaveState();
  }catch(error){
-  console.warn("Could not load cloud planner data:",error);
-  $("settings-daily-plan-status").textContent="Cloud planner data could not be loaded. Changes will not be saved until the connection returns.";
-  dailyPlan=normaliseDaily(readJSON(dailyPlanKey,null))||defaultDaily();
-  weeklyPlan=normaliseWeekly(readJSON(weeklyPlanKey,null))||defaultWeekly();
+  console.warn("Could not refresh cloud planner data:",error);
+  $("settings-daily-plan-status").textContent="Showing saved planner data. Cloud refresh will retry when available.";
  }
- dailyPlan=normaliseDaily(pendingDailyPlans[dateKey(selectedDate)]?.plan||dailyPlanAt(dateKey(selectedDate)===dateKey(new Date())?Date.now():selectedDate.getTime()))||dailyPlan;
- if(pendingWeeklyPlan)weeklyPlan=normaliseWeekly(pendingWeeklyPlan.plan)||weeklyPlan;
- bind();renderDuration();renderDaily();renderWeekly();renderPlannerSaveState();
 }
 await load();
 window.CoolanasLoading?.end(settingsPlannerLoadingToken);
