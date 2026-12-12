@@ -893,9 +893,9 @@ function setupStudyStopwatch() {
         !Array.isArray(data.dailySubjects) ? data.dailySubjects : {};
       const dailyHours = data.dailyHours && typeof data.dailyHours === "object" &&
         !Array.isArray(data.dailyHours) ? data.dailyHours : {};
-      const localDaily = readDaily();
-      for (const [date,value] of Object.entries(localDaily))
-        daily[date] = Math.max(0, Number(daily[date]) || 0, Number(value) || 0);
+      // The pending event queue is flushed before this fetch. The cloud
+      // snapshot is therefore authoritative here; merging the old browser
+      // cache back with Math.max() resurrects dates removed on another device.
       localStorage.setItem(dailyKey, JSON.stringify(daily));
       const dailySubjectsKey = "coolanas-study-daily-subjects-v1:" + activeAccountId;
       const localSubjects = (() => { try { return JSON.parse(localStorage.getItem(dailySubjectsKey) || "{}"); } catch { return {}; } })();
