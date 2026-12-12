@@ -450,6 +450,8 @@ function renderForkedShopBuckets(forks) {
     remove.title = "Remove fork";
     remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
     remove.addEventListener("click", async () => {
+      const confirmed = window.confirm("Nullify access to “" + (fork.bucketName || "this bucket") + "”?\n\nThis will remove the fork from My Stuff.");
+      if (!confirmed) return;
       remove.disabled = true;
       try {
         const result = await supabase.functions.invoke(shopFunction, {body:{action:"unfork",forkId:fork.id}});
@@ -2206,18 +2208,6 @@ main.addEventListener("pointerdown", event => {
     pointerTapCandidate = null;
     return;
   }
-  if (isDoubleTap(previousPointerTap, event.clientX, event.clientY, event.pointerType)) {
-    event.preventDefault();
-    previousPointerTap = null;
-    pointerTapCandidate = null;
-    activePointerMarquee = {pointerId: event.pointerId};
-    beginMarquee(event.clientX, event.clientY);
-    try {
-      main.setPointerCapture(event.pointerId);
-    } catch {
-    }
-    return;
-  }
   pointerTapCandidate = {
     pointerId: event.pointerId,
     pointerType: event.pointerType,
@@ -2249,7 +2239,7 @@ document.addEventListener("pointerup", event => {
     pointerTapCandidate = null;
     if (!tap.moved) {
       if (selectedIds.size) clearSelection();
-      previousPointerTap = {x: tap.x, y: tap.y, time: Date.now(), pointerType: tap.pointerType};
+      previousPointerTap = null;
     } else
       previousPointerTap = null;
   }
@@ -2262,23 +2252,14 @@ document.addEventListener("pointercancel", event => {
   if (pointerTapCandidate?.pointerId === event.pointerId) pointerTapCandidate = null;
   previousPointerTap = null;
 });
-// Touch: single taps still scroll normally. Only the second tap arms marquee dragging.
+// Touch: taps never activate multi-selection. Selection remains available through
+// the explicit selection controls, not by double-tapping empty space.
 main.addEventListener("touchstart", event => {
   if (event.touches.length !== 1) return;
   const touch = event.changedTouches[0];
   if (!isEmptyCanvasTarget(event.target)) {
     previousTouchTap = null;
     touchTapCandidate = null;
-    return;
-  }
-  if (previousTouchTap && Date.now() - previousTouchTap.time <= DOUBLE_TAP_WINDOW &&
-      Math.hypot(previousTouchTap.x - touch.clientX, previousTouchTap.y - touch.clientY) <=
-          DOUBLE_TAP_DISTANCE) {
-    event.preventDefault();
-    previousTouchTap = null;
-    touchTapCandidate = null;
-    activeTouchMarqueeId = touch.identifier;
-    beginMarquee(touch.clientX, touch.clientY);
     return;
   }
   touchTapCandidate =
@@ -2317,7 +2298,7 @@ main.addEventListener("touchend", event => {
     touchTapCandidate = null;
     if (!tap.moved) {
       if (selectedIds.size) clearSelection();
-      previousTouchTap = {x: tap.x, y: tap.y, time: Date.now()};
+      previousTouchTap = null;
     } else
       previousTouchTap = null;
   }
@@ -2736,6 +2717,8 @@ function renderItems() {
     }
     list.append(card);
   }
+  // The My Stuff overview is only for managing buckets. Files and folders
+  // can be added after opening a bucket, never at the workspace root.
   addWrap.hidden = isExhibitionsHome || Boolean(activeSharedBucket);
   if (!isExhibitionsHome) list.append(addWrap);
   updateSelectionUi();
@@ -3311,6 +3294,7 @@ addMenu.addEventListener("click", event => {
   createFolderPrompt();
 });
 async function createFolderPrompt() {
+  if (!currentFolderId || currentFolderId === exhibitionRootId || activeSharedBucket) return;
   const name = prompt("New folder name");
   if (!name || !name.trim()) return;
   try {
@@ -3409,6 +3393,10 @@ async function saveFile(file, parentId, name = file.name, signal) {
   }
 }
 async function uploadEntries(entries, parentId = currentFolderId) {
+  if (!parentId || parentId === exhibitionRootId) {
+    alert("Open a bucket before adding files or folders.");
+    return;
+  }
   if (activeSharedBucket) {
     alert("Shared buckets are read-only.");
     return;
