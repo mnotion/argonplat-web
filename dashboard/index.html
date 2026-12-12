@@ -139,16 +139,16 @@
         <button class="feedback-close" type="button" data-feedback-close aria-label="Close feedback">×</button>
       </div>
       <div id="feedback-choice-step">
-        <p class="feedback-intro">What would you like to send?</p>
+        
         <div class="feedback-choices">
-          <button class="feedback-choice" type="button" data-feedback-category="criticism">Critisize me!</button>
-          <button class="feedback-choice" type="button" data-feedback-category="bug_report">Report a bug!</button>
+          <button class="feedback-choice" type="button" data-feedback-category="criticism">❗ Critisize me!</button>
+          <button class="feedback-choice" type="button" data-feedback-category="bug_report">🐛 Report a bug!</button>
         </div>
       </div>
       <form id="feedback-form" hidden>
         <p class="feedback-intro" id="feedback-prompt">Tell me what you think.</p>
-        <label class="feedback-label" for="feedback-message">Your message</label>
-        <textarea id="feedback-message" name="message" maxlength="3000" minlength="5" rows="5" placeholder="Write your feedback here…" required></textarea>
+        <div id="feedback-message" class="feedback-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Feedback message" data-placeholder="Write your feedback here…"></div>
+        <div id="feedback-image-previews" class="feedback-image-previews" aria-live="polite"></div>
         <p class="feedback-anonymous-note" id="feedback-anonymous-note">Anonymous: your name, email, and account ID are not attached to this message.</p>
         <p class="feedback-status" id="feedback-status" role="status" aria-live="polite"></p>
         <div class="feedback-actions">
