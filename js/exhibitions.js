@@ -170,6 +170,7 @@ function setBucketView(view) {
   });
   document.body.dataset.bucketView = view;
   if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
+  if (view === "my-stuff") window.setTimeout(() => void refreshForkedShopBuckets(), 0);
   // Mart is loaded once when the page initializes. Switching views must not refetch it.
 }
 document.addEventListener("click", event => {
@@ -3784,4 +3785,3 @@ if (exhibitionsTopbar) {
   updateExhibitionsTopbar();
 }
 
-document.querySelectorAll('[data-bucket-view="pairs"]').forEach(button=>button.addEventListener("click",()=>refreshForkedShopBuckets()));
