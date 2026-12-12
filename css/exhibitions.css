@@ -5167,3 +5167,20 @@ html.dark-mode .shop-listing-unlock { background:#292d31;border-color:#41474c;co
   padding-top:12px !important;
   box-sizing:content-box !important;
 }
+
+
+/* Final Shop card polish: remove hairline card borders, lighten locked tiles,
+   and remove the white ring around the red owner-delete dot. */
+#shop-view #shop-listings > .shop-bucket-row:not(.is-password-locked) {
+  border:0 !important;
+}
+#shop-view #shop-listings > .shop-bucket-row.is-password-locked {
+  background:#3b3b3b !important;
+  border:0 !important;
+}
+#shop-view #shop-listings > .shop-bucket-row > .shop-listing-revoke,
+#shop-view #shop-listings > .shop-bucket-row > .shop-listing-revoke:hover,
+html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revoke {
+  box-shadow:0 1px 4px rgba(0,0,0,.22) !important;
+  outline:0 !important;
+}
