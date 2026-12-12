@@ -540,7 +540,7 @@ function setupStudyStopwatch() {
     }
     streakCount.textContent = String(current);
     let tier = "base";
-    if (current >= 30) tier = "blue30";
+    if (current >= 28) tier = "blue28";
     else if (current >= 21) tier = "red21";
     else if (current >= 14) tier = "red14";
     else if (current >= 7) tier = "red7";
