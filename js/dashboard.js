@@ -515,6 +515,34 @@ function setupStudyStopwatch() {
       return {};
     }
   }
+
+  const streakCard = document.getElementById("study-streak-card");
+  const streakCount = document.getElementById("study-streak-count");
+  const streakThresholdMs = 10 * 60 * 1000;
+  function renderStudyStreak() {
+    if (!streakCard || !streakCount) return;
+    const daily = readDaily();
+    const dayKey = date => date.getFullYear() + "-" +
+      String(date.getMonth() + 1).padStart(2, "0") + "-" +
+      String(date.getDate()).padStart(2, "0");
+    const today = new Date();
+    const todayKey = dayKey(today);
+    const activeDays = new Set(Object.entries(daily)
+      .filter(([date, duration]) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+        Number(duration) >= streakThresholdMs)
+      .map(([date]) => date));
+    let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (!activeDays.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
+    let current = 0;
+    while (activeDays.has(dayKey(cursor))) {
+      current++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    streakCount.textContent = String(current);
+    streakCard.setAttribute("aria-label", current + " consecutive study " +
+      (current === 1 ? "day" : "days") + "; a day counts after 10 minutes of study.");
+  }
+  renderStudyStreak();
   const pendingDbName = "coolanas-study-analytics-sync-v1:" + activeAccountId;
   const pendingDbPromise = new Promise((resolve, reject) => {
     if (!("indexedDB" in window)) {
@@ -843,6 +871,7 @@ function setupStudyStopwatch() {
       }
       localStorage.setItem(dailySubjectsKey, JSON.stringify(dailySubjects));
       localStorage.setItem("coolanas-study-daily-hours-v1:" + activeAccountId, JSON.stringify(dailyHours));
+      renderStudyStreak();
       const monthly = {};
       for (const [date,duration] of Object.entries(daily)) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -889,6 +918,7 @@ function setupStudyStopwatch() {
     } catch (error) {
       console.warn("Could not save daily study time:", error);
     }
+    renderStudyStreak();
     queueInterval(start,end,eventPrefix);
     if (flush) void flushPendingAnalytics();
   }
