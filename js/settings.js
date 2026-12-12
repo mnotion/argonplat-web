@@ -173,7 +173,11 @@ $("picture-input").addEventListener("change", async () => {
     const signed = await profileAction("profile_picture_upload", {contentType: "image/png"});
     const response = await fetch(
         signed.uploadUrl, {method: "PUT", headers: {"Content-Type": "image/png"}, body: png});
-    if (!response.ok) throw new Error("Image upload failed (HTTP " + response.status + ").");
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error("Image upload failed (HTTP " + response.status + ")." +
+          (detail ? " " + detail.slice(0, 300) : ""));
+    }
     await refreshPicture();
     setStatus("account-status", "Profile picture updated.", "success");
   } catch (error) {
