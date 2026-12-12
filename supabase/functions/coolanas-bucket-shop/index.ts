@@ -422,6 +422,33 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "fork_open") {
+      const forkId=cleanUuid(body.forkId);
+      if(!forkId)return json(400,{error:"Invalid fork."},origin);
+      const {data:fork,error:forkError}=await admin.from("coolanas_bucket_shop_forks")
+        .select("id,publication_id").eq("id",forkId).eq("owner_id",userId).single();
+      if(forkError||!fork)return json(404,{error:"Fork not found in your account."},origin);
+      const {data:publication,error:publicationError}=await admin.from("coolanas_bucket_shop_publications")
+        .select("id,owner_id,bucket_id,bucket_name,publication_type,status,storage_prefix")
+        .eq("id",fork.publication_id).eq("status","published").single();
+      if(publicationError||!publication||publication.publication_type!=="live"||!publication.bucket_id)
+        return json(404,{error:"This live fork is no longer available."},origin);
+      const {data:sourceBucket,error:sourceError}=await admin.from("coolanas_files")
+        .select("id,owner_id,item_type,storage_path").eq("id",publication.bucket_id)
+        .eq("owner_id",publication.owner_id).eq("item_type","folder").single();
+      if(sourceError||!sourceBucket||typeof sourceBucket.storage_path!=="string")
+        return json(410,{error:"The original bucket is no longer available."},origin);
+      const prefix=sourceBucket.storage_path.endsWith("/")?sourceBucket.storage_path:sourceBucket.storage_path+"/";
+      const tree=await loadBucketTree(admin,publication.owner_id,sourceBucket.id,prefix);
+      const entries=await Promise.all(tree.map(async entry=>{
+        if(entry.type==="folder")return {type:"folder",path:entry.relativePath};
+        return {type:"file",path:entry.relativePath,url:await getSignedUrl(s3,new GetObjectCommand({
+          Bucket:b2Bucket,Key:entry.storagePath!,ResponseContentDisposition:"inline",
+        }),{expiresIn:900})};
+      }));
+      return json(200,{bucketName:publication.bucket_name,entries},origin);
+    }
+
     if (action === "resolve") {
       const publicationId = cleanUuid(body.publicationId);
       if (!publicationId) return json(400, { error: "Invalid publication." }, origin);
