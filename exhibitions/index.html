@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>My Stuff · Coolanas</title>
   <script src="/js/theme.js?v=theme-account-mode-4"></script>
-  <link rel="stylesheet" href="/css/exhibitions.css?v=mart-card-border-polish-18">
+  <link rel="stylesheet" href="/css/exhibitions.css?v=mart-shop-icon-filters-post-label-19">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -136,18 +136,24 @@
 
 <section class="bucket-view bucket-shop-view" id="shop-view" hidden aria-label="Shop">
   <div class="shop-layout">
-    <aside class="shop-sidebar" aria-label="Shop categories">
-      <p class="shop-sidebar-label">Browse</p>
-      <button type="button" class="shop-filter-option" data-shop-filter="singles" aria-pressed="false">Singles</button>
-      <button type="button" class="shop-filter-option" data-shop-filter="free" aria-pressed="false">Free</button>
-      <button type="button" class="shop-filter-option" data-shop-filter="paid" aria-pressed="false">Paid</button>
+    <aside class="shop-sidebar" aria-label="Post filters">
+      <button type="button" class="shop-filter-option" data-shop-filter="mine" aria-label="My posts" title="My posts" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3.2-5 7-5s6.3 1.8 7 5"/></svg>
+      </button>
+      <button type="button" class="shop-filter-option" data-shop-filter="free" aria-label="Free posts" title="Free posts" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
+      </button>
+      <button type="button" class="shop-filter-option" data-shop-filter="protected" aria-label="Password-protected posts" title="Password-protected posts" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      </button>
     </aside>
     <div class="shop-main">
       <div class="shop-toolbar">
         <label class="visually-hidden" for="shop-search">Search buckets</label>
         <input id="shop-search" type="search" placeholder="Search buckets…" autocomplete="off">
-        <button id="shop-publish-button" class="shop-publish-button" type="button" aria-label="Publish a bucket" title="Publish a bucket">
+        <button id="shop-publish-button" class="shop-publish-button" type="button" aria-label="Post your stuff" title="Post your stuff">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path><path d="M4 15.5v4A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-4"></path></svg>
+          <span>Post your stuff</span>
         </button>
       </div>
       
@@ -306,6 +312,6 @@
     <div class="panel-heading"><h2>Menu</h2><button class="close-button" type="button" data-close aria-label="Close">×</button></div>
     <nav class="menu-list"><button class="menu-item" id="menu-home" type="button">Home</button><button class="menu-item" id="files-theme-toggle" type="button">Switch to dark mode</button><button class="menu-item" id="signout" type="button">Sign out</button></nav>
   </section>
-  <script type="module" src="/js/exhibitions.js?v=mart-card-border-polish-18"></script>
+  <script type="module" src="/js/exhibitions.js?v=mart-shop-icon-filters-post-label-19"></script>
 </body>
 </html>
