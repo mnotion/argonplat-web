@@ -410,9 +410,6 @@ Deno.serve(async (req: Request) => {
                   if (done) break;
                   if (value?.byteLength) {
                     totalBytes += value.byteLength;
-                    if (totalBytes > 500 * 1024 * 1024) {
-                      throw new Error("This bucket exceeds the 500 MB download limit.");
-                    }
                     entry.push(value,false);
                   }
                 }
