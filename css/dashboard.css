@@ -3682,7 +3682,14 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 .study-streak-card[data-tier="blue30"] .study-streak-smile { display:none; }
 .study-streak-flame-outer { fill:#e5e6e8; }
 .study-streak-flame-inner { fill:#777b80; stroke:#bfc2c6; stroke-width:4; stroke-linejoin:round; }
-.study-streak-week { position:relative; z-index:3; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin-top:18px; }
+.study-streak-week {
+  position:fixed; z-index:13; top:calc(50% + 108px); left:clamp(24px,5vw,76px);
+  width:286px; box-sizing:border-box; display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px;
+  padding:7px 9px; border:1px solid rgba(255,255,255,.14);
+  border-radius:14px; background:rgba(45,47,51,.88);
+  box-shadow:0 8px 20px rgba(0,0,0,.12); backdrop-filter:blur(12px);
+}
 .study-streak-day { min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; padding:5px 1px 4px; border-radius:9px; background:rgba(255,255,255,.07); }
 .study-streak-day-name { font-size:9px; line-height:1; color:rgba(255,255,255,.72); font-weight:650; }
 .study-streak-day-state { width:19px; height:19px; display:grid; place-items:center; border-radius:50%; background:rgba(255,255,255,.12); color:#d5d7da; font-size:12px; font-weight:800; }
@@ -3716,19 +3723,19 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   @keyframes streak-flame-pulse { from{transform:scale(.97) rotate(-1deg)} to{transform:scale(1.04) rotate(1deg)} }
 }
 @media(max-width:1050px) {
-  .study-streak-card { left:18px;width:254px;min-height:176px;padding:14px;border-radius:19px; }
+  .study-streak-card { left:18px;width:254px;min-height:140px;padding:14px;border-radius:19px; }\n  .study-streak-week { top:calc(50% + 88px);left:18px;width:254px; }
   .study-streak-copy > strong { font-size:34px; }
   .study-streak-flame { width:100px;height:119px;right:0;top:5px; }
   .study-streak-smile { width:72px;height:72px;right:14px;top:22px; }
   .study-streak-week { margin-top:15px;gap:4px; }
 }
 @media(max-width:760px) {
-  .study-streak-card { top:auto;bottom:18px;left:16px;transform:none;width:220px;min-height:156px;padding:12px;border-radius:16px; }
+  .study-streak-card { top:auto;bottom:92px;left:16px;transform:none;width:220px;min-height:125px;padding:12px;border-radius:16px; }\n  .study-streak-week { top:auto;bottom:18px;left:16px;width:220px; }
   .study-streak-copy > strong { font-size:29px; }
   .study-streak-copy > span { font-size:10px; }
   .study-streak-flame { width:83px;height:99px;right:-2px;top:4px; }
   .study-streak-smile { width:62px;height:62px;right:12px;top:18px; }
-  .study-streak-week { margin-top:12px;gap:3px; }
+  .study-streak-week { gap:3px; }
   .study-streak-day { padding:4px 0;gap:4px; }
   .study-streak-day-name { font-size:8px; }
   .study-streak-day-state { width:16px;height:16px;font-size:10px; }
