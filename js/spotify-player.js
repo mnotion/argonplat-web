@@ -44,6 +44,12 @@ function renderList(){
   }
 }
 function openDrawer(open){drawer.hidden=!open;drawer.classList.toggle("open",open);drawer.setAttribute("aria-hidden",String(!open));if(open)$("spotify-playlist-url").focus();}
+$("spotify-login-button").addEventListener("click",()=>{window.open("https://accounts.spotify.com/login","_blank","noopener,noreferrer");status("Sign in to Spotify in the new tab, then return and select I've logged in.");});
+$("spotify-refresh-button").addEventListener("click",()=>{
+  const active=saved.find(x=>x.id===activeId);
+  if(active){select(active);status("Spotify embed reloaded. If it still shows previews, check that Spotify is signed in in this browser.");}
+  else status("Add or select a Spotify link first.");
+});
 $("spotify-playlists-toggle").addEventListener("click",()=>openDrawer(drawer.hidden));
 $("spotify-playlist-close").addEventListener("click",()=>openDrawer(false));
 $("spotify-add-form").addEventListener("submit",event=>{
