@@ -2499,6 +2499,8 @@ supabase.auth.onAuthStateChange((event, nextSession) => {
 function setupExpandableDashboardPanels() {
   const taskCard = document.getElementById("task-list-card");
   const taskToggle = document.getElementById("task-list-toggle");
+  const streakCard = document.getElementById("study-streak-card");
+  const streakToggle = document.getElementById("study-streak-toggle");
   const bind = (panel, toggle, label) => {
     if (!panel || !toggle) return;
     panel.classList.add("is-collapsed");
@@ -2512,6 +2514,7 @@ function setupExpandableDashboardPanels() {
     });
   };
   bind(taskCard, taskToggle, "task list");
+  bind(streakCard, streakToggle, "study streak");
 }
 setupExpandableDashboardPanels();
 
