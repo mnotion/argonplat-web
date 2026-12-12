@@ -528,7 +528,7 @@ function setupStudyStopwatch() {
     const today = new Date();
     const todayKey = dayKey(today);
     const activeDays = new Set(Object.entries(daily)
-      .filter(([date, duration]) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+      .filter(([date, duration]) => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
         Number(duration) >= streakThresholdMs)
       .map(([date]) => date));
     let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
