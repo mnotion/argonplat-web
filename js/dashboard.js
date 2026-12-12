@@ -2077,6 +2077,9 @@ function closeFeedbackModal() {
   feedbackChoiceStep.hidden = false;
   feedbackForm.hidden = true;
   feedbackForm.reset();
+  feedbackMessage.disabled = false;
+  feedbackSubmit.disabled = false;
+  feedbackSubmit.textContent = "Send anonymously";
   feedbackStatus.textContent = "";
   selectedFeedbackCategory = null;
 }
@@ -2123,7 +2126,10 @@ feedbackForm.addEventListener("submit", async event => {
       message
     });
     if (error) throw error;
-    feedbackForm.innerHTML = '<p class="feedback-success" role="status">Thanks. Your feedback was sent anonymously.</p><div class="feedback-actions"><button class="feedback-submit" type="button" data-feedback-close>Close</button></div>';
+    feedbackStatus.textContent = "Thanks. Your feedback was sent anonymously.";
+    feedbackMessage.disabled = true;
+    feedbackSubmit.disabled = true;
+    feedbackSubmit.textContent = "Sent";
   } catch (error) {
     feedbackStatus.textContent = error.message || "Could not send feedback. Please try again.";
     feedbackSubmit.disabled = false;
