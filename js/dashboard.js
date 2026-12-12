@@ -2068,6 +2068,8 @@ const feedbackModal = document.getElementById("feedback-modal");
 const feedbackChoiceStep = document.getElementById("feedback-choice-step");
 const feedbackForm = document.getElementById("feedback-form");
 const feedbackMessage = document.getElementById("feedback-message");
+const feedbackImagePreviews = document.getElementById("feedback-image-previews");
+const feedbackImageFiles = [];
 const feedbackPrompt = document.getElementById("feedback-prompt");
 const feedbackStatus = document.getElementById("feedback-status");
 const feedbackSubmit = document.getElementById("feedback-submit");
@@ -2077,7 +2079,10 @@ function closeFeedbackModal() {
   feedbackChoiceStep.hidden = false;
   feedbackForm.hidden = true;
   feedbackForm.reset();
-  feedbackMessage.disabled = false;
+  feedbackMessage.textContent = "";
+  feedbackImageFiles.splice(0).forEach(item => URL.revokeObjectURL(item.previewUrl));
+  feedbackImagePreviews.replaceChildren();
+  feedbackMessage.contentEditable = "true";
   feedbackSubmit.disabled = false;
   feedbackSubmit.textContent = "Send anonymously";
   feedbackStatus.textContent = "";
@@ -2111,9 +2116,57 @@ document.getElementById("feedback-back").addEventListener("click", () => {
   feedbackStatus.textContent = "";
   selectedFeedbackCategory = null;
 });
+
+feedbackMessage.addEventListener("dragover", event => event.preventDefault());
+feedbackMessage.addEventListener("drop", event => event.preventDefault());
+feedbackMessage.addEventListener("paste", event => {
+  const items = Array.from(event.clipboardData?.items || []);
+  const images = items.filter(item => item.kind === "file" && item.type.startsWith("image/"));
+  if (!images.length) {
+    event.preventDefault();
+    const text = event.clipboardData?.getData("text/plain") || "";
+    document.execCommand("insertText", false, text);
+    return;
+  }
+  event.preventDefault();
+  for (const item of images) {
+    const file = item.getAsFile();
+    if (!file || !["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)) continue;
+    if (file.size > 3 * 1024 * 1024) {
+      feedbackStatus.textContent = "Each image must be 3 MB or smaller.";
+      continue;
+    }
+    if (feedbackImageFiles.length >= 4) {
+      feedbackStatus.textContent = "You can attach up to 4 images.";
+      break;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    const entry = {file, previewUrl};
+    feedbackImageFiles.push(entry);
+    const preview = document.createElement("div");
+    preview.className = "feedback-image-preview";
+    const image = document.createElement("img");
+    image.src = previewUrl;
+    image.alt = "Pasted image preview";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Remove pasted image");
+    remove.addEventListener("click", () => {
+      const index = feedbackImageFiles.indexOf(entry);
+      if (index >= 0) feedbackImageFiles.splice(index, 1);
+      URL.revokeObjectURL(previewUrl);
+      preview.remove();
+    });
+    preview.append(image, remove);
+    feedbackImagePreviews.append(preview);
+    feedbackStatus.textContent = "";
+  }
+});
+
 feedbackForm.addEventListener("submit", async event => {
   event.preventDefault();
-  const message = feedbackMessage.value.trim();
+  const message = feedbackMessage.innerText.trim();
   if (!selectedFeedbackCategory || message.length < 5 || message.length > 3000) {
     feedbackStatus.textContent = "Please enter at least 5 characters.";
     return;
@@ -2121,13 +2174,24 @@ feedbackForm.addEventListener("submit", async event => {
   feedbackSubmit.disabled = true;
   feedbackStatus.textContent = "Sending…";
   try {
+    const attachmentPaths = [];
+    for (const item of feedbackImageFiles) {
+      const extension = item.file.type === "image/jpeg" ? "jpg" : item.file.type.split("/")[1];
+      const path = crypto.randomUUID() + "." + extension;
+      const {error:uploadError} = await supabase.storage
+        .from("feedback-attachments")
+        .upload(path, item.file, {contentType:item.file.type, upsert:false});
+      if (uploadError) throw uploadError;
+      attachmentPaths.push(path);
+    }
     const {error} = await supabase.from("dashboard_feedback").insert({
       category:selectedFeedbackCategory,
-      message
+      message,
+      attachments:attachmentPaths
     });
     if (error) throw error;
     feedbackStatus.textContent = "Thanks. Your feedback was sent anonymously.";
-    feedbackMessage.disabled = true;
+    feedbackMessage.contentEditable = "false";
     feedbackSubmit.disabled = true;
     feedbackSubmit.textContent = "Sent";
   } catch (error) {
