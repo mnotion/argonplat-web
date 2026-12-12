@@ -5253,3 +5253,86 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
 .shop-bucket-row.is-password-locked .shop-listing-artwork .shop-listing-lock-icon svg {
   background:transparent !important;
 }
+
+
+/* Shop layout corrections from live screenshot */
+#shop-view .shop-layout {
+  grid-template-columns:64px minmax(0,1fr) !important;
+  gap:20px !important;
+}
+#shop-view .shop-sidebar {
+  width:64px !important;
+  min-width:64px !important;
+  padding:5px 8px 24px 0 !important;
+  align-items:center !important;
+  justify-items:center !important;
+}
+#shop-view .shop-sidebar .shop-filter-option {
+  width:42px !important;
+  min-width:42px !important;
+  height:42px !important;
+  min-height:42px !important;
+}
+#shop-view .shop-toolbar {
+  display:flex !important;
+  align-items:center !important;
+  gap:12px !important;
+}
+#shop-view .shop-toolbar > input#shop-search {
+  display:block !important;
+  flex:1 1 auto !important;
+  width:0 !important;
+  min-width:0 !important;
+  height:47px !important;
+}
+#shop-view .shop-toolbar > #shop-publish-button {
+  position:static !important;
+  display:inline-flex !important;
+  flex:0 0 auto !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:9px !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:none !important;
+  height:44px !important;
+  min-height:44px !important;
+  margin:0 !important;
+  padding:0 5px !important;
+  overflow:visible !important;
+  white-space:nowrap !important;
+}
+#shop-view .shop-toolbar > #shop-publish-button > svg {
+  display:block !important;
+  flex:0 0 20px !important;
+  width:20px !important;
+  height:20px !important;
+}
+#shop-view .shop-toolbar > #shop-publish-button > span {
+  display:inline-block !important;
+  flex:0 0 auto !important;
+  padding:7px 10px !important;
+  border-radius:8px !important;
+  color:#2478d3 !important;
+  background:#e7f2ff !important;
+  font-size:13px !important;
+  font-weight:700 !important;
+  line-height:1 !important;
+}
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-publisher,
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-publisher-name,
+#shop-view .shop-bucket-row.is-password-locked .shop-listing-publisher-fallback {
+  color:#fff !important;
+}
+@media (max-width:640px) {
+  #shop-view .shop-layout { grid-template-columns:1fr !important; gap:12px !important; }
+  #shop-view .shop-sidebar {
+    width:auto !important;
+    min-width:0 !important;
+    flex-direction:row !important;
+    justify-content:flex-start !important;
+    padding:0 0 10px !important;
+  }
+  #shop-view .shop-toolbar > #shop-publish-button { gap:5px !important; }
+  #shop-view .shop-toolbar > #shop-publish-button > span { font-size:11px !important; padding:6px 7px !important; }
+}
