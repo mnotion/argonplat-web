@@ -455,14 +455,52 @@ Deno.serve(async (req: Request) => {
       if(sourceError||!sourceBucket||typeof sourceBucket.storage_path!=="string")
         return json(410,{error:"The original bucket is no longer available."},origin);
       const prefix=sourceBucket.storage_path.endsWith("/")?sourceBucket.storage_path:sourceBucket.storage_path+"/";
-      const tree=await loadBucketTree(admin,publication.owner_id,sourceBucket.id,prefix);
-      const entries=await Promise.all(tree.map(async entry=>{
-        if(entry.type==="folder")return {type:"folder",path:entry.relativePath};
-        return {type:"file",path:entry.relativePath,url:await getSignedUrl(s3,new GetObjectCommand({
+      // Forks must remain browsable even if legacy source data contains
+      // duplicate relative names. Keep source IDs/parent IDs so each item
+      // retains a unique virtual identity in the fork workspace.
+      const sourceEntries:Array<{id:string;parentId:string;type:"file"|"folder";path:string;storagePath?:string}>=[];
+      let frontier=[sourceBucket.id];
+      const folderPaths=new Map<string,string>([[sourceBucket.id,""]]);
+      while(frontier.length) {
+        const next:string[]=[];
+        for(let start=0;start<frontier.length;start+=100) {
+          const parentIds=frontier.slice(start,start+100);
+          let offset=0;
+          while(true) {
+            const {data,error}=await admin.from("coolanas_files")
+              .select("id,parent_id,name,item_type,storage_path")
+              .eq("owner_id",publication.owner_id).in("parent_id",parentIds)
+              .order("id").range(offset,offset+999);
+            if(error)throw error;
+            const children=data??[];
+            for(const child of children) {
+              if(child.item_type!=="folder"&&child.item_type!=="file")continue;
+              const parentPath=folderPaths.get(child.parent_id);
+              if(parentPath===undefined)throw new Error("A fork folder path could not be resolved.");
+              const path=parentPath?parentPath+"/"+child.name:child.name;
+              if(child.item_type==="folder") {
+                folderPaths.set(child.id,path);next.push(child.id);
+                sourceEntries.push({id:child.id,parentId:child.parent_id,type:"folder",path});
+              } else {
+                if(typeof child.storage_path!=="string"||!child.storage_path.startsWith(prefix))
+                  throw new Error("A file in this bucket has an invalid storage location.");
+                sourceEntries.push({id:child.id,parentId:child.parent_id,type:"file",path,storagePath:child.storage_path});
+              }
+              if(sourceEntries.length>10000)throw new Error("This bucket contains too many items to display.");
+            }
+            if(children.length<1000)break;
+            offset+=1000;
+          }
+        }
+        frontier=next;
+      }
+      const entries=await Promise.all(sourceEntries.map(async entry=>{
+        if(entry.type==="folder")return {type:"folder",sourceId:entry.id,parentSourceId:entry.parentId,path:entry.path};
+        return {type:"file",sourceId:entry.id,parentSourceId:entry.parentId,path:entry.path,url:await getSignedUrl(s3,new GetObjectCommand({
           Bucket:b2Bucket,Key:entry.storagePath!,ResponseContentDisposition:"inline",
         }),{expiresIn:900})};
       }));
-      return json(200,{bucketName:publication.bucket_name,entries},origin);
+      return json(200,{bucketName:publication.bucket_name,sourceBucketId:sourceBucket.id,entries},origin);
     }
 
     if (action === "resolve") {
