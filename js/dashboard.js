@@ -304,7 +304,6 @@ const drawerAvatar = document.getElementById("drawer-avatar");
 const avatarFallback = document.getElementById("profile-avatar-fallback");
 const drawerAvatarFallback = document.getElementById("drawer-avatar-fallback");
 const removePfpButton = document.getElementById("remove-pfp");
-const themeToggle = document.getElementById("theme-toggle");
 function applyTheme(mode) {
   document.documentElement.classList.toggle("dark-mode", mode === "dark");
   document.documentElement.dataset.theme = mode;
@@ -312,11 +311,6 @@ function applyTheme(mode) {
 }
 applyTheme(window.CoolanasTheme?.get() || "light");
 window.addEventListener("coolanas:themechange", event => applyTheme(event.detail?.mode || "light"));
-themeToggle?.addEventListener("click", () => {
-  const next = document.documentElement.classList.contains("dark-mode") ? "light" : "dark";
-  window.CoolanasTheme?.set(next);
-  applyTheme(next);
-});
 window.addEventListener("storage", event => {
   if (event.key === "coolanas-theme") applyTheme(event.newValue === "dark" ? "dark" : "light");
 });
