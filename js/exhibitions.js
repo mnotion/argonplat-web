@@ -2454,6 +2454,10 @@ function renderItems() {
   const folder = items.find(item => item.id === currentFolderId);
   const isExhibitionsHome = !!exhibitionRootId && currentFolderId === exhibitionRootId;
   document.getElementById("exhibitions-header").hidden = !isExhibitionsHome;
+  // The Forked collection belongs only on the My Stuff bucket overview,
+  // never inside an individual bucket's contents.
+  const forkedSection = document.querySelector(".bucket-forked-section");
+  if (forkedSection) forkedSection.hidden = !isExhibitionsHome || activeBucketView !== "my-stuff";
   toolbar.hidden = !currentFolderId || isExhibitionsHome;
   currentFolder.textContent = activeSharedBucket ?
       ((folder?.name || activeSharedBucket.name) + " · Shared by " +
