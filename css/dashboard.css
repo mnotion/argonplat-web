@@ -3350,3 +3350,9 @@ body.brown-player-open{padding-bottom:0}
 html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:#f3f3f3;border-color:rgba(255,255,255,.12)}
 @keyframes noise-option-pop{0%{opacity:0;transform:translateY(13px) scale(.88)}75%{opacity:1;transform:translateY(-2px) scale(1.025)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.noise-picker.is-open button{animation:none;opacity:1;transform:none}}
+
+/* Small visible YouTube player for the requested brown-noise source */
+.noise-youtube-wrap{width:176px;height:99px;flex:0 0 176px;overflow:hidden;border-radius:9px}
+.noise-youtube-wrap[hidden]{display:none}
+.noise-youtube-wrap iframe{display:block;width:176px;height:99px;border:0}
+@media(max-width:620px){.noise-youtube-wrap{width:112px;height:63px;flex-basis:112px}.noise-youtube-wrap iframe{width:112px;height:63px}.brown-player{gap:8px}.brown-player-title{min-width:65px}}
