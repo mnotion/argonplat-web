@@ -3515,3 +3515,20 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
 .noise-picker button[data-sound="white"]{grid-column:2!important}
 .noise-picker.is-open button{animation:noise-option-pop .34s cubic-bezier(.2,.85,.25,1.25) forwards}
 @media(max-width:360px){.noise-picker{column-gap:7px!important}.noise-picker button{padding:9px 10px!important;font-size:11px!important}}
+
+
+/* Correct sound-column row alignment and animate the menu out on dismissal. */
+.noise-picker{grid-template-rows:repeat(5,auto)!important}
+.noise-picker .nature-heading{grid-column:1!important;grid-row:1!important}
+.noise-picker-heading:not(.nature-heading){grid-column:2!important;grid-row:1!important}
+.noise-picker button[data-sound="forest"]{grid-column:1!important;grid-row:2!important}
+.noise-picker button[data-sound="rain"]{grid-column:1!important;grid-row:3!important}
+.noise-picker button[data-sound="river"]{grid-column:1!important;grid-row:4!important}
+.noise-picker button[data-sound="fire"]{grid-column:1!important;grid-row:5!important}
+.noise-picker button[data-sound="brown"]{grid-column:2!important;grid-row:2!important}
+.noise-picker button[data-sound="pink"]{grid-column:2!important;grid-row:3!important}
+.noise-picker button[data-sound="white"]{grid-column:2!important;grid-row:4!important}
+.noise-picker.is-closing{pointer-events:none!important;animation:noise-picker-close .18s ease-in forwards!important}
+.noise-picker.is-closing button{animation:noise-option-close .18s ease-in forwards!important}
+@keyframes noise-picker-close{to{opacity:0;transform:translateY(10px) scale(.97)}}
+@keyframes noise-option-close{to{opacity:0;transform:translateY(8px) scale(.96)}}
