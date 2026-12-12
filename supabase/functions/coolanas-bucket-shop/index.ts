@@ -138,25 +138,34 @@ Deno.serve(async (req: Request) => {
       let catalogQuery = admin.from("coolanas_bucket_shop_publications")
         .select("id,owner_id,owner_uit,bid,bucket_id,publication_type,bucket_name,owner_username,created_at,metadata,storage_prefix")
         .eq("status", "published");
-      const since = typeof body?.since === "string" ? Date.parse(body.since) : NaN;
-      if (Number.isFinite(since)) {
-        catalogQuery = catalogQuery.gte("created_at", new Date(since).toISOString());
-      }
       const { data, error } = await catalogQuery
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      const visible = (data ?? []).filter((row: any) => {
+      // Only explicitly public publications belong in the public catalogue.
+      // Password-protected/private listings must not reveal names, thumbnails,
+      // publisher metadata, or signed asset URLs to other accounts.
+      const publicRows = (data ?? []).filter((row: any) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
-        return visibility === "public" || (visibility === "private" && Boolean(row.metadata?.passwordHash || row.metadata?.accessCodeHash));
+        return visibility === "public";
       });
-      const liveBucketIds = visible
+      const liveBucketIds = publicRows
         .filter((row: any) => row.publication_type === "live" && typeof row.bucket_id === "string")
         .map((row: any) => row.bucket_id);
-      const { data: bucketRows } = liveBucketIds.length
-        ? await admin.from("coolanas_files").select("id,owner_id,folder_color").in("id", liveBucketIds)
-        : { data: [] as any[] };
+      const { data: bucketRows, error: bucketRowsError } = liveBucketIds.length
+        ? await admin.from("coolanas_files")
+            .select("id,owner_id,parent_id,item_type,folder_color").in("id", liveBucketIds)
+        : { data: [] as any[], error: null };
+      if (bucketRowsError) throw bucketRowsError;
       const bucketById = new Map((bucketRows ?? []).map((bucket: any) => [bucket.id, bucket]));
+      // A live publication is valid only while its original bucket still exists
+      // and remains owned by the account that published it. Deleted/moved buckets
+      // are omitted instead of leaving stale, clickable cards in the catalogue.
+      const visible = publicRows.filter((row: any) => {
+        if (row.publication_type !== "live") return false;
+        const bucket = bucketById.get(row.bucket_id);
+        return Boolean(bucket && bucket.owner_id === row.owner_id && bucket.item_type === "folder");
+      });
       const { data: publicProfiles } = await admin.rpc("coolanas_public_usernames");
       const profileById = new Map((Array.isArray(publicProfiles) ? publicProfiles : []).map((profile: any) => [profile.user_id, profile]));
       const listings = await Promise.all(visible.map(async (row: any) => {
@@ -199,7 +208,7 @@ Deno.serve(async (req: Request) => {
           folderColor: typeof rootBucket?.folder_color === "string" ? rootBucket.folder_color : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: Boolean(viewerUserId && (rootOwnerId === viewerUserId || row.owner_id === viewerUserId)),
-          accessRequired: (row.metadata?.visibility === "private" && Boolean(row.metadata?.passwordHash || row.metadata?.accessCodeHash)),
+          accessRequired: false,
         };
       }));
       let ownedPublicationIds: string[] = [];
