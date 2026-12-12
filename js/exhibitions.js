@@ -71,11 +71,6 @@ function applyFilesTheme(mode) {
 }
 applyFilesTheme(window.CoolanasTheme?.get() || "light");
 window.addEventListener("coolanas:themechange", event => applyFilesTheme(event.detail?.mode || "light"));
-filesThemeToggle.addEventListener("click", () => {
-  const mode = document.documentElement.classList.contains("dark-mode") ? "light" : "dark";
-  window.CoolanasTheme?.set(mode);
-  applyFilesTheme(mode);
-});
 window.addEventListener("storage", event => {
   if (event.key === "coolanas-theme") {
     applyFilesTheme(event.newValue === "dark" ? "dark" : "light");
