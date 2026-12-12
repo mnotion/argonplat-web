@@ -207,25 +207,73 @@ if (sessionError || !session?.user) {
   location.replace("/");
   throw new Error("Sign in required.");
 }
-await window.CoolanasTheme?.loadForSession(session);
+// Paint cached account data immediately; remote refreshes happen in the background.
 user = session.user;
 googleAvatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
-const {data: profile, error: profileError} =
-    await supabase.from("profiles").select("username, tier").eq("id", user.id).maybeSingle();
-if (profileError) {
-  setStatus("username-status", "Could not load your profile.", "error");
-} else {
-  $("username").value = profile?.username || "";
-  selectedTier = tierOptions.includes(profile?.tier) ? profile.tier : null;
+const settingsCacheKey = "coolanas-settings-profile-v1:" + user.id;
+let cachedProfile = null;
+try {
+  cachedProfile = JSON.parse(localStorage.getItem(settingsCacheKey) || "null");
+} catch {}
+if (cachedProfile && cachedProfile.userId === user.id) {
+  $("username").value = cachedProfile.username || "";
+  selectedTier = tierOptions.includes(cachedProfile.tier) ? cachedProfile.tier : null;
   tierValue.textContent = selectedTier || "Not set";
   for (const button of tierDropdown.querySelectorAll("[data-tier]")) {
     button.classList.toggle("selected", button.dataset.tier === selectedTier);
     button.setAttribute("aria-pressed", String(button.dataset.tier === selectedTier));
   }
+  hasCustomPicture = Boolean(cachedProfile.pictureUrl);
+  showPicture(cachedProfile.pictureUrl || googleAvatar);
 }
-try {
-  await refreshPicture();
-} catch (error) {
-  setStatus("account-status", error.message || "Could not load profile picture.", "error");
-}
+const cachedTheme = (() => {
+  try { return localStorage.getItem("coolanas-theme:" + user.id) || localStorage.getItem("coolanas-theme"); }
+  catch { return null; }
+})();
+if (cachedTheme) applyTheme(cachedTheme);
 window.CoolanasLoading?.end(settingsLoadingToken);
+void window.CoolanasTheme?.loadForSession(session).catch(error => console.warn("Appearance sync deferred:", error));
+
+(async () => {
+  const profileRequest = supabase.from("profiles").select("username, tier").eq("id", user.id).maybeSingle();
+  const pictureRequest = refreshPicture();
+  const [profileResult] = await Promise.allSettled([profileRequest, pictureRequest]);
+  if (profileResult.status === "fulfilled") {
+    const {data: profile, error: profileError} = profileResult.value;
+    if (profileError) {
+      setStatus("username-status", "Could not refresh your profile.", "error");
+    } else {
+      $("username").value = profile?.username || "";
+      selectedTier = tierOptions.includes(profile?.tier) ? profile.tier : null;
+      tierValue.textContent = selectedTier || "Not set";
+      for (const button of tierDropdown.querySelectorAll("[data-tier]")) {
+        button.classList.toggle("selected", button.dataset.tier === selectedTier);
+        button.setAttribute("aria-pressed", String(button.dataset.tier === selectedTier));
+      }
+      try {
+        localStorage.setItem(settingsCacheKey, JSON.stringify({
+          userId: user.id,
+          username: profile?.username || "",
+          tier: selectedTier,
+          pictureUrl: hasCustomPicture ? $("profile-picture").src : ""
+        }));
+      } catch {}
+    }
+  } else {
+    setStatus("username-status", "Could not refresh your profile.", "error");
+  }
+  if (profileResult.status === "fulfilled" && profileResult.value.error) return;
+  try {
+    await pictureRequest;
+    try {
+      localStorage.setItem(settingsCacheKey, JSON.stringify({
+        userId: user.id,
+        username: $("username").value,
+        tier: selectedTier,
+        pictureUrl: hasCustomPicture ? $("profile-picture").src : ""
+      }));
+    } catch {}
+  } catch (error) {
+    setStatus("account-status", error.message || "Could not refresh profile picture.", "error");
+  }
+})().catch(error => console.warn("Background settings refresh failed:", error));
