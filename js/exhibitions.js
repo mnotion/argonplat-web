@@ -58,7 +58,7 @@ const currentFolder = document.getElementById("current-folder");
 const viewer = document.getElementById("file-viewer");
 const viewerTitle = document.getElementById("viewer-title");
 const viewerContent = document.getElementById("viewer-content");
-const filesThemeToggle = document.getElementById("files-theme-toggle");
+
 function applyFilesTheme(mode) {
   // This page listens to coolanas:themechange. Calling CoolanasTheme.apply()
   // here redispatches that same event and creates an infinite recursion loop.
@@ -67,10 +67,7 @@ function applyFilesTheme(mode) {
   document.documentElement.dataset.theme = resolvedMode;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = resolvedMode === "dark" ? "#17191d" : "#ffffff";
-  const nextLabel = resolvedMode === "dark" ? "Switch to light mode" : "Switch to dark mode";
-  if (filesThemeToggle) filesThemeToggle.textContent = nextLabel;
-  const accountThemeToggle = document.getElementById("theme-toggle");
-  if (accountThemeToggle) accountThemeToggle.textContent = nextLabel;
+
 }
 applyFilesTheme(window.CoolanasTheme?.get() || "light");
 window.addEventListener("coolanas:themechange", event => applyFilesTheme(event.detail?.mode || "light"));
@@ -82,8 +79,6 @@ filesThemeToggle.addEventListener("click", () => {
 window.addEventListener("storage", event => {
   if (event.key === "coolanas-theme") {
     applyFilesTheme(event.newValue === "dark" ? "dark" : "light");
-    const accountToggle = document.getElementById("theme-toggle");
-    if (accountToggle) accountToggle.textContent = event.newValue === "dark" ? "Switch to light mode" : "Switch to dark mode";
   }
 });
 const uploadOverlay = document.getElementById("upload-overlay");
@@ -1388,7 +1383,6 @@ const profileAvatar = document.getElementById("profile-avatar"),
       drawerAvatarFallback = document.getElementById("drawer-avatar-fallback");
 
 const removePfpButton = document.getElementById("remove-pfp"),
-      themeToggle = document.getElementById("theme-toggle"),
       profilePictureInput = document.getElementById("profile-picture-input");
 
 const displayName =
@@ -1401,12 +1395,8 @@ function applyTheme(mode) {
   window.CoolanasTheme?.set(mode);
   document.documentElement.classList.toggle("dark-mode", mode === "dark");
   document.documentElement.dataset.theme = mode;
-  themeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
 }
 applyTheme(window.CoolanasTheme?.get() || "light");
-themeToggle.addEventListener(
-    "click",
-    () => applyTheme(document.documentElement.classList.contains("dark-mode") ? "light" : "dark"));
 function setAvatar(url) {
   for (const img of [profileAvatar, drawerAvatar]) {
     img.onerror = null;
