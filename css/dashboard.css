@@ -3554,3 +3554,14 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
   opacity:1;
   animation:noise-picker-close .18s ease-in forwards!important;
 }
+
+
+/* Reliable closed state: no exit-animation class can keep the menu displayed. */
+.noise-picker[hidden],
+.noise-picker[hidden].is-closing,
+.noise-picker[hidden].is-open{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
