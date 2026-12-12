@@ -106,9 +106,22 @@ Deno.serve(async (req) => {
   // failing with 409. username_update migrates this provisional prefix once
   // the user chooses their public username.
   const username = validUsername(profile?.username) ? profile.username : null;
-  const prefix = username
+  const initialStoragePrefix = username
     ? "userdata/" + encodeURIComponent(username) + "_" + user.id
     : "userdata/" + user.id;
+  const { data: stableStoragePrefix, error: storagePrefixError } = await supabase.rpc(
+    "coolanas_get_storage_prefix",
+    { p_initial_prefix: initialStoragePrefix },
+  );
+  if (storagePrefixError || typeof stableStoragePrefix !== "string") {
+    return new Response(JSON.stringify({ error: "Could not resolve your account storage location." }), {
+      status: 500,
+      headers: { ...baseCorsHeaders, ...(origin ? { "Access-Control-Allow-Origin": origin } : {}), "Content-Type": "application/json" },
+    });
+  }
+  // Storage paths remain stable when a public username changes. This avoids
+  // copying every stored object (which can exceed Backblaze download caps).
+  const prefix = stableStoragePrefix;
   const legacyMeta = user.user_metadata ?? {};
   const legacyCandidate = [legacyMeta.username, legacyMeta.user_name, legacyMeta.full_name, legacyMeta.name, typeof user.email === "string" ? user.email.split("@")[0] : ""]
     .find((value) => typeof value === "string" && value.trim()) as string | undefined;
@@ -877,100 +890,40 @@ Deno.serve(async (req) => {
       }
       if (newUsername === username) return json(200, { success: true, username });
 
-      const newPrefix = "userdata/" + encodeURIComponent(newUsername) + "_" + userId;
-      let oldObjects: string[] = [];
-      let continuationToken: string | undefined;
-      do {
-        const page = await s3.send(new ListObjectsV2Command({
-          Bucket: bucket, Prefix: prefix + "/", ContinuationToken: continuationToken, MaxKeys: 1000,
-        }));
-        oldObjects.push(...(page.Contents ?? []).map((item) => item.Key).filter((key): key is string => Boolean(key)));
-        continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
-      } while (continuationToken);
-
-      const destinationCheck = await s3.send(new ListObjectsV2Command({
-        Bucket: bucket, Prefix: newPrefix + "/", MaxKeys: 1,
-      }));
-      if ((destinationCheck.Contents ?? []).length) {
-        return json(409, { error: "That username already has storage associated with it. Choose another username." });
-      }
-
-      const copiedKeys: string[] = [];
-      let databaseUpdated = false;
-      let authEmailUpdated = false;
       const usernameAuthAccount = user.user_metadata?.account_type === "coolanas_username";
       const oldAuthEmail = user.email ?? "";
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
       const admin = usernameAuthAccount && serviceKey ? createClient(supabaseUrl, serviceKey, {
         auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
       }) : null;
-      try {
-        for (const oldKey of oldObjects) {
-          const newKey = newPrefix + oldKey.slice(prefix.length);
-          await s3.send(new CopyObjectCommand({
-            Bucket: bucket, CopySource: copySource(bucket, oldKey), Key: newKey,
-          }));
-          copiedKeys.push(newKey);
+      if (usernameAuthAccount && !admin) {
+        return json(503, { error: "Username login is not configured for this account." });
+      }
+
+      const { error: usernameError } = await supabase.from("profiles")
+        .update({ username: newUsername }).eq("id", userId);
+      if (usernameError) {
+        if (usernameError.code === "23505") {
+          return json(409, { error: "That username is already taken." });
         }
+        throw usernameError;
+      }
 
-        const { error: usernameError } = await supabase.from("profiles")
-          .update({ username: newUsername }).eq("id", userId);
-        if (usernameError) throw usernameError;
-
-        const { error: prefixError } = await supabase.rpc("coolanas_update_storage_prefix", {
-          p_old_prefix: prefix, p_new_prefix: newPrefix,
+      // Keep the existing B2 storage prefix unchanged. All file records and
+      // account data continue to point to the same objects; renaming no longer
+      // copies hundreds of megabytes or consumes B2 download bandwidth.
+      if (usernameAuthAccount && admin) {
+        const { error: authUpdateError } = await admin.auth.admin.updateUserById(userId, {
+          email: await usernameAuthEmail(newUsername),
+          email_confirm: true,
+          user_metadata: { ...user.user_metadata, username: newUsername },
         });
-        if (prefixError) throw prefixError;
-        databaseUpdated = true;
-
-        // Username-password accounts use a deterministic synthetic Auth email.
-        // Move it with the public username so the new username remains the login.
-        if (usernameAuthAccount) {
-          if (!admin) throw new Error("Username login is not configured for this account.");
-          const { error: authUpdateError } = await admin.auth.admin.updateUserById(userId, {
-            email: await usernameAuthEmail(newUsername),
-            email_confirm: true,
-            user_metadata: { ...user.user_metadata, username: newUsername },
-          });
-          if (authUpdateError) throw authUpdateError;
-          authEmailUpdated = true;
+        if (authUpdateError) {
+          await supabase.from("profiles").update({ username }).eq("id", userId);
+          throw authUpdateError;
         }
-      } catch (error) {
-        // Restore Auth identity, database paths, and username before removing copied objects.
-        if (authEmailUpdated && admin) {
-          await admin.auth.admin.updateUserById(userId, {
-            email: oldAuthEmail,
-            email_confirm: true,
-            user_metadata: user.user_metadata,
-          });
-        }
-        if (databaseUpdated) {
-          await supabase.rpc("coolanas_update_storage_prefix", {
-            p_old_prefix: newPrefix, p_new_prefix: prefix,
-          });
-        }
-        await supabase.from("profiles").update({ username }).eq("id", userId);
-        for (let offset = 0; offset < copiedKeys.length; offset += 1000) {
-          const batch = copiedKeys.slice(offset, offset + 1000);
-          if (batch.length) await s3.send(new DeleteObjectsCommand({
-            Bucket: bucket, Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-          }));
-        }
-        throw error;
       }
 
-      // Database paths now point at the new prefix. Old-object cleanup is best-effort:
-      // a cleanup failure must not roll back the new username or delete the new copies.
-      try {
-        for (let offset = 0; offset < oldObjects.length; offset += 1000) {
-          const batch = oldObjects.slice(offset, offset + 1000);
-          if (batch.length) await s3.send(new DeleteObjectsCommand({
-            Bucket: bucket, Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-          }));
-        }
-      } catch (cleanupError) {
-        console.error("Old username storage cleanup failed:", cleanupError);
-      }
       return json(200, { success: true, username: newUsername });
     }
 
