@@ -3434,3 +3434,47 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
 .noise-picker .nature-heading{margin-top:5px;padding-top:9px;border-top:1px solid rgba(128,128,128,.22)}
 .noise-picker button{opacity:1;transform:none}
 .noise-picker.is-open button{animation:noise-option-pop .34s cubic-bezier(.2,.85,.25,1.25) forwards}
+
+
+/* Place Noise and Nature choices side by side in the sound picker. */
+.noise-picker{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(132px,1fr))!important;
+  align-items:start!important;
+  column-gap:12px!important;
+  row-gap:8px!important;
+  width:max-content!important;
+  max-width:calc(100vw - 20px)!important;
+  padding:10px!important;
+  border:1px solid rgba(128,128,128,.18)!important;
+  border-radius:14px!important;
+  background:var(--noise-option-bg,#fff)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.14)!important;
+}
+.noise-picker-heading{
+  grid-row:1!important;
+  padding:3px 4px 5px!important;
+}
+.noise-picker-heading:first-child{grid-column:1!important}
+.noise-picker .nature-heading{
+  grid-column:2!important;
+  grid-row:1!important;
+  margin:0!important;
+  padding:3px 4px 5px!important;
+  border:0!important;
+}
+.noise-picker button[data-sound="brown"],
+.noise-picker button[data-sound="pink"],
+.noise-picker button[data-sound="white"]{grid-column:1!important}
+.noise-picker button[data-sound="forest"],
+.noise-picker button[data-sound="rain"],
+.noise-picker button[data-sound="river"],
+.noise-picker button[data-sound="fire"]{grid-column:2!important}
+.noise-picker button{
+  width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:360px){
+  .noise-picker{grid-template-columns:repeat(2,minmax(112px,1fr))!important;column-gap:6px!important;padding:7px!important}
+}
