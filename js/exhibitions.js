@@ -331,45 +331,11 @@ async function refreshShopBackend({force = false} = {}) {
 /* Restored Shop catalogue and connected publishing flow. */
 let shopCatalogListings = [];
 let activeShopFilter = null;
-const SHOP_CATALOG_CACHE_KEY = "coolanas:mart:public-catalog:v1";
-function readShopCatalogCache() {
-  try {
-    const raw = localStorage.getItem(SHOP_CATALOG_CACHE_KEY);
-    if (!raw) return null;
-    const cached = JSON.parse(raw);
-    if (!cached || !Array.isArray(cached.listings)) return null;
-    return cached;
-  } catch { return null; }
-}
-function writeShopCatalogCache(listings) {
-  try {
-    // Ownership is session-specific: never persist it between accounts.
-    const safeListings = listings
-      .filter(listing => !listing.accessRequired)
-      .map(({isOwner, ...listing}) => ({...listing, isOwner:false}));
-    localStorage.setItem(SHOP_CATALOG_CACHE_KEY, JSON.stringify({
-      version:1,
-      savedAt:Date.now(),
-      listings:safeListings
-    }));
-  } catch (error) {
-    console.warn("Could not cache Mart catalogue:", error?.message || error);
-  }
-}
-function hydrateShopCatalogFromCache() {
-  if (shopCatalogListings.length) return true;
-  const cached = readShopCatalogCache();
-  if (!cached?.listings?.length) return false;
-  shopCatalogListings = cached.listings.map(listing => ({...listing, isOwner:false}));
-  renderShopCatalog();
-  return true;
-}
-function getMartCatalogCursor() {
-  return shopCatalogListings.reduce((latest, listing) => {
-    const value = Date.parse(listing.createdAt || "");
-    return Number.isFinite(value) && value > latest ? value : latest;
-  }, 0);
-}
+// The public catalogue is fetched as an authoritative snapshot. Do not
+// hydrate it from browser storage: cached entries can outlive a deleted or
+// newly-private publication and can be shared by different signed-in accounts.
+try { localStorage.removeItem("coolanas:mart:public-catalog:v1"); } catch {}
+
 const shopSearchInput = document.getElementById("shop-search");
 const shopListings = document.getElementById("shop-listings");
 
@@ -892,20 +858,16 @@ async function loadListingFiles(listing,container,feedback,accessCode){
 
 async function refreshShopCatalog() {
   if (!shopListings) return;
-  const hasCachedListings = hydrateShopCatalogFromCache();
   shopListings.setAttribute("aria-busy", "true");
-  if (!hasCachedListings && !shopCatalogListings.length) {
-    shopListings.replaceChildren(shopEmptyState("Loading Mart", "Fetching published bucket listings…"));
-  }
+  shopListings.replaceChildren(shopEmptyState("Loading Mart", "Fetching published bucket listings…"));
   try {
     const {data: sessionData} = await supabase.auth.getSession();
     const catalogHeaders = sessionData?.session?.access_token
       ? {Authorization: "Bearer " + sessionData.session.access_token}
       : {};
-    const cursor = getMartCatalogCursor();
     const [{data, error}, {data: directoryData}] = await Promise.all([
       supabase.functions.invoke(shopFunction, {
-        body: {action: "catalog", ...(cursor ? {since: new Date(cursor).toISOString()} : {})},
+        body: {action: "catalog"},
         headers: catalogHeaders
       }),
       supabase.functions.invoke(filesFunction, {
@@ -925,25 +887,20 @@ async function refreshShopCatalog() {
       ...listing,
       ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
     }));
-    const existingById = new Map(shopCatalogListings.map(listing => [listing.id, listing]));
-    for (const listing of incoming) {
-      existingById.set(listing.id, {...existingById.get(listing.id), ...listing});
-    }
-    // Refresh signed profile-photo URLs for cached listings too; they expire.
+    // Replace the previous catalogue rather than merging it. Publications
+    // deleted or made private since the last visit must disappear immediately.
     const ownedIds = new Set(Array.isArray(data?.ownedPublicationIds) ? data.ownedPublicationIds : []);
-    shopCatalogListings = [...existingById.values()].map(listing => ({
+    shopCatalogListings = incoming.map(listing => ({
       ...listing,
-      isOwner: ownedIds.has(listing.id) || Boolean(listing.isOwner),
+      isOwner: ownedIds.has(listing.id),
       ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").trim().toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
     })).sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
-    writeShopCatalogCache(shopCatalogListings);
     renderShopCatalog();
   } catch (error) {
-    if (!shopCatalogListings.length) {
-      shopListings.replaceChildren(shopEmptyState("Mart couldn't load", error.message || "Try again in a moment."));
-    } else {
-      console.warn("Mart refresh failed; keeping cached listings:", error.message || error);
-    }
+    // Never keep potentially stale catalogue entries visible after a failed
+    // authoritative refresh.
+    shopCatalogListings = [];
+    shopListings.replaceChildren(shopEmptyState("Mart couldn't load", error.message || "Try again in a moment."));
   } finally {
     shopListings.setAttribute("aria-busy", "false");
   }
