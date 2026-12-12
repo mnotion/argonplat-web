@@ -924,3 +924,5 @@ html.dark-mode .settings-planner-save-status {
 html.dark-mode .secondary:hover {
   background:#3a3a3a;
 }
+
+html.settings-cache-ready .argon-sync-screen { display:none!important; }
