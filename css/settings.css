@@ -875,3 +875,52 @@ html.dark-mode .tier-dropdown-option {color:#eee;border-color:#3b3b3b}
 html.dark-mode .tier-dropdown-option:hover {background:#303030}
 html.dark-mode .tier-dropdown-option.selected {background:#303e58;color:#dce7ff}
 html.dark-mode .tier-select-status {color:#aaa}
+
+
+/* Complete dark palette for Settings, including nested account and planner controls. */
+html.dark-mode .account-preferences-group,
+html.dark-mode .profile-settings-panel,
+html.dark-mode .tier-dropdown-options,
+html.dark-mode .settings-planner-save-area {
+  background:#242424;
+  border-color:#3c3c3c;
+  color:#eee;
+}
+html.dark-mode .account-preference-row,
+html.dark-mode .profile-settings-accordion>summary,
+html.dark-mode .tier-dropdown-option {
+  color:#eee;
+  border-color:#3c3c3c;
+}
+html.dark-mode .account-preference-row:hover,
+html.dark-mode .tier-dropdown-option:hover {
+  background:#303640;
+}
+html.dark-mode .account-preference-value,
+html.dark-mode .account-preference-chevron,
+html.dark-mode .tier-select-status {
+  color:#a5adba;
+}
+html.dark-mode .tier-dropdown-option.selected {
+  background:#263b57;
+  color:#b8d4ff;
+}
+html.dark-mode .username-form input,
+html.dark-mode .settings-session-duration input,
+html.dark-mode .settings-session-duration select,
+html.dark-mode .settings-daily-heading input,
+html.dark-mode .settings-daily-heading select,
+html.dark-mode .profile-settings-panel input:not([type=file]) {
+  color-scheme:dark;
+}
+html.dark-mode .settings-planner-save-area {
+  background:linear-gradient(125deg,#202a38 0%,#242d3b 48%,#302a20 100%);
+  border-color:#3c4655;
+  box-shadow:0 10px 34px rgba(0,0,0,.22);
+}
+html.dark-mode .settings-planner-save-status {
+  color:#a5adba;
+}
+html.dark-mode .secondary:hover {
+  background:#3a3a3a;
+}
