@@ -3652,7 +3652,7 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 
 /* Streak card: monochrome base with milestone colour progression */
 .study-streak-card {
-  position:fixed; z-index:12; top:50%; left:clamp(24px,5vw,76px);
+  position:fixed; z-index:12; top:50%; left:clamp(18px,2vw,32px);
   transform:translateY(-50%); width:286px; min-height:210px; overflow:hidden;
   box-sizing:border-box; border:1px solid rgba(255,255,255,.16); border-radius:22px;
   padding:17px; background:linear-gradient(145deg,#55585d 0%,#25272b 100%);
