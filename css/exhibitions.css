@@ -5453,3 +5453,34 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
 html.dark-mode .forked-bucket-card { background:#262626!important; }
 html.dark-mode .forked-bucket-artwork { background:#303b35; }
 html.dark-mode .forked-bucket-owner { color:#aeb4ba; }
+
+
+/* Forked card: compact red icon-only remove control, with no extra hit-area padding. */
+.bucket-forked-section .forked-bucket-remove,
+.bucket-forked-section .forked-bucket-remove:hover,
+.bucket-forked-section .forked-bucket-remove:focus-visible {
+  position:absolute !important;
+  top:10px !important;
+  right:10px !important;
+  display:grid !important;
+  place-items:center !important;
+  width:13px !important;
+  min-width:13px !important;
+  height:13px !important;
+  min-height:13px !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:50% !important;
+  background:#dc3545 !important;
+  color:#fff !important;
+  box-shadow:none !important;
+  outline:0 !important;
+  cursor:pointer;
+}
+.bucket-forked-section .forked-bucket-remove svg {
+  display:none !important;
+}
+.bucket-forked-section .forked-bucket-remove:hover {
+  background:#bd2635 !important;
+  transform:scale(1.08);
+}
