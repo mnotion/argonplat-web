@@ -576,19 +576,20 @@ function renderShopCatalog() {
 
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
+
+      // Create the browser download target synchronously inside the click
+      // gesture, then submit the authenticated streaming request into it.
+      const frame = document.createElement("iframe");
+      const frameName = "shop-download-" + Math.random().toString(36).slice(2);
+      frame.name = frameName;
+      frame.hidden = true;
+      document.body.append(frame);
       download.disabled = true;
       card.classList.add("is-processing");
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
 
-        // Use a native form POST to stream the ZIP as an attachment. Fetch/blob
-        // buffers the entire archive and can fail on long streamed responses.
-        const frame = document.createElement("iframe");
-        const frameName = "shop-download-" + Math.random().toString(36).slice(2);
-        frame.name = frameName;
-        frame.hidden = true;
-        document.body.append(frame);
         const form = document.createElement("form");
         form.method = "POST";
         form.action = SUPABASE_URL + "/functions/v1/" + shopFunction;
@@ -610,14 +611,15 @@ function renderShopCatalog() {
         document.body.append(form);
         form.submit();
         form.remove();
-        window.setTimeout(() => frame.remove(), 120000);
+        window.setTimeout(() => frame.remove(), 10 * 60 * 1000);
       } catch (error) {
+        frame.remove();
         showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
         download.disabled = false;
         card.classList.remove("is-processing");
       }
-    });
+    });;
 
         fork.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
