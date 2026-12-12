@@ -3131,40 +3131,23 @@ body.timer-paused .study-stopwatch-time {
 
 /* From Uiverse.io by 20essentials - https://uiverse.io/20essentials/grumpy-squid-37
    MIT License, Copyright (c) 20essentials (Dominic) */
-/* Dashboard-only, namespaced adaptation of the animated radial tooltip menu. */
+/* Compact dashboard-only adaptation; anchored to the viewport corner. */
 .menu-tooltip-20 {
-  --toggle-color:#fff;
-  position:fixed;
-  z-index:60;
-  right:10px;
-  bottom:10px;
-  width:160px;
-  height:160px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
+  position:fixed !important;
+  z-index:1000;
+  right:14px !important;
+  bottom:14px !important;
+  left:auto !important;
+  top:auto !important;
+  width:44px;
+  height:44px;
+  margin:0;
+  padding:0;
+  display:block;
   font-size:16px;
   -webkit-tap-highlight-color:transparent;
   user-select:none;
 }
-.menu-tooltip-20-toggle {
-  position:absolute;
-  z-index:999;
-  width:60px;
-  height:60px;
-  border:1px solid rgba(0,0,0,.12);
-  border-radius:50%;
-  background:var(--toggle-color);
-  color:#252525;
-  text-align:center;
-  line-height:56px;
-  font-size:2em;
-  font-weight:300;
-  cursor:pointer;
-  box-shadow:0 1px 3px rgba(0,0,0,.10);
-  transition:transform 1.2s ease-in-out;
-}
-.menu-tooltip-20-toggle::before {content:none;}
 #menu-tooltip-20-toggle {
   position:absolute;
   width:1px;
@@ -3172,39 +3155,72 @@ body.timer-paused .study-stopwatch-time {
   opacity:0;
   pointer-events:none;
 }
-#menu-tooltip-20-toggle:checked + .menu-tooltip-20-toggle {transform:rotate(315deg);}
-#menu-tooltip-20-toggle:checked ~ .menu-tooltip-20-circle-box {
-  transform:rotate(calc(360deg / 8 * var(--i))) translateX(55px);
-}
-.menu-tooltip-20-circle-box {
+.menu-tooltip-20-toggle {
   position:absolute;
-  left:0;
-  list-style:none;
-  transform-origin:80px 25px;
-  transform:translateX(55px);
-  transition:transform .5s;
-  transition-delay:calc(.1s * var(--i));
-}
-.menu-tooltip-20-anchor {
-  position:relative;
-  width:50px;
-  height:50px;
+  inset:0;
+  z-index:5;
   display:flex;
   align-items:center;
   justify-content:center;
-  border:1px solid rgba(0,0,0,.10);
+  width:44px;
+  height:44px;
+  margin:0;
+  padding:0 0 3px;
+  border:1px solid rgba(0,0,0,.14);
+  border-radius:50%;
+  background:#fff;
+  color:#222;
+  font:300 27px/1 system-ui,sans-serif;
+  cursor:pointer;
+  box-shadow:0 1px 3px rgba(0,0,0,.08);
+  transition:transform .28s ease,background .2s ease;
+}
+#menu-tooltip-20-toggle:checked + .menu-tooltip-20-toggle {transform:rotate(45deg);}
+.menu-tooltip-20-circle-box {
+  position:absolute;
+  top:0;
+  left:0;
+  width:38px;
+  height:38px;
+  margin:3px;
+  padding:0;
+  list-style:none;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transform:translate(0,0) scale(.65);
+  transition:transform .24s ease,opacity .2s ease,visibility .2s;
+  transition-delay:0s;
+}
+#menu-tooltip-20-toggle:checked ~ .menu-tooltip-20-circle-box {
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transform:translate(var(--menu-x),var(--menu-y)) scale(1);
+}
+.menu-tooltip-20-circle-box:nth-of-type(1) {--menu-x:-49px;--menu-y:-49px;transition-delay:.02s;}
+.menu-tooltip-20-circle-box:nth-of-type(2) {--menu-x:0px;--menu-y:-56px;transition-delay:.06s;}
+.menu-tooltip-20-circle-box:nth-of-type(3) {--menu-x:-56px;--menu-y:0px;transition-delay:.1s;}
+.menu-tooltip-20-anchor {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:38px;
+  height:38px;
+  border:1px solid rgba(0,0,0,.12);
   border-radius:50%;
   color:#171717;
   text-decoration:none;
-  box-shadow:0 1px 3px rgba(0,0,0,.10);
-  transform:rotate(calc(360deg / -8 * var(--i)));
+  box-shadow:0 1px 3px rgba(0,0,0,.08);
 }
 .menu-tooltip-20-circle-box:nth-of-type(1) .menu-tooltip-20-anchor {background:#ffd54a;}
 .menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor {background:#1ed760;}
 .menu-tooltip-20-circle-box:nth-of-type(3) .menu-tooltip-20-anchor {background:#d9b5ff;}
 .menu-tooltip-20-anchor svg {
-  width:25px;
-  height:25px;
+  display:block;
+  width:20px;
+  height:20px;
   fill:none;
   stroke:currentColor;
   stroke-width:1.8;
@@ -3216,12 +3232,12 @@ body.timer-paused .study-stopwatch-time {
 .menu-tooltip-20-anchor::after {
   content:attr(data-tooltip);
   position:absolute;
-  right:calc(100% + 10px);
+  right:calc(100% + 8px);
   top:50%;
-  transform:translate(5px,-50%);
-  padding:7px 10px;
-  border:1px solid rgba(0,0,0,.10);
-  border-radius:8px;
+  transform:translate(4px,-50%);
+  padding:6px 9px;
+  border:1px solid rgba(0,0,0,.1);
+  border-radius:7px;
   background:#242424;
   color:#fff;
   font:600 12px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;
@@ -3229,7 +3245,7 @@ body.timer-paused .study-stopwatch-time {
   opacity:0;
   visibility:hidden;
   pointer-events:none;
-  transition:opacity .18s ease,transform .18s ease,visibility .18s;
+  transition:opacity .16s ease,transform .16s ease,visibility .16s;
 }
 .menu-tooltip-20-anchor:hover::after,
 .menu-tooltip-20-anchor:focus-visible::after {
@@ -3238,14 +3254,14 @@ body.timer-paused .study-stopwatch-time {
   transform:translate(0,-50%);
 }
 .menu-tooltip-20-anchor:focus-visible,
-.menu-tooltip-20-toggle:focus-visible {outline:2px solid #477fe8;outline-offset:4px;}
+.menu-tooltip-20-toggle:focus-visible {outline:2px solid #477fe8;outline-offset:3px;}
 html.dark-mode .menu-tooltip-20-toggle {
   background:#292d35;
   color:#f4f5f7;
   border-color:rgba(255,255,255,.16);
 }
 @media(max-width:620px) {
-  .menu-tooltip-20 {right:8px;bottom:8px;transform:scale(.88);transform-origin:bottom right;}
+  .menu-tooltip-20 {right:10px !important;bottom:10px !important;}
 }
 @media(prefers-reduced-motion:reduce) {
   .menu-tooltip-20-toggle,.menu-tooltip-20-circle-box,.menu-tooltip-20-anchor::after {transition:none!important;}
