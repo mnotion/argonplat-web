@@ -2068,6 +2068,7 @@ const feedbackModal = document.getElementById("feedback-modal");
 const feedbackChoiceStep = document.getElementById("feedback-choice-step");
 const feedbackForm = document.getElementById("feedback-form");
 const feedbackMessage = document.getElementById("feedback-message");
+const feedbackDisplayName = document.getElementById("feedback-display-name");
 const feedbackImagePreviews = document.getElementById("feedback-image-previews");
 const feedbackImageFiles = [];
 const feedbackPrompt = document.getElementById("feedback-prompt");
@@ -2080,6 +2081,7 @@ function closeFeedbackModal() {
   feedbackForm.hidden = true;
   feedbackForm.reset();
   feedbackMessage.textContent = "";
+  feedbackDisplayName.value = "";
   feedbackImageFiles.splice(0).forEach(item => URL.revokeObjectURL(item.previewUrl));
   feedbackImagePreviews.replaceChildren();
   feedbackMessage.contentEditable = "true";
@@ -2188,6 +2190,7 @@ feedbackForm.addEventListener("submit", async event => {
     const {error} = await supabase.from("dashboard_feedback").insert({
       category:selectedFeedbackCategory,
       message,
+      display_name:feedbackDisplayName.value.trim() || null,
       attachments:attachmentPaths
     });
     if (error) throw error;
@@ -2199,6 +2202,87 @@ feedbackForm.addEventListener("submit", async event => {
     feedbackStatus.textContent = error.message || "Could not send feedback. Please try again.";
     feedbackSubmit.disabled = false;
   }
+});
+
+
+/* Public bulletin: all users can read feedback and future developer announcements. */
+const bulletinModal = document.getElementById("bulletin-modal");
+const bulletinList = document.getElementById("bulletin-list");
+function closeBulletin() { bulletinModal.hidden = true; }
+async function loadBulletin() {
+  bulletinList.replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "bulletin-loading";
+  loading.textContent = "Loading messages…";
+  bulletinList.append(loading);
+  try {
+    const {data, error} = await supabase.from("dashboard_feedback")
+      .select("id,category,message,display_name,created_at,attachments")
+      .order("created_at", {ascending:false}).limit(100);
+    if (error) throw error;
+    bulletinList.replaceChildren();
+    if (!data?.length) {
+      const empty = document.createElement("p");
+      empty.className = "bulletin-loading";
+      empty.textContent = "No messages yet.";
+      bulletinList.append(empty);
+      return;
+    }
+    for (const item of data) {
+      const type = item.category === "criticism" ? "criticism"
+        : item.category === "bug_report" ? "bug" : "developer";
+      const card = document.createElement("article");
+      card.className = "bulletin-entry bulletin-entry-" + type;
+      const header = document.createElement("div");
+      header.className = "bulletin-entry-header";
+      const label = document.createElement("span");
+      label.className = "bulletin-entry-type";
+      label.textContent = type === "criticism" ? "Criticism" : type === "bug" ? "Bug report" : "Developer";
+      const meta = document.createElement("span");
+      meta.className = "bulletin-entry-meta";
+      const date = new Date(item.created_at);
+      meta.textContent = (item.display_name || "Anonymous") + " · " +
+        (Number.isNaN(date.getTime()) ? "" : date.toLocaleString());
+      header.append(label, meta);
+      const body = document.createElement("p");
+      body.className = "bulletin-entry-message";
+      body.textContent = item.message;
+      card.append(header, body);
+      if (Array.isArray(item.attachments) && item.attachments.length) {
+        const images = document.createElement("div");
+        images.className = "bulletin-entry-images";
+        const {data:urls, error:urlError} = await supabase.storage.from("feedback-attachments")
+          .createSignedUrls(item.attachments, 3600);
+        if (!urlError) for (const file of urls || []) {
+          if (!file.signedUrl) continue;
+          const image = document.createElement("img");
+          image.src = file.signedUrl;
+          image.alt = "Message attachment";
+          image.loading = "lazy";
+          images.append(image);
+        }
+        if (images.childElementCount) card.append(images);
+      }
+      bulletinList.append(card);
+    }
+  } catch (error) {
+    bulletinList.replaceChildren();
+    const failed = document.createElement("p");
+    failed.className = "bulletin-loading";
+    failed.textContent = error.message || "Could not load the bulletin.";
+    bulletinList.append(failed);
+  }
+}
+document.getElementById("open-bulletin-button").addEventListener("click", async event => {
+  event.preventDefault();
+  bulletinModal.hidden = false;
+  await loadBulletin();
+});
+bulletinModal.addEventListener("click", event => {
+  if (event.target.closest("[data-bulletin-close]")) closeBulletin();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !bulletinModal.hidden) closeBulletin();
 });
 
 let activeAccountId = null, activeSession = null;
