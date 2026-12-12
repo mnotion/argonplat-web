@@ -21,6 +21,7 @@ for (const option of tierDropdown.querySelectorAll("[data-tier]")) {
       if (error) throw error;
       selectedTier = tier;
       tierValue.textContent = tier;
+      saveProfileSettingsCache();
       for (const button of tierDropdown.querySelectorAll("[data-tier]")) {
         button.classList.toggle("selected", button.dataset.tier === tier);
         button.setAttribute("aria-pressed", String(button.dataset.tier === tier));
@@ -111,6 +112,7 @@ async function refreshPicture() {
   const result = await profileAction("profile_picture_get");
   hasCustomPicture = Boolean(result.exists && result.url);
   showPicture(hasCustomPicture ? result.url : googleAvatar);
+  saveProfileSettingsCache();
 }
 async function convertPicture(file) {
   if (file.size > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB.");
@@ -168,6 +170,7 @@ $("remove-picture").addEventListener("click", async () => {
     await profileAction("profile_picture_delete");
     hasCustomPicture = false;
     showPicture(googleAvatar);
+    saveProfileSettingsCache();
     setStatus("account-status", "Profile picture removed.", "success");
   } catch (error) {
     setStatus("account-status", error.message || "Could not remove profile picture.", "error");
@@ -192,6 +195,7 @@ $("username-form").addEventListener("submit", async (event) => {
     $("username").value = result.username;
     // Refresh Auth metadata/email after a username-password account changes its login name.
     await supabase.auth.refreshSession();
+    saveProfileSettingsCache();
     setStatus("username-status", "Username updated.", "success");
   } catch (error) {
     const message = error.message || "Could not update username.";
@@ -211,6 +215,19 @@ if (sessionError || !session?.user) {
 user = session.user;
 googleAvatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
 const settingsCacheKey = "coolanas-settings-profile-v1:" + user.id;
+function saveProfileSettingsCache() {
+  if (!user) return;
+  try {
+    localStorage.setItem(settingsCacheKey, JSON.stringify({
+      userId: user.id,
+      username: $("username").value || "",
+      tier: selectedTier,
+      pictureUrl: hasCustomPicture ? $("profile-picture").src : ""
+    }));
+  } catch (error) {
+    console.warn("Could not cache settings profile:", error);
+  }
+}
 let cachedProfile = null;
 try {
   cachedProfile = JSON.parse(localStorage.getItem(settingsCacheKey) || "null");
