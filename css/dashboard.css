@@ -3532,3 +3532,12 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
 .noise-picker.is-closing button{animation:noise-option-close .18s ease-in forwards!important}
 @keyframes noise-picker-close{to{opacity:0;transform:translateY(10px) scale(.97)}}
 @keyframes noise-option-close{to{opacity:0;transform:translateY(8px) scale(.96)}}
+
+
+/* Use title case for the two sound-menu section headings. */
+.noise-picker-heading{
+  text-transform:none!important;
+  letter-spacing:.08em!important;
+  font-size:11px!important;
+  font-weight:700!important;
+}
