@@ -497,8 +497,8 @@ function renderShopCatalog() {
   const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
   let listings = [...shopCatalogListings];
   if (activeShopFilter === "mine") listings = listings.filter(item => item.isOwner === true);
-  else if (activeShopFilter === "free") listings = listings.filter(item => !item.accessRequired);
-  else if (activeShopFilter === "protected") listings = listings.filter(item => item.accessRequired === true);
+  else if (activeShopFilter === "free") listings = listings.filter(item => item.passwordProtected !== true);
+  else if (activeShopFilter === "protected") listings = listings.filter(item => item.passwordProtected === true);
   if (query) listings = listings.filter(item => [item.bucketName,item.ownerUsername,item.ownerUit,item.bID].some(value => String(value || "").toLocaleLowerCase().includes(query)));
   shopListings.replaceChildren();
   if (!listings.length) {
