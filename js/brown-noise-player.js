@@ -41,18 +41,34 @@
   function positionPicker(){
     const rect=icon.getBoundingClientRect();
     const width=Math.min(300,window.innerWidth-24);
-    const height=190;
     picker.style.width=width+"px";
     picker.style.left=Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width))+"px";
-    picker.style.top=Math.max(12,Math.min(window.innerHeight-height-12,rect.top-height-10))+"px";
-    picker.style.maxHeight=Math.max(140,window.innerHeight-24)+"px";
+    picker.style.top="12px";
+    picker.style.maxHeight="calc(100vh - 24px)";
+    const wasHidden=picker.hidden;
+    picker.hidden=false;
+    picker.style.visibility="hidden";
+    const menuHeight=picker.getBoundingClientRect().height;
+    picker.style.top=Math.max(12,rect.top-menuHeight-12)+"px";
+    picker.style.visibility="";
+    if(wasHidden)picker.hidden=true;
   }
-  function closePicker(){picker.classList.remove("is-open");picker.hidden=true;icon.setAttribute("aria-expanded","false");}
+  function closePicker(){
+    if(picker.hidden||picker.classList.contains("is-closing"))return;
+    picker.classList.remove("is-open");
+    picker.classList.add("is-closing");
+    icon.setAttribute("aria-expanded","false");
+  }
+  picker.addEventListener("animationend",event=>{
+    if(event.target!==picker||event.animationName!=="noise-picker-close")return;
+    picker.hidden=true;
+    picker.classList.remove("is-closing");
+  });
   icon.setAttribute("aria-haspopup","true");icon.setAttribute("aria-expanded","false");
   icon.addEventListener("click",event=>{
     event.preventDefault();
     if(!picker.hidden){closePicker();return;}
-    positionPicker();picker.hidden=false;picker.classList.remove("is-open");
+    picker.classList.remove("is-closing");positionPicker();picker.hidden=false;picker.classList.remove("is-open");
     void picker.offsetWidth;picker.classList.add("is-open");icon.setAttribute("aria-expanded","true");
   });
   picker.addEventListener("click",event=>{
