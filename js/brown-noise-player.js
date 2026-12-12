@@ -28,24 +28,29 @@
   function stopSource(){if(source){try{source.stop()}catch{}source.disconnect();source=null;}playing=false;}
   function youtubeCommand(func,args=[]){if(youtubeFrame?.contentWindow)youtubeFrame.contentWindow.postMessage(JSON.stringify({event:"command",func,args}),"*");}
   function stopYoutube(){const wrap=document.getElementById("noise-youtube-wrap");if(youtubeFrame){youtubeFrame.src="about:blank";youtubeFrame.remove();youtubeFrame=null;}wrap.hidden=true;}
-  function startYoutube(){
+  const youtubeSources={
+    brown:{id:"SyF5Hpwo3WA",start:10,label:"Brown noise"},
+    pink:{id:"bIjlfqPDTjY",start:15,label:"Pink noise"},
+    white:{id:"HiolzmflGEU",start:0,label:"White noise"}
+  };
+  function startYoutube(type){
     stopSource();if(context&&context.state==="running")context.suspend();
     const wrap=document.getElementById("noise-youtube-wrap");wrap.hidden=false;
-    if(!youtubeFrame){
-      youtubeFrame=document.createElement("iframe");
-      youtubeFrame.title="Brown noise YouTube video";
-      youtubeFrame.allow="autoplay; encrypted-media; picture-in-picture";
-      youtubeFrame.referrerPolicy="strict-origin-when-cross-origin";
-      youtubeFrame.src="https://www.youtube-nocookie.com/embed/SyF5Hpwo3WA?start=10&autoplay=1&controls=1&playsinline=1&enablejsapi=1";
-      wrap.replaceChildren(youtubeFrame);
-    }else youtubeCommand("playVideo");
-    title.textContent="Brown noise";playing=true;
-    toggle.textContent="Ⅱ";toggle.setAttribute("aria-label","Pause brown noise");
+    if(youtubeFrame){youtubeFrame.remove();youtubeFrame=null;}
+    const sourceInfo=youtubeSources[type];
+    youtubeFrame=document.createElement("iframe");
+    youtubeFrame.title=sourceInfo.label+" YouTube video";
+    youtubeFrame.allow="autoplay; encrypted-media; picture-in-picture";
+    youtubeFrame.referrerPolicy="strict-origin-when-cross-origin";
+    youtubeFrame.src="https://www.youtube-nocookie.com/embed/"+sourceInfo.id+"?start="+sourceInfo.start+"&autoplay=1&controls=1&playsinline=1&enablejsapi=1";
+    wrap.replaceChildren(youtubeFrame);
+    title.textContent=sourceInfo.label;playing=true;
+    toggle.textContent="Ⅱ";toggle.setAttribute("aria-label","Pause "+sourceInfo.label.toLowerCase());
     status.textContent="Playing from YouTube";
   }
   async function play(type){
     currentNoise=type;
-    if(type==="brown"){startYoutube();player.hidden=false;document.body.classList.add("brown-player-open");return;}
+    if(youtubeSources[type]){startYoutube(type);player.hidden=false;document.body.classList.add("brown-player-open");return;}
     stopYoutube();
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
     if(!AudioCtx){status.textContent="Audio isn't supported in this browser";return;}
@@ -56,7 +61,7 @@
     playing=true;toggle.textContent="Ⅱ";toggle.setAttribute("aria-label","Pause noise");status.textContent="Playing continuously";
     player.hidden=false;document.body.classList.add("brown-player-open");
   }
-  async function pause(){if(currentNoise==="brown"&&youtubeFrame){youtubeCommand("pauseVideo");}else if(context&&context.state==="running"){await context.suspend();}playing=false;toggle.textContent="▶";toggle.setAttribute("aria-label","Play noise");status.textContent="Paused";}
+  async function pause(){if(youtubeFrame){youtubeCommand("pauseVideo");}else if(context&&context.state==="running"){await context.suspend();}playing=false;toggle.textContent="▶";toggle.setAttribute("aria-label","Play noise");status.textContent="Paused";}
   function positionPicker(){
     const rect=icon.getBoundingClientRect();
     picker.style.left=Math.max(8,Math.min(window.innerWidth-156,rect.left+rect.width/2-72))+"px";
@@ -69,6 +74,6 @@
   document.addEventListener("click",event=>{if(!picker.hidden&&!picker.contains(event.target)&&!icon.contains(event.target))closePicker();});
   window.addEventListener("resize",()=>{if(!picker.hidden)positionPicker();});
   toggle.addEventListener("click",async()=>{try{if(playing)await pause();else await play(currentNoise)}catch{status.textContent="Couldn't start audio";}});
-  volume.addEventListener("input",()=>{if(currentNoise==="brown"&&youtubeFrame)youtubeCommand("setVolume",[Math.round(Number(volume.value)*100)]);else if(gain)gain.gain.setTargetAtTime(Number(volume.value),context.currentTime,.02);});
+  volume.addEventListener("input",()=>{if(youtubeFrame)youtubeCommand("setVolume",[Math.round(Number(volume.value)*100)]);else if(gain)gain.gain.setTargetAtTime(Number(volume.value),context.currentTime,.02);});
   document.getElementById("brown-player-close").addEventListener("click",()=>{stopSource();stopYoutube();if(context)context.suspend();player.hidden=true;document.body.classList.remove("brown-player-open");});
 })();
