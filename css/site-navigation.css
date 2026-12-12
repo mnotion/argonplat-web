@@ -84,14 +84,21 @@
   inset:auto;
   z-index:90;
   flex:none;
-  background:transparent !important;
-  border-color:transparent !important;
-  box-shadow:none !important;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  min-height:42px;
+  padding:0 !important;
+  border:1px solid rgba(0,0,0,.1) !important;
+  border-radius:50% !important;
+  background:rgba(255,255,255,.92) !important;
+  box-shadow:0 2px 9px rgba(0,0,0,.1) !important;
   outline:0;
 }
 .site-topbar-actions .mail-button:hover,.site-topbar-actions .profile-button:hover {
-  background:transparent !important;
-  box-shadow:none !important;
+  background:rgba(245,247,250,.98) !important;
+  border-color:rgba(0,0,0,.14) !important;
+  box-shadow:0 3px 11px rgba(0,0,0,.13) !important;
 }
 .site-topbar-actions.global-top-controls { position:static; }
 html.dark-mode .site-topbar {
