@@ -4135,3 +4135,45 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 .task-list-card.is-collapsed .task-add-row { display:flex!important; }
 .task-list-card.is-collapsed .task-items { display:grid!important; }
 .study-streak-card.is-collapsed .study-streak-week { display:grid!important; }
+
+
+/* Final collapsed-state override: prevent the flame/face art from leaking out. */
+.study-streak-card.is-collapsed {
+  width:58px!important;
+  min-width:58px!important;
+  height:58px!important;
+  min-height:58px!important;
+  padding:5px!important;
+  overflow:hidden!important;
+}
+.study-streak-card.is-collapsed .study-streak-copy,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks,
+.study-streak-card.is-collapsed .streak-panel-title {
+  display:none!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+.study-streak-card.is-collapsed .streak-panel-head {
+  display:flex!important;
+  width:100%!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  padding:0!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+.study-streak-card.is-collapsed .streak-panel-head .dashboard-panel-toggle {
+  display:flex!important;
+  width:42px!important;
+  height:42px!important;
+  min-width:42px!important;
+  min-height:42px!important;
+  margin:0!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
