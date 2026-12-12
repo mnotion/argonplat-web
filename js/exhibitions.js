@@ -503,30 +503,36 @@ function renderShopCatalog() {
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-          method:"POST",
-          headers:{
-            "Content-Type":"application/json",
-            "apikey":SUPABASE_PUBLISHABLE_KEY,
-            "Authorization":"Bearer " + session.access_token
-          },
-          body:JSON.stringify({action:"download_zip",publicationId:listing.id})
-        });
-        if (!response.ok) {
-          let message = "Could not download bucket.";
-          try { message = (await response.json()).error || message; } catch {}
-          throw new Error(message);
+
+        // Use a native form POST to stream the ZIP as an attachment. Fetch/blob
+        // buffers the entire archive and can fail on long streamed responses.
+        const frame = document.createElement("iframe");
+        const frameName = "shop-download-" + Math.random().toString(36).slice(2);
+        frame.name = frameName;
+        frame.hidden = true;
+        document.body.append(frame);
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction;
+        form.target = frameName;
+        form.enctype = "application/x-www-form-urlencoded";
+        const fields = {
+          action:"download_zip",
+          publicationId:listing.id,
+          transport:"browser-download",
+          accessToken:session.access_token
+        };
+        for (const [name,value] of Object.entries(fields)) {
+          const field = document.createElement("input");
+          field.type = "hidden";
+          field.name = name;
+          field.value = value;
+          form.append(field);
         }
-        const blob = await response.blob();
-        if (!blob.size) throw new Error("The bucket download was empty.");
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = (listing.bucketName || "bucket").replace(/[^a-z0-9._-]+/gi,"-") + ".zip";
-        document.body.append(anchor);
-        anchor.click();
-        anchor.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        document.body.append(form);
+        form.submit();
+        form.remove();
+        window.setTimeout(() => frame.remove(), 120000);
       } catch (error) {
         showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
@@ -535,7 +541,7 @@ function renderShopCatalog() {
       }
     });
 
-    fork.addEventListener("click", async () => {
+        fork.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       fork.disabled = true;
       card.classList.add("is-processing");
