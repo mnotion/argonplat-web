@@ -2503,8 +2503,11 @@ function setupExpandableDashboardPanels() {
   const streakToggle = document.getElementById("study-streak-toggle");
   const bind = (panel, toggle, label) => {
     if (!panel || !toggle) return;
-    panel.classList.add("is-collapsed");
-    toggle.setAttribute("aria-expanded", "false");
+    panel.classList.remove("is-collapsed");
+    panel.classList.add("is-expanded");
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-label", "Collapse " + label);
+    toggle.title = "Collapse " + label;
     toggle.addEventListener("click", () => {
       const expanded = panel.classList.toggle("is-expanded");
       panel.classList.toggle("is-collapsed", !expanded);
