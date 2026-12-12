@@ -4,7 +4,7 @@
   const picker=document.createElement("div");
   picker.id="noise-picker";picker.className="noise-picker";picker.hidden=true;
   picker.setAttribute("aria-label","Choose ambient sounds");
-  picker.innerHTML='<div class="noise-picker-heading">Noise</div><button type="button" data-sound="brown">Brown noise</button><button type="button" data-sound="pink">Pink noise</button><button type="button" data-sound="white">White noise</button><div class="noise-picker-heading nature-heading">Nature</div><button type="button" data-sound="forest">Forest</button><button type="button" data-sound="rain">Rain</button><button type="button" data-sound="river">River</button><button type="button" data-sound="fire">Fire</button>';
+  picker.innerHTML='<div class="noise-picker-heading nature-heading">Nature</div><div class="noise-picker-heading">Noise</div><button type="button" data-sound="forest">Forest</button><button type="button" data-sound="rain">Rain</button><button type="button" data-sound="river">River</button><button type="button" data-sound="fire">Fire</button><button type="button" data-sound="brown">Brown noise</button><button type="button" data-sound="pink">Pink noise</button><button type="button" data-sound="white">White noise</button>';
   document.body.append(picker);
   const player=document.createElement("section");
   player.id="brown-noise-player";player.className="brown-player";player.hidden=true;
@@ -40,11 +40,12 @@
   }
   function positionPicker(){
     const rect=icon.getBoundingClientRect();
-    const height=Math.min(430,window.innerHeight-24);
-    picker.style.left=Math.max(8,Math.min(window.innerWidth-172,rect.left+rect.width/2-78))+"px";
-    picker.style.top=Math.max(8,rect.top-height-12)+"px";
-    picker.style.maxHeight=height+"px";
-    picker.style.overflowY="auto";
+    const width=Math.min(300,window.innerWidth-24);
+    const height=190;
+    picker.style.width=width+"px";
+    picker.style.left=Math.max(12,Math.min(window.innerWidth-width-12,rect.right-width))+"px";
+    picker.style.top=Math.max(12,Math.min(window.innerHeight-height-12,rect.top-height-10))+"px";
+    picker.style.maxHeight=Math.max(140,window.innerHeight-24)+"px";
   }
   function closePicker(){picker.classList.remove("is-open");picker.hidden=true;icon.setAttribute("aria-expanded","false");}
   icon.setAttribute("aria-haspopup","true");icon.setAttribute("aria-expanded","false");
@@ -59,9 +60,10 @@
     if(!button)return;
     closePicker();startYoutube(button.dataset.sound);
   });
-  document.addEventListener("click",event=>{
+  document.addEventListener("pointerdown",event=>{
     if(!picker.hidden&&!picker.contains(event.target)&&!icon.contains(event.target))closePicker();
-  });
+  },true);
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!picker.hidden)closePicker();});
   window.addEventListener("resize",()=>{if(!picker.hidden)positionPicker();});
   document.getElementById("brown-player-close").addEventListener("click",()=>{
     stopYoutube();player.hidden=true;document.body.classList.remove("brown-player-open");
