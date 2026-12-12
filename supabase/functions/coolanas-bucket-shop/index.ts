@@ -214,6 +214,7 @@ Deno.serve(async (req: Request) => {
           folderColor: typeof rootBucket?.folder_color === "string" ? rootBucket.folder_color : null,
           createdAt: row.created_at, thumbnailUrl,
           isOwner: isListingOwner,
+          passwordProtected,
           accessRequired: passwordProtected && !isListingOwner,
         };
       }));
