@@ -130,17 +130,17 @@
     if (!session?.user?.id) return {};
     activeAccessToken = session.access_token;
     const nextUserId = session.user.id;
-    // Appearance is locally fixed to light. An offline dashboard must not wait
-    // for the settings module or a settings_get request to finish.
+    // Apply the account's cached appearance before any network work. This keeps
+    // Settings and every other page in the correct theme on the first paint.
+    userId = nextUserId;
+    let cachedTheme = "light";
+    try {
+      cachedTheme = localStorage.getItem("coolanas-theme:" + nextUserId) ||
+        localStorage.getItem("coolanas-theme") || "light";
+    } catch {}
+    apply(cachedTheme);
     if (!navigator.onLine || !supabase) {
-      userId = nextUserId;
       ready = true;
-      let cachedTheme = "light";
-      try {
-        cachedTheme = localStorage.getItem("coolanas-theme:" + nextUserId) ||
-          localStorage.getItem("coolanas-theme") || "light";
-      } catch {}
-      apply(cachedTheme);
       return {theme:mode, offline:true};
     }
     await clientReady;
