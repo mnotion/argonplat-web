@@ -9,9 +9,9 @@
   const player=document.createElement("section");
   player.id="brown-noise-player";player.className="brown-player";player.hidden=true;
   player.setAttribute("aria-label","Ambient noise player");
-  player.innerHTML='<div class="brown-player-title"><strong id="noise-player-title">Brown noise</strong><span id="brown-player-status">Starting…</span></div><div class="brown-player-controls"><button type="button" class="brown-player-toggle" id="brown-player-toggle" aria-label="Pause noise">Ⅱ</button></div><label class="brown-player-volume"><span>Volume</span><input id="brown-player-volume" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Noise volume"></label><button type="button" class="brown-player-close" id="brown-player-close" aria-label="Close player">×</button>';
+  player.innerHTML='<div class="brown-player-title"><strong id="noise-player-title">Brown noise</strong><span id="brown-player-status">Starting…</span></div><div id="noise-youtube-wrap" class="noise-youtube-wrap" hidden></div><div class="brown-player-controls"><button type="button" class="brown-player-toggle" id="brown-player-toggle" aria-label="Pause noise">Ⅱ</button></div><label class="brown-player-volume"><span>Volume</span><input id="brown-player-volume" type="range" min="0" max="1" step="0.01" value="0.35" aria-label="Noise volume"></label><button type="button" class="brown-player-close" id="brown-player-close" aria-label="Close player">×</button>';
   document.body.append(player);
-  let context=null,source=null,gain=null,playing=false,currentNoise="brown";
+  let context=null,source=null,gain=null,playing=false,currentNoise="brown",youtubeFrame=null;
   const status=document.getElementById("brown-player-status"),toggle=document.getElementById("brown-player-toggle"),volume=document.getElementById("brown-player-volume"),title=document.getElementById("noise-player-title");
   function makeBuffer(type){
     const rate=context.sampleRate,length=rate*5,buffer=context.createBuffer(1,length,rate),data=buffer.getChannelData(0);
@@ -26,17 +26,37 @@
     return buffer;
   }
   function stopSource(){if(source){try{source.stop()}catch{}source.disconnect();source=null;}playing=false;}
+  function youtubeCommand(func,args=[]){if(youtubeFrame?.contentWindow)youtubeFrame.contentWindow.postMessage(JSON.stringify({event:"command",func,args}),"*");}
+  function stopYoutube(){const wrap=document.getElementById("noise-youtube-wrap");if(youtubeFrame){youtubeFrame.src="about:blank";youtubeFrame.remove();youtubeFrame=null;}wrap.hidden=true;}
+  function startYoutube(){
+    stopSource();if(context&&context.state==="running")context.suspend();
+    const wrap=document.getElementById("noise-youtube-wrap");wrap.hidden=false;
+    if(!youtubeFrame){
+      youtubeFrame=document.createElement("iframe");
+      youtubeFrame.title="Brown noise YouTube video";
+      youtubeFrame.allow="autoplay; encrypted-media; picture-in-picture";
+      youtubeFrame.referrerPolicy="strict-origin-when-cross-origin";
+      youtubeFrame.src="https://www.youtube-nocookie.com/embed/SyF5Hpwo3WA?start=10&autoplay=1&controls=1&playsinline=1&enablejsapi=1";
+      wrap.replaceChildren(youtubeFrame);
+    }else youtubeCommand("playVideo");
+    title.textContent="Brown noise";playing=true;
+    toggle.textContent="Ⅱ";toggle.setAttribute("aria-label","Pause brown noise");
+    status.textContent="Playing from YouTube";
+  }
   async function play(type){
+    currentNoise=type;
+    if(type==="brown"){startYoutube();player.hidden=false;document.body.classList.add("brown-player-open");return;}
+    stopYoutube();
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
     if(!AudioCtx){status.textContent="Audio isn't supported in this browser";return;}
     if(!context){context=new AudioCtx();gain=context.createGain();gain.gain.value=Number(volume.value);gain.connect(context.destination);}
-    await context.resume();stopSource();currentNoise=type;
+    await context.resume();stopSource();
     source=context.createBufferSource();source.buffer=makeBuffer(type);source.loop=true;source.connect(gain);source.start();
     title.textContent=type[0].toUpperCase()+type.slice(1)+" noise";
     playing=true;toggle.textContent="Ⅱ";toggle.setAttribute("aria-label","Pause noise");status.textContent="Playing continuously";
     player.hidden=false;document.body.classList.add("brown-player-open");
   }
-  async function pause(){if(context&&context.state==="running")await context.suspend();playing=false;toggle.textContent="▶";toggle.setAttribute("aria-label","Play noise");status.textContent="Paused";}
+  async function pause(){if(currentNoise==="brown"&&youtubeFrame){youtubeCommand("pauseVideo");}else if(context&&context.state==="running"){await context.suspend();}playing=false;toggle.textContent="▶";toggle.setAttribute("aria-label","Play noise");status.textContent="Paused";}
   function positionPicker(){
     const rect=icon.getBoundingClientRect();
     picker.style.left=Math.max(8,Math.min(window.innerWidth-156,rect.left+rect.width/2-72))+"px";
@@ -49,6 +69,6 @@
   document.addEventListener("click",event=>{if(!picker.hidden&&!picker.contains(event.target)&&!icon.contains(event.target))closePicker();});
   window.addEventListener("resize",()=>{if(!picker.hidden)positionPicker();});
   toggle.addEventListener("click",async()=>{try{if(playing)await pause();else await play(currentNoise)}catch{status.textContent="Couldn't start audio";}});
-  volume.addEventListener("input",()=>{if(gain)gain.gain.setTargetAtTime(Number(volume.value),context.currentTime,.02);});
-  document.getElementById("brown-player-close").addEventListener("click",()=>{stopSource();if(context)context.suspend();player.hidden=true;document.body.classList.remove("brown-player-open");});
+  volume.addEventListener("input",()=>{if(currentNoise==="brown"&&youtubeFrame)youtubeCommand("setVolume",[Math.round(Number(volume.value)*100)]);else if(gain)gain.gain.setTargetAtTime(Number(volume.value),context.currentTime,.02);});
+  document.getElementById("brown-player-close").addEventListener("click",()=>{stopSource();stopYoutube();if(context)context.suspend();player.hidden=true;document.body.classList.remove("brown-player-open");});
 })();
