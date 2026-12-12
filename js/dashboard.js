@@ -1973,51 +1973,110 @@ async function convertProfilePictureToPng(file) {
       !/\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tiff?|webp)$/i.test(file.name)) {
     throw new Error("Choose an image file.");
   }
-  let bitmap;
+
+  // createImageBitmap is not consistently available for every image type/browser.
+  // Try the standard path first, then fall back to the browser's native image decoder.
+  let source = null, bitmap = null, objectUrl = null;
   try {
-    bitmap = await createImageBitmap(file, {imageOrientation: "from-image"});
-  } catch {
-    throw new Error(
-        "This image format cannot be opened by this browser. Try converting it to a standard image first.");
-  }
-  try {
-    const side = Math.min(bitmap.width, bitmap.height);
+    if (typeof createImageBitmap === "function") {
+      try {
+        bitmap = await createImageBitmap(file, {imageOrientation: "from-image"});
+      } catch {
+        try { bitmap = await createImageBitmap(file); } catch { /* Use HTMLImageElement below. */ }
+      }
+    }
+    if (bitmap) {
+      source = bitmap;
+    } else {
+      objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.decoding = "async";
+      image.src = objectUrl;
+      if (typeof image.decode === "function") {
+        await image.decode();
+      } else {
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("This image format cannot be opened by this browser."));
+        });
+      }
+      source = image;
+    }
+
+    const width = source.width || source.naturalWidth;
+    const height = source.height || source.naturalHeight;
+    const side = Math.min(width, height);
     if (!side) throw new Error("This image has invalid dimensions.");
-    const sourceX = (bitmap.width - side) / 2;
-    const sourceY = (bitmap.height - side) / 2;
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 512;
     const context = canvas.getContext("2d", {alpha: true});
     if (!context) throw new Error("Image conversion is unavailable in this browser.");
-    context.drawImage(bitmap, sourceX, sourceY, side, side, 0, 0, 512, 512);
+    context.drawImage(source, (width - side) / 2, (height - side) / 2, side, side, 0, 0, 512, 512);
     const png = await new Promise(
         (resolve, reject) => canvas.toBlob(
-            blob =>
-                blob ? resolve(blob) : reject(new Error("Could not convert this image to PNG.")),
+            blob => blob ? resolve(blob) : reject(new Error("Could not convert this image to PNG.")),
             "image/png"));
-
     if (png.size > 5 * 1024 * 1024)
       throw new Error("The converted PNG is larger than 5 MB. Choose a simpler image.");
     return png;
+  } catch (error) {
+    if (error instanceof Error && error.message) throw error;
+    throw new Error("This image format cannot be opened. Try a JPG or PNG image.");
   } finally {
-    bitmap.close?.();
+    bitmap?.close?.();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
+}
+
+const changePfpButton = document.getElementById("change-pfp");
+let profilePictureStatus = document.getElementById("profile-picture-status");
+if (!profilePictureStatus) {
+  profilePictureStatus = document.createElement("p");
+  profilePictureStatus.id = "profile-picture-status";
+  profilePictureStatus.setAttribute("role", "status");
+  profilePictureStatus.setAttribute("aria-live", "polite");
+  profilePictureStatus.style.cssText = "margin:8px 0;font-size:12px;color:var(--muted,#666)";
+  changePfpButton.insertAdjacentElement("afterend", profilePictureStatus);
 }
 profilePictureInput.addEventListener("change", async () => {
   const file = profilePictureInput.files?.[0];
   profilePictureInput.value = "";
   if (!file) return;
+
+  changePfpButton.disabled = true;
+  changePfpButton.textContent = "Updating picture…";
+  profilePictureStatus.textContent = "Preparing image…";
   try {
     const png = await convertProfilePictureToPng(file);
+    profilePictureStatus.textContent = "Uploading to your account…";
     const signed = await profileAction("profile_picture_upload", {contentType: "image/png"});
-    const response = await fetch(
-        signed.uploadUrl, {method: "PUT", headers: {"Content-Type": "image/png"}, body: png});
-    if (!response.ok) throw new Error("Image upload failed (HTTP " + response.status + ").");
+    if (!signed?.uploadUrl) throw new Error("Storage did not return an upload URL. Please try again.");
+    const response = await fetch(signed.uploadUrl, {
+      method: "PUT",
+      headers: {"Content-Type": "image/png"},
+      body: png
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error("Image upload failed (HTTP " + response.status + ")." +
+          (detail ? " " + detail.slice(0, 180) : ""));
+    }
+
+    profilePictureStatus.textContent = "Verifying saved picture…";
+    const saved = await profileAction("profile_picture_get");
+    if (!saved?.exists || !saved?.url)
+      throw new Error("The upload finished, but the saved picture could not be verified. Please retry.");
     await refreshProfilePicture();
+    profilePictureStatus.textContent = "Profile picture updated and synced to your account.";
     closeProfileDrawer();
   } catch (error) {
-    alert(error.message || "Could not update profile picture.");
+    console.error("Profile picture upload failed:", error);
+    profilePictureStatus.textContent = error.message || "Could not update profile picture.";
+    alert(profilePictureStatus.textContent);
+  } finally {
+    changePfpButton.disabled = false;
+    changePfpButton.textContent = "Change profile picture";
   }
 });
 removePfpButton.addEventListener("click", async () => {
