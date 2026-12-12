@@ -494,9 +494,24 @@ Deno.serve(async (req: Request) => {
       return json(200,{success:true,fork:{...fork,bucketName:p.bucket_name,ownerUsername:p.owner_username,bID:"#"+p.bid}},origin);
     }
     if (action === "my_forks") {
-      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,bucket_name,owner_username,bid,publication_type,status)").eq("owner_id",userId).order("created_at",{ascending:false});
+      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,bucket_name,owner_username,bid,publication_type,status,storage_prefix)").eq("owner_id",userId).order("created_at",{ascending:false});
       if(error)throw error;
-      return json(200,{forks:(data??[]).filter((r:any)=>r.publication?.status==="published").map((r:any)=>({id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:r.publication.bucket_name,ownerUsername:r.publication.owner_username,bID:"#"+r.publication.bid,type:r.publication.publication_type}))},origin);
+      const forks = await Promise.all((data??[]).filter((r:any)=>r.publication?.status==="published").map(async (r:any)=>{
+        let sizeBytes = 0;
+        const prefix = r.publication?.storage_prefix;
+        if (typeof prefix === "string" && prefix) {
+          let continuationToken: string | undefined;
+          do {
+            const page = await s3.send(new ListObjectsV2Command({
+              Bucket: b2Bucket, Prefix: prefix, ContinuationToken: continuationToken,
+            }));
+            for (const object of page.Contents ?? []) sizeBytes += Number(object.Size) || 0;
+            continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+          } while (continuationToken);
+        }
+        return {id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:r.publication.bucket_name,ownerUsername:r.publication.owner_username,bID:"#"+r.publication.bid,type:r.publication.publication_type,sizeBytes};
+      }));
+      return json(200,{forks},origin);
     }
     if (action === "unfork") {
       const forkId=cleanUuid(body.forkId);if(!forkId)return json(400,{error:"Invalid fork."},origin);
