@@ -804,9 +804,8 @@ function renderShopCatalog() {
         revokeButton.disabled = true;
         try {
           await invokeShopAction({action:"revoke",publicationId:listing.id});
-          card.remove();
           shopCatalogListings = shopCatalogListings.filter(item => item.id !== listing.id);
-          writeShopCatalogCache(shopCatalogListings);
+          renderShopCatalog();
         } catch (error) {
           alert(error.message || "Could not revoke public access.");
           revokeButton.disabled = false;
