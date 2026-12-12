@@ -3601,14 +3601,24 @@ document.addEventListener("dragenter", event => {
   if (internalDragIds.length) return;
   if (event.dataTransfer?.types?.includes("Files")) {
     externalDragDepth++;
-    dropHint.hidden = !(exhibitionRootId && currentFolderId === exhibitionRootId);
+    // The My Stuff overview is not a drop target. Keep the hint hidden so
+    // the browser displays its native prohibited (X) cursor instead.
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) {
+      dropHint.hidden = true;
+      event.dataTransfer.dropEffect = "none";
+    }
   }
 });
 document.addEventListener("dragover", event => {
   if (internalDragIds.length) return;
   if (event.dataTransfer?.types?.includes("Files")) {
-    // Suppress the browser's default file-open behaviour, but never accept
-    // external files while viewing the My Stuff bucket overview.
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) {
+      event.dataTransfer.dropEffect = "none";
+      dropHint.hidden = true;
+      event.preventDefault();
+      return;
+    }
+    // File drops are accepted only while viewing a bucket's contents.
     event.preventDefault();
   }
 });
@@ -3625,7 +3635,10 @@ document.addEventListener("drop", async (event) => {
     event.preventDefault();
     externalDragDepth = 0;
     dropHint.hidden = true;
-    if (exhibitionRootId && currentFolderId === exhibitionRootId) return;
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
     if (event.target.closest(".file-card")) return;
     await handleExternalDrop(event.dataTransfer, currentFolderId);
   }
