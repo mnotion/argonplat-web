@@ -3292,3 +3292,8 @@ body.timer-focus .menu-tooltip-20 {
   .menu-tooltip-20-anchor {transition:none!important;}
 }
 
+
+/* Render the music quick-link as a clear musical note, not wave/dot marks. */
+.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg{fill:none;stroke:none}
+.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg path{fill:none;stroke:#111!important;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.menu-tooltip-20-circle-box:nth-of-type(2) .menu-tooltip-20-anchor svg circle{fill:#111!important;stroke:none}
