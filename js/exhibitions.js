@@ -376,24 +376,125 @@ function shopEmptyState(title, description) {
   return empty;
 }
 
-async function refreshForkedShopBuckets(){
- const grid=document.getElementById("shop-forked-list"),title=document.getElementById("shop-forked-title");if(!grid)return;
- try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"my_forks"}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load forks.");
- const forks=Array.isArray(data?.forks)?data.forks:[];grid.replaceChildren();title.hidden=!forks.length;
- if(!forks.length){const empty=document.createElement("p");empty.className="shared-bucket-empty";empty.textContent="You haven't forked any buckets yet";grid.append(empty);return;}
- for(const fork of forks){const card=document.createElement("article");card.className="shared-bucket-card-owner forked-bucket-card";
- const open=document.createElement("button");open.type="button";open.className="shared-bucket-card-open forked-bucket-card-open";
- const artwork=document.createElement("div");artwork.className="forked-bucket-artwork";
- const icon=document.createElement("div");icon.className="shop-listing-bucket-icon";icon.innerHTML=bucketSvg;
- const forkColor=typeof fork.folderColor==="string"&&/^#[0-9a-f]{6}$/i.test(fork.folderColor)?fork.folderColor:"#4b9b76";
- icon.style.color=forkColor;icon.querySelector("svg")?.style.setProperty("stroke",forkColor,"important");
- artwork.append(icon);
- const name=document.createElement("span");name.className="shared-bucket-name";name.textContent=fork.bucketName||"Untitled bucket";
- const owner=document.createElement("span");owner.className="forked-bucket-owner";owner.textContent=(fork.ownerUsername||"Unknown creator")+(Number.isFinite(Number(fork.sizeBytes))&&Number(fork.sizeBytes)>=0?" · "+formatStorage(Number(fork.sizeBytes)):"");
- open.append(artwork,name,owner);card.append(open);
- open.addEventListener("click",()=>openForkedBucket(fork,open));
- const remove=document.createElement("button");remove.type="button";remove.className="shared-bucket-manage forked-bucket-remove";remove.setAttribute("aria-label","Remove fork");remove.title="Remove fork";remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';remove.addEventListener("click",async()=>{remove.disabled=true;try{const r=await supabase.functions.invoke(shopFunction,{body:{action:"unfork",forkId:fork.id}});if(r.error||r.data?.error)throw new Error(r.data?.error||r.error?.message);await refreshForkedShopBuckets();}catch(e){remove.disabled=false;alert(e.message||"Could not remove fork.");}});card.append(remove);grid.append(card);}
- }catch(e){grid.replaceChildren();const p=document.createElement("p");p.className="shared-bucket-empty";p.textContent=e.message||"Could not load forks.";grid.append(p);}
+const FORK_LIST_CACHE_KEY = "coolanas-fork-list:v1:" + user.id;
+let forkListRefreshInFlight = null;
+function readForkListCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(FORK_LIST_CACHE_KEY) || "null");
+    return cached && Array.isArray(cached.forks) ? cached.forks : null;
+  } catch { return null; }
+}
+function writeForkListCache(forks) {
+  try {
+    localStorage.setItem(FORK_LIST_CACHE_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      forks: (Array.isArray(forks) ? forks : []).map(fork => ({
+        id: fork.id,
+        bucketName: fork.bucketName,
+        ownerUsername: fork.ownerUsername,
+        folderColor: fork.folderColor,
+        sizeBytes: Number(fork.sizeBytes) || 0
+      }))
+    }));
+  } catch (error) {
+    console.warn("Could not cache forked buckets:", error?.message || error);
+  }
+}
+function renderForkedShopBuckets(forks) {
+  const grid = document.getElementById("shop-forked-list");
+  const title = document.getElementById("shop-forked-title");
+  if (!grid || !title) return;
+  const safeForks = Array.isArray(forks) ? forks : [];
+  const totalBytes = safeForks.reduce((sum, fork) => sum + Math.max(0, Number(fork.sizeBytes) || 0), 0);
+  grid.replaceChildren();
+  title.hidden = !safeForks.length;
+  title.textContent = "Forked · " + formatStorage(totalBytes);
+  if (!safeForks.length) {
+    const empty = document.createElement("p");
+    empty.className = "shared-bucket-empty";
+    empty.textContent = "You haven't forked any buckets yet";
+    grid.append(empty);
+    return;
+  }
+  for (const fork of safeForks) {
+    const card = document.createElement("article");
+    card.className = "shared-bucket-card-owner forked-bucket-card";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "shared-bucket-card-open forked-bucket-card-open";
+    const artwork = document.createElement("div");
+    artwork.className = "forked-bucket-artwork";
+    const icon = document.createElement("div");
+    icon.className = "shop-listing-bucket-icon";
+    icon.innerHTML = bucketSvg;
+    const forkColor = typeof fork.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(fork.folderColor)
+      ? fork.folderColor : "#4b9b76";
+    icon.style.color = forkColor;
+    icon.querySelector("svg")?.style.setProperty("stroke", forkColor, "important");
+    artwork.append(icon);
+    const name = document.createElement("span");
+    name.className = "shared-bucket-name";
+    name.textContent = fork.bucketName || "Untitled bucket";
+    const owner = document.createElement("span");
+    owner.className = "forked-bucket-owner";
+    owner.textContent = (fork.ownerUsername || "Unknown creator") +
+      (Number.isFinite(Number(fork.sizeBytes)) && Number(fork.sizeBytes) >= 0
+        ? " · " + formatStorage(Number(fork.sizeBytes)) : "");
+    open.append(artwork, name, owner);
+    card.append(open);
+    open.addEventListener("click", () => openForkedBucket(fork, open));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "shared-bucket-manage forked-bucket-remove";
+    remove.setAttribute("aria-label", "Remove fork");
+    remove.title = "Remove fork";
+    remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      try {
+        const result = await supabase.functions.invoke(shopFunction, {body:{action:"unfork",forkId:fork.id}});
+        if (result.error || result.data?.error)
+          throw new Error(result.data?.error || result.error?.message || "Could not remove fork.");
+        const nextForks = safeForks.filter(item => item.id !== fork.id);
+        writeForkListCache(nextForks);
+        renderForkedShopBuckets(nextForks);
+      } catch (error) {
+        remove.disabled = false;
+        alert(error.message || "Could not remove fork.");
+      }
+    });
+    card.append(remove);
+    grid.append(card);
+  }
+}
+async function refreshForkedShopBuckets({force = false} = {}) {
+  const grid = document.getElementById("shop-forked-list");
+  if (!grid) return;
+  if (forkListRefreshInFlight) return forkListRefreshInFlight;
+  const cachedForks = readForkListCache();
+  if (cachedForks) renderForkedShopBuckets(cachedForks);
+  forkListRefreshInFlight = (async () => {
+    try {
+      const {data, error} = await supabase.functions.invoke(shopFunction, {body:{action:"my_forks"}});
+      if (error || data?.error)
+        throw new Error(data?.error || error?.message || "Could not load forks.");
+      const forks = Array.isArray(data?.forks) ? data.forks : [];
+      writeForkListCache(forks);
+      renderForkedShopBuckets(forks);
+    } catch (error) {
+      // Keep the last rendered/cache snapshot visible when the network is unavailable.
+      if (!cachedForks) {
+        const p = document.createElement("p");
+        p.className = "shared-bucket-empty";
+        p.textContent = error.message || "Could not load forks.";
+        grid.replaceChildren(p);
+      }
+      console.warn("Fork list background sync failed:", error.message);
+    } finally {
+      forkListRefreshInFlight = null;
+    }
+  })();
+  return forkListRefreshInFlight;
 }
 function showShopPasswordHint(message) {
   let hint = document.getElementById("shop-password-global-hint");
