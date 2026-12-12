@@ -539,8 +539,12 @@ function setupStudyStopwatch() {
       cursor.setDate(cursor.getDate() - 1);
     }
     streakCount.textContent = String(current);
+    const streakWeeks = document.getElementById("study-streak-weeks");
+    if (streakWeeks) streakWeeks.textContent = String(Math.floor(current / 7));
     streakCard.setAttribute("aria-label", current + " consecutive study " +
-      (current === 1 ? "day" : "days") + "; a day counts after 10 minutes of study.");
+      (current === 1 ? "day" : "days") + " and " + Math.floor(current / 7) +
+      " complete streak " + (Math.floor(current / 7) === 1 ? "week" : "weeks") +
+      "; a day counts after 10 minutes of study.");
   }
   renderStudyStreak();
   const pendingDbName = "coolanas-study-analytics-sync-v1:" + activeAccountId;
