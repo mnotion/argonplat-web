@@ -42,9 +42,9 @@
     picker.style.left=Math.max(8,Math.min(window.innerWidth-156,rect.left+rect.width/2-72))+"px";
     picker.style.top=Math.max(8,rect.top-150)+"px";
   }
-  function closePicker(){picker.hidden=true;icon.setAttribute("aria-expanded","false");}
+  function closePicker(){picker.classList.remove("is-open");picker.hidden=true;icon.setAttribute("aria-expanded","false");}
   icon.setAttribute("aria-haspopup","true");icon.setAttribute("aria-expanded","false");
-  icon.addEventListener("click",event=>{event.preventDefault();if(!picker.hidden){closePicker();return;}positionPicker();picker.hidden=false;icon.setAttribute("aria-expanded","true");});
+  icon.addEventListener("click",event=>{event.preventDefault();if(!picker.hidden){closePicker();return;}positionPicker();picker.hidden=false;picker.classList.remove("is-open");void picker.offsetWidth;picker.classList.add("is-open");icon.setAttribute("aria-expanded","true");});
   picker.addEventListener("click",async event=>{const button=event.target.closest("[data-noise]");if(!button)return;closePicker();try{await play(button.dataset.noise)}catch{status.textContent="Couldn't start audio";}});
   document.addEventListener("click",event=>{if(!picker.hidden&&!picker.contains(event.target)&&!icon.contains(event.target))closePicker();});
   window.addEventListener("resize",()=>{if(!picker.hidden)positionPicker();});
