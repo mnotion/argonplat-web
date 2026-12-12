@@ -5336,3 +5336,12 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
   #shop-view .shop-toolbar > #shop-publish-button { gap:5px !important; }
   #shop-view .shop-toolbar > #shop-publish-button > span { font-size:11px !important; padding:6px 7px !important; }
 }
+
+
+/* Force the publisher username itself to white on password-protected cards.
+   The generic publisher-name rule sets color:inherit !important, so this
+   deliberately uses a more specific selector. */
+#shop-view #shop-listings > .shop-bucket-row.is-password-locked > .shop-listing-publisher,
+#shop-view #shop-listings > .shop-bucket-row.is-password-locked > .shop-listing-publisher > .shop-listing-publisher-name {
+  color:#fff !important;
+}
