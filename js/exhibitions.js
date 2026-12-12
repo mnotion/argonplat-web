@@ -2646,46 +2646,55 @@ function openFolder(id) {
   currentFolderId = id;
   renderItems();
 }
-async function openForkedBucket(fork, trigger) {
-  if (trigger?.disabled) return;
-  if (trigger) trigger.disabled = true;
+function buildForkWorkspace(fork,data) {
+  const rootId="fork-root-"+fork.id;
+  const virtualItems=[{id:rootId,parent_id:null,name:data.bucketName||fork.bucketName||"Forked bucket",item_type:"folder",folder_color:fork.folderColor||"#4b9b76"}];
+  const folderIds=new Map([["",rootId]]);
+  const entries=Array.isArray(data.entries)?data.entries:[];
+  for(const entry of entries.filter(value=>value.type==="folder").sort((a,b)=>a.path.localeCompare(b.path))) {
+    const parts=entry.path.split("/");const name=parts.pop();const parentId=folderIds.get(parts.join("/"));
+    if(!parentId)continue;const id=rootId+"/"+entry.path;folderIds.set(entry.path,id);
+    virtualItems.push({id,parent_id:parentId,name,item_type:"folder",folder_color:fork.folderColor||"#4b9b76"});
+  }
+  for(const entry of entries.filter(value=>value.type==="file")) {
+    const parts=entry.path.split("/");const name=parts.pop();const parentId=folderIds.get(parts.join("/"));
+    if(parentId)virtualItems.push({id:rootId+"/file/"+entry.path,parent_id:parentId,name,item_type:"file",forkedUrl:entry.url||"",forkedPath:entry.path});
+  }
+  return {rootId,virtualItems,name:data.bucketName||fork.bucketName||"Forked bucket"};
+}
+function saveForkWorkspace(fork,data) {
+  try{localStorage.setItem("coolanas-fork-cache:"+user.id+":"+fork.id,JSON.stringify({savedAt:Date.now(),data}));}catch{}
+}
+async function syncForkWorkspace(fork,rootId) {
   try {
     const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork_open",forkId:fork.id}});
-    if(error||data?.error) throw new Error(data?.error||error?.message||"Could not open fork.");
-    const rootId="fork-root-"+fork.id;
-    const virtualItems=[{id:rootId,parent_id:null,name:data.bucketName||fork.bucketName||"Forked bucket",item_type:"folder",folder_color:fork.folderColor||"#4b9b76"}];
-    const folderIds=new Map([["",rootId]]);
-    const entries=Array.isArray(data.entries)?data.entries:[];
-    for(const entry of entries.filter(value=>value.type==="folder").sort((a,b)=>a.path.localeCompare(b.path))) {
-      const parts=entry.path.split("/");
-      const name=parts.pop();
-      const parentPath=parts.join("/");
-      const parentId=folderIds.get(parentPath);
-      if(!parentId) continue;
-      const id=rootId+"/"+entry.path;
-      folderIds.set(entry.path,id);
-      virtualItems.push({id,parent_id:parentId,name,item_type:"folder",folder_color:fork.folderColor||"#4b9b76"});
+    if(error||data?.error)throw new Error(data?.error||error?.message||"Could not sync fork.");
+    saveForkWorkspace(fork,data);
+    const built=buildForkWorkspace(fork,data);
+    if(activeSharedBucket?.isFork&&activeSharedBucket.id===rootId) {
+      const folder=currentFolderId;items=built.virtualItems;
+      currentFolderId=items.some(item=>item.id===folder)?folder:rootId;renderItems();
     }
-    for(const entry of entries.filter(value=>value.type==="file")) {
-      const parts=entry.path.split("/");
-      const name=parts.pop();
-      const parentPath=parts.join("/");
-      const parentId=folderIds.get(parentPath);
-      if(!parentId||!entry.url) continue;
-      virtualItems.push({id:rootId+"/file/"+entry.path,parent_id:parentId,name,item_type:"file",forkedUrl:entry.url});
-    }
-    activeSharedBucket={id:rootId,name:data.bucketName||fork.bucketName||"Forked bucket",ownerUsername:fork.ownerUsername||"Unknown creator",permission:"view_download",isFork:true};
-    setBucketView("my-stuff");
-    items=virtualItems;
-    currentFolderId=rootId;
-    searchQuery="";
-    clearSelection();
-    renderItems();
-  } catch(error) {
-    alert(error.message||"Could not open fork.");
-  } finally {
-    if(trigger) trigger.disabled=false;
+  }catch(error){console.warn("Fork background sync failed:",error.message);}
+}
+async function openForkedBucket(fork,trigger) {
+  if(trigger?.disabled)return;
+  const key="coolanas-fork-cache:"+user.id+":"+fork.id;let cached=null;
+  try{cached=JSON.parse(localStorage.getItem(key)||"null");}catch{}
+  if(!cached?.data||!Array.isArray(cached.data.entries)) {
+    if(trigger)trigger.disabled=true;
+    try {
+      const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork_open",forkId:fork.id}});
+      if(error||data?.error)throw new Error(data?.error||error?.message||"Could not open fork.");
+      cached={data};saveForkWorkspace(fork,data);
+    }catch(error){alert(error.message||"Could not open fork.");if(trigger)trigger.disabled=false;return;}
   }
+  const built=buildForkWorkspace(fork,cached.data);
+  activeSharedBucket={id:built.rootId,name:built.name,ownerUsername:fork.ownerUsername||"Unknown creator",permission:"view_download",isFork:true,forkId:fork.id};
+  sharedReturnView="my-stuff";setBucketView("my-stuff");items=built.virtualItems;ownedItems=items;
+  currentFolderId=built.rootId;searchQuery="";clearSelection();renderItems();
+  if(trigger)trigger.disabled=false;
+  void syncForkWorkspace(fork,built.rootId);
 }
 async function openSharedBucket(bucket) {
   sharedReturnView = activeBucketView === "pairs" ? "pairs" : activeBucketView;
@@ -2720,16 +2729,14 @@ async function openSharedBucket(bucket) {
 }
 document.getElementById("back-folder").addEventListener("click", () => {
   if (activeSharedBucket && currentFolderId === activeSharedBucket.id) {
-    activeSharedBucket = null;
-    items = ownedItems;
-    currentFolderId = exhibitionRootId;
-    setBucketView(sharedReturnView || "pairs");
+    const returnView=activeSharedBucket.isFork?"my-stuff":(sharedReturnView||"pairs");
+    activeSharedBucket=null;items=ownedItems;currentFolderId=exhibitionRootId;
+    setBucketView(returnView);
+    if(returnView==="my-stuff")void refreshForkedShopBuckets();
   } else {
-    currentFolderId = items.find(item => item.id === currentFolderId)?.parent_id ||
-        activeSharedBucket?.id || null;
+    currentFolderId=items.find(item=>item.id===currentFolderId)?.parent_id||activeSharedBucket?.id||null;
   }
-  clearSelection();
-  renderItems();
+  clearSelection();renderItems();
 });
 const addWrap = document.createElement("div");
 addWrap.className = "add-wrap";
