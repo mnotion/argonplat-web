@@ -5184,3 +5184,72 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
   box-shadow:0 1px 4px rgba(0,0,0,.22) !important;
   outline:0 !important;
 }
+
+
+/* Shop navigation and protected-card refinements */
+.shop-sidebar {
+  grid-template-columns:1fr;
+  align-items:center;
+  justify-items:center;
+  padding-right:12px;
+}
+.shop-sidebar .shop-filter-option {
+  display:grid;
+  place-items:center;
+  width:46px;
+  min-width:46px;
+  height:46px;
+  min-height:46px;
+  padding:0;
+  border:0;
+  border-radius:12px;
+  text-align:center;
+}
+.shop-sidebar .shop-filter-option svg {
+  display:block;
+  width:22px;
+  height:22px;
+}
+.shop-sidebar .shop-filter-option.is-active {
+  background:rgba(90,155,230,.14);
+  color:#3688df;
+  box-shadow:none;
+}
+.shop-sidebar .shop-filter-option:hover {
+  background:rgba(90,155,230,.10);
+  color:#3688df;
+}
+.shop-publish-button {
+  display:inline-flex !important;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  min-width:0 !important;
+  padding:0 13px !important;
+}
+.shop-publish-button svg {
+  width:19px;
+  height:19px;
+  flex:0 0 auto;
+}
+.shop-publish-button span {
+  color:#368fe8;
+  background:rgba(111,190,255,.17);
+  border-radius:7px;
+  padding:6px 9px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.shop-bucket-row.is-password-locked .shop-listing-owner,
+.shop-bucket-row.is-password-locked .shop-listing-owner * {
+  color:#fff !important;
+}
+.shop-bucket-row.is-password-locked .shop-listing-artwork .shop-listing-lock-icon {
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  padding:0 !important;
+}
+.shop-bucket-row.is-password-locked .shop-listing-artwork .shop-listing-lock-icon svg {
+  background:transparent !important;
+}
