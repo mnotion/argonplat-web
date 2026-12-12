@@ -2181,9 +2181,9 @@ feedbackMessage.addEventListener("paste", event => {
 function collectFeedbackBrowserMetadata() {
   const nav = window.navigator;
   const ua = nav.userAgent || "";
-  const browser = /Firefox\//.test(ua) ? "Firefox"
-    : /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua) ? "Safari"
-    : /Chrome|Chromium|Edg\//.test(ua) ? "Chromium-based" : "Other";
+  const browser = /Firefox\\//.test(ua) ? "Firefox"
+    : /Safari\\//.test(ua) && !/Chrome|Chromium|Edg\\//.test(ua) ? "Safari"
+    : /Chrome|Chromium|Edg\\//.test(ua) ? "Chromium-based" : "Other";
   const operatingSystem = /Windows/.test(ua) ? "Windows"
     : /Mac OS X/.test(ua) ? "macOS"
     : /Android/.test(ua) ? "Android"
@@ -2191,12 +2191,52 @@ function collectFeedbackBrowserMetadata() {
     : /Linux/.test(ua) ? "Linux" : "Other";
   const deviceType = /iPad|Tablet/.test(ua) ? "Tablet"
     : /Mobile|iPhone|Android/.test(ua) ? "Mobile" : "Desktop";
+  const connection = nav.connection || nav.mozConnection || nav.webkitConnection || null;
+  const referrerPath = (() => {
+    try {
+      const referrer = new URL(document.referrer);
+      return ["https://argonplat.com", "https://www.argonplat.com"].includes(referrer.origin)
+        ? referrer.pathname.slice(0, 160) : "";
+    } catch { return ""; }
+  })();
   return {
     page_url: location.origin + location.pathname,
     page_title: document.title,
+    referrer_path: referrerPath,
     browser,
     operating_system: operatingSystem,
-    device_type: deviceType
+    device_type: deviceType,
+    screen: {
+      width: Number(screen.width) || 0,
+      height: Number(screen.height) || 0,
+      color_depth: Number(screen.colorDepth) || 0
+    },
+    viewport: {
+      width: Number(window.innerWidth) || 0,
+      height: Number(window.innerHeight) || 0,
+      device_pixel_ratio: Number(window.devicePixelRatio) || 1
+    },
+    input: {
+      touch_points: Number(nav.maxTouchPoints) || 0,
+      pointer_coarse: window.matchMedia("(pointer: coarse)").matches
+    },
+    browser_capabilities: {
+      cookies_enabled: Boolean(nav.cookieEnabled),
+      online: Boolean(nav.onLine),
+      do_not_track: nav.doNotTrack === "1" ? "enabled" : nav.doNotTrack === "0" ? "disabled" : "unspecified"
+    },
+    display_preferences: {
+      color_scheme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+      reduced_motion: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    },
+    network: {
+      effective_type: ["slow-2g", "2g", "3g", "4g"].includes(connection?.effectiveType) ? connection.effectiveType : "unknown",
+      save_data: Boolean(connection?.saveData)
+    },
+    page_state: {
+      visibility: document.visibilityState,
+      focused: document.hasFocus()
+    }
   };
 }
 
