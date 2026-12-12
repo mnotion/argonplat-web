@@ -1772,6 +1772,8 @@ const menuPanel = document.getElementById("menu-panel");
 const searchToggle = document.getElementById("search-toggle");
 const menuToggle = document.getElementById("menu-toggle");
 const settingsOverlay = document.getElementById("card-settings-overlay");
+let settingsCloseTimer = null;
+let settingsReturnFocus = null;
 const tagInput = document.getElementById("card-tag-input");
 const colorSection = document.getElementById("folder-color-section");
 const tagSection = document.getElementById("tag-section");
@@ -1823,16 +1825,33 @@ document.getElementById("signout").addEventListener("click", async () => {
   }
 });
 function closeCardSettings() {
-  settingsOverlay.hidden = true;
-  activeSettingsItem = null;
+  if (settingsOverlay.hidden || settingsOverlay.classList.contains("is-closing")) return;
+  settingsOverlay.classList.remove("is-opening");
+  settingsOverlay.classList.add("is-closing");
+  window.clearTimeout(settingsCloseTimer);
+  settingsCloseTimer = window.setTimeout(() => {
+    settingsOverlay.hidden = true;
+    settingsOverlay.classList.remove("is-closing", "is-opening");
+    activeSettingsItem = null;
+    settingsReturnFocus?.focus?.();
+    settingsReturnFocus = null;
+  }, 190);
 }
 function openCardSettings(item) {
+  window.clearTimeout(settingsCloseTimer);
+  settingsReturnFocus = document.activeElement;
   activeSettingsItem = item;
   tagInput.value = item.tag || "";
   colorSection.hidden = item.item_type !== "folder";
   settingsOverlay.hidden = false;
+  settingsOverlay.classList.remove("is-closing");
+  settingsOverlay.classList.add("is-opening");
   closeNavPanels();
+  requestAnimationFrame(() => document.getElementById("card-settings-close")?.focus());
 }
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !settingsOverlay.hidden) closeCardSettings();
+});
 document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
     .forEach(toggle => {
       toggle.addEventListener("click", () => {
