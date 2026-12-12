@@ -3423,3 +3423,14 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
   .noise-youtube-wrap{width:min(320px,calc(100vw - 64px))!important}
   .brown-player-close{right:-30px!important}
 }
+
+
+/* Group ambient sound choices into Noise and Nature sections. */
+.noise-picker{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.noise-picker-heading{
+  padding:5px 4px 2px;color:#777;font:700 10px/1.3 Inter,system-ui,sans-serif;
+  letter-spacing:.12em;text-transform:uppercase;opacity:.9
+}
+.noise-picker .nature-heading{margin-top:5px;padding-top:9px;border-top:1px solid rgba(128,128,128,.22)}
+.noise-picker button{opacity:1;transform:none}
+.noise-picker.is-open button{animation:noise-option-pop .34s cubic-bezier(.2,.85,.25,1.25) forwards}
