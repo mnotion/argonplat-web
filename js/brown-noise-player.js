@@ -4,7 +4,7 @@
   const picker=document.createElement("div");
   picker.id="noise-picker";picker.className="noise-picker";picker.hidden=true;
   picker.setAttribute("aria-label","Choose ambient sounds");
-  picker.innerHTML='<div class="noise-picker-heading nature-heading">Nature</div><div class="noise-picker-heading">Noise</div><button type="button" data-sound="forest">Forest</button><button type="button" data-sound="rain">Rain</button><button type="button" data-sound="river">River</button><button type="button" data-sound="fire">Fire</button><button type="button" data-sound="brown">Brown noise</button><button type="button" data-sound="pink">Pink noise</button><button type="button" data-sound="white">White noise</button>';
+  picker.innerHTML='<div class="noise-picker-heading nature-heading">Nature</div><div class="noise-picker-heading">Noise</div><button type="button" data-sound="forest">🌲 Forest</button><button type="button" data-sound="rain">🌧️ Rain</button><button type="button" data-sound="river">🏞️ River</button><button type="button" data-sound="fire">🔥 Fire</button><button type="button" data-sound="brown">🟤 Brown noise</button><button type="button" data-sound="pink">🌸 Pink noise</button><button type="button" data-sound="white">⚪ White noise</button>';
   document.body.append(picker);
   const player=document.createElement("section");
   player.id="brown-noise-player";player.className="brown-player";player.hidden=true;
