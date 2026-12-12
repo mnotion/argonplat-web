@@ -4177,3 +4177,81 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   align-items:center!important;
   justify-content:center!important;
 }
+
+
+/* Lightweight ambient white particles: CSS-only transforms, no JS animation loop. */
+.ambient-particles {
+  position:fixed;
+  inset:0;
+  z-index:0;
+  overflow:hidden;
+  pointer-events:none;
+  contain:strict;
+  isolation:isolate;
+}
+.ambient-particle-layer {
+  position:absolute;
+  inset:-12%;
+  display:block;
+  pointer-events:none;
+  will-change:transform;
+  transform:translate3d(0,0,0);
+  background-repeat:no-repeat;
+}
+.ambient-particle-layer--one {
+  opacity:.78;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.96) 0 1.25px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.78) 0 1px,transparent 1.6px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.5px,transparent 2px),
+    radial-gradient(circle,rgba(255,255,255,.82) 0 .9px,transparent 1.5px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.2px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.72) 0 1px,transparent 1.6px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.3px,transparent 1.9px),
+    radial-gradient(circle,rgba(255,255,255,.8) 0 1px,transparent 1.6px);
+  background-size:100% 100%;
+  background-position:12% 18%,29% 72%,47% 34%,63% 88%,78% 21%,91% 58%,7% 91%,54% 8%;
+  animation:ambient-drift-one 34s ease-in-out infinite alternate;
+}
+.ambient-particle-layer--two {
+  opacity:.62;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.92) 0 1px,transparent 1.7px),
+    radial-gradient(circle,rgba(255,255,255,.8) 0 1.4px,transparent 2px),
+    radial-gradient(circle,rgba(255,255,255,.95) 0 .9px,transparent 1.6px),
+    radial-gradient(circle,rgba(255,255,255,.8) 0 1.1px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.2px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.76) 0 .9px,transparent 1.5px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.5px,transparent 2px);
+  background-size:100% 100%;
+  background-position:19% 44%,37% 12%,58% 67%,72% 39%,86% 82%,96% 14%,3% 53%;
+  animation:ambient-drift-two 43s ease-in-out infinite alternate;
+}
+.ambient-particle-layer--three {
+  opacity:.48;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.9) 0 .8px,transparent 1.5px),
+    radial-gradient(circle,rgba(255,255,255,.82) 0 1.3px,transparent 1.9px),
+    radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.7px),
+    radial-gradient(circle,rgba(255,255,255,.8) 0 .9px,transparent 1.5px),
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1.2px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.76) 0 1px,transparent 1.6px);
+  background-size:100% 100%;
+  background-position:24% 88%,42% 51%,68% 9%,82% 63%,94% 37%,11% 29%;
+  animation:ambient-drift-three 51s ease-in-out infinite alternate;
+}
+@keyframes ambient-drift-one {
+  from { transform:translate3d(-1.5%,1%,0); }
+  to { transform:translate3d(1.8%,-1.6%,0); }
+}
+@keyframes ambient-drift-two {
+  from { transform:translate3d(1.6%,-1.2%,0) scale(1); }
+  to { transform:translate3d(-1.8%,1.5%,0) scale(1.025); }
+}
+@keyframes ambient-drift-three {
+  from { transform:translate3d(-1%,1.8%,0); }
+  to { transform:translate3d(1.2%,-1.4%,0); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ambient-particle-layer { animation:none!important; }
+}
