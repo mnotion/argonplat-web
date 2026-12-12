@@ -3650,6 +3650,18 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 @media(max-width:540px){.feedback-recipient-dialog{padding:17px;border-radius:15px}.feedback-email-preview-meta{grid-template-columns:1fr}.feedback-json-code{font-size:10px}}
 
 
+/* Expandable streak panel, matching the task-list interaction. */
+.streak-panel-head{position:relative;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}
+.streak-panel-title{font-size:12px;font-weight:650;white-space:nowrap}
+.study-streak-card{transition:width .24s ease,height .24s ease,min-height .24s ease,padding .24s ease,border-radius .24s ease,box-shadow .2s ease}
+.study-streak-card.is-collapsed{width:48px!important;min-height:48px!important;height:48px!important;padding:6px!important;overflow:hidden;border-radius:14px}
+.study-streak-card.is-collapsed .streak-panel-head{justify-content:center;margin:0}
+.study-streak-card.is-collapsed .streak-panel-title,.study-streak-card.is-collapsed .study-streak-copy,.study-streak-card.is-collapsed .study-streak-week,.study-streak-card.is-collapsed .study-streak-smile,.study-streak-card.is-collapsed .study-streak-flame,.study-streak-card.is-collapsed .study-streak-sparks{display:none!important}
+.study-streak-card.is-collapsed .dashboard-panel-toggle{width:36px;height:36px}
+.study-streak-card.is-expanded{width:286px;min-height:210px;height:210px;padding:17px}
+@media(max-width:1050px){.study-streak-card.is-expanded{width:254px;min-height:210px;height:210px;padding:14px}}
+@media(max-width:760px){.study-streak-card.is-expanded{width:220px;min-height:190px;height:190px;padding:12px}}
+@media(prefers-reduced-motion:reduce){.study-streak-card,.study-streak-card .dashboard-panel-toggle{transition:none!important}}
 /* Streak card: monochrome base with milestone colour progression */
 .study-streak-card {
   position:fixed; z-index:12; top:50%; left:clamp(18px,2vw,32px);
