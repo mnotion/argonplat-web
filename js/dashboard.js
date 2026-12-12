@@ -531,6 +531,18 @@ function setupStudyStopwatch() {
       .filter(([date, duration]) => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
         Number(duration) >= streakThresholdMs)
       .map(([date]) => date));
+    // Visual-only preview: ?streakPreview=3 simulates three recent study days
+    // without writing test activity to the user's account or analytics.
+    const streakPreview = new URLSearchParams(window.location.search).get("streakPreview");
+    if (streakPreview === "3") {
+      for (let offset = 0; offset < 3; offset++) {
+        const previewDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+        activeDays.add(dayKey(previewDate));
+      }
+      streakCard.dataset.preview = "true";
+    } else {
+      delete streakCard.dataset.preview;
+    }
     let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     if (!activeDays.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
     let current = 0;
