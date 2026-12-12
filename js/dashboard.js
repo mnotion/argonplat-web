@@ -2059,6 +2059,74 @@ document.getElementById("profile-signout").addEventListener("click", async () =>
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeProfileDrawer();
 });
+
+/* Anonymous dashboard feedback. Only category and message are sent; no account identifier is included. */
+const feedbackModal = document.getElementById("feedback-modal");
+const feedbackChoiceStep = document.getElementById("feedback-choice-step");
+const feedbackForm = document.getElementById("feedback-form");
+const feedbackMessage = document.getElementById("feedback-message");
+const feedbackPrompt = document.getElementById("feedback-prompt");
+const feedbackStatus = document.getElementById("feedback-status");
+const feedbackSubmit = document.getElementById("feedback-submit");
+let selectedFeedbackCategory = null;
+function closeFeedbackModal() {
+  feedbackModal.hidden = true;
+  feedbackChoiceStep.hidden = false;
+  feedbackForm.hidden = true;
+  feedbackForm.reset();
+  feedbackStatus.textContent = "";
+  selectedFeedbackCategory = null;
+}
+document.getElementById("leave-feedback-button").addEventListener("click", event => {
+  event.preventDefault();
+  feedbackModal.hidden = false;
+  feedbackChoiceStep.hidden = false;
+  feedbackForm.hidden = true;
+  feedbackStatus.textContent = "";
+});
+feedbackModal.addEventListener("click", event => {
+  if (event.target.closest("[data-feedback-close]")) closeFeedbackModal();
+  const choice = event.target.closest("[data-feedback-category]");
+  if (!choice) return;
+  selectedFeedbackCategory = choice.dataset.feedbackCategory;
+  feedbackPrompt.textContent = selectedFeedbackCategory === "bug_report"
+    ? "What happened? Include the steps that caused the problem."
+    : "Be honest. What should I change or improve?";
+  feedbackMessage.placeholder = selectedFeedbackCategory === "bug_report"
+    ? "Describe the bug and what you expected to happen…"
+    : "Tell me what you think could be better…";
+  feedbackChoiceStep.hidden = true;
+  feedbackForm.hidden = false;
+  feedbackMessage.focus();
+});
+document.getElementById("feedback-back").addEventListener("click", () => {
+  feedbackForm.hidden = true;
+  feedbackChoiceStep.hidden = false;
+  feedbackStatus.textContent = "";
+  selectedFeedbackCategory = null;
+});
+feedbackForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const message = feedbackMessage.value.trim();
+  if (!selectedFeedbackCategory || message.length < 5 || message.length > 3000) {
+    feedbackStatus.textContent = "Please enter at least 5 characters.";
+    return;
+  }
+  feedbackSubmit.disabled = true;
+  feedbackStatus.textContent = "Sending…";
+  try {
+    const {error} = await supabase.from("dashboard_feedback").insert({
+      category:selectedFeedbackCategory,
+      message
+    });
+    if (error) throw error;
+    feedbackForm.innerHTML = '<p class="feedback-success" role="status">Thanks. Your feedback was sent anonymously.</p><div class="feedback-actions"><button class="feedback-submit" type="button" data-feedback-close>Close</button></div>';
+  } catch (error) {
+    feedbackStatus.textContent = error.message || "Could not send feedback. Please try again.";
+    feedbackSubmit.disabled = false;
+  }
+});
+
 let activeAccountId = null, activeSession = null;
 try {
   let session;
