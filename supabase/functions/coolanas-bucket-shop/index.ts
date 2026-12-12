@@ -537,22 +537,25 @@ Deno.serve(async (req: Request) => {
       return json(200,{success:true,fork:{...fork,bucketName:p.bucket_name,ownerUsername:p.owner_username,bID:"#"+p.bid}},origin);
     }
     if (action === "my_forks") {
-      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,bucket_name,owner_username,bid,publication_type,status,storage_prefix)").eq("owner_id",userId).order("created_at",{ascending:false});
+      const {data,error}=await admin.from("coolanas_bucket_shop_forks").select("id,publication_id,created_at,publication:coolanas_bucket_shop_publications(id,owner_id,bucket_id,bucket_name,owner_username,bid,publication_type,status)").eq("owner_id",userId).order("created_at",{ascending:false});
       if(error)throw error;
       const forks = await Promise.all((data??[]).filter((r:any)=>r.publication?.status==="published").map(async (r:any)=>{
         let sizeBytes = 0;
-        const prefix = r.publication?.storage_prefix;
-        if (typeof prefix === "string" && prefix) {
-          let continuationToken: string | undefined;
-          do {
-            const page = await s3.send(new ListObjectsV2Command({
-              Bucket: b2Bucket, Prefix: prefix, ContinuationToken: continuationToken,
-            }));
-            for (const object of page.Contents ?? []) sizeBytes += Number(object.Size) || 0;
-            continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
-          } while (continuationToken);
+        // A live publication prefix contains only catalogue metadata. The actual
+        // bucket files remain in the owner's workspace storage prefix.
+        const publication = r.publication;
+        if (publication?.publication_type === "live" && publication.bucket_id && publication.owner_id) {
+          const {data:sourceBucket,error:sourceError}=await admin.from("coolanas_files")
+            .select("storage_path").eq("id",publication.bucket_id)
+            .eq("owner_id",publication.owner_id).eq("item_type","folder").single();
+          if (sourceError) throw sourceError;
+          if (typeof sourceBucket?.storage_path === "string" && sourceBucket.storage_path) {
+            const sourcePrefix=sourceBucket.storage_path.endsWith("/")?sourceBucket.storage_path:sourceBucket.storage_path+"/";
+            const objects=await listObjects(sourcePrefix,100000);
+            for (const object of objects) sizeBytes += Number(object.Size) || 0;
+          }
         }
-        return {id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:r.publication.bucket_name,ownerUsername:r.publication.owner_username,bID:"#"+r.publication.bid,type:r.publication.publication_type,sizeBytes};
+        return {id:r.id,publicationId:r.publication_id,createdAt:r.created_at,bucketName:publication.bucket_name,ownerUsername:publication.owner_username,bID:"#"+publication.bid,type:publication.publication_type,sizeBytes};
       }));
       return json(200,{forks},origin);
     }
