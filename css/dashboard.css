@@ -4112,3 +4112,26 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 @media(prefers-reduced-motion:reduce) {
   .task-list-card *, .study-streak-card * {transition:none!important}
 }
+
+
+/* Preserve each fading content element's native layout while collapsed. */
+.task-list-card .task-add-row { display:flex!important; }
+.task-list-card .task-items { display:grid!important; }
+.task-list-card .task-error { display:block!important; }
+.study-streak-card .study-streak-week { display:grid!important; }
+.study-streak-card .study-streak-smile,
+.study-streak-card .study-streak-flame,
+.study-streak-card .study-streak-sparks { display:block!important; }
+.task-list-card.is-collapsed .task-add-row,
+.task-list-card.is-collapsed .task-items,
+.task-list-card.is-collapsed .task-error,
+.task-list-card.is-collapsed .task-day-lock,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks {
+  display:initial!important;
+}
+.task-list-card.is-collapsed .task-add-row { display:flex!important; }
+.task-list-card.is-collapsed .task-items { display:grid!important; }
+.study-streak-card.is-collapsed .study-streak-week { display:grid!important; }
