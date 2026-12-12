@@ -539,12 +539,43 @@ function setupStudyStopwatch() {
       cursor.setDate(cursor.getDate() - 1);
     }
     streakCount.textContent = String(current);
-    const streakWeeks = document.getElementById("study-streak-weeks");
-    if (streakWeeks) streakWeeks.textContent = String(Math.floor(current / 7));
+    let tier = "base";
+    if (current >= 30) tier = "blue30";
+    else if (current >= 21) tier = "red21";
+    else if (current >= 14) tier = "red14";
+    else if (current >= 7) tier = "red7";
+    else if (current >= 3) tier = "red3";
+    else if (current >= 1) tier = "fire";
+    streakCard.dataset.tier = tier;
+
+    const week = document.getElementById("study-streak-week");
+    if (week) {
+      const labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const firstDay = new Date(todayDate);
+      firstDay.setDate(todayDate.getDate() - 6);
+      week.innerHTML = "";
+      for (let offset = 0; offset < 7; offset++) {
+        const date = new Date(firstDay);
+        date.setDate(firstDay.getDate() + offset);
+        const key = dayKey(date);
+        const done = activeDays.has(key);
+        const isToday = key === todayKey;
+        const item = document.createElement("div");
+        item.className = "study-streak-day" + (done ? " is-done" : "") + (isToday ? " is-today" : "");
+        item.setAttribute("aria-label", labels[date.getDay()] + (done ? ", study goal completed" : isToday ? ", today" : ", no completed study goal"));
+        const day = document.createElement("span");
+        day.className = "study-streak-day-name";
+        day.textContent = labels[date.getDay()];
+        const state = document.createElement("span");
+        state.className = "study-streak-day-state";
+        state.textContent = done ? "✓" : isToday ? "" : "·";
+        item.append(day, state);
+        week.append(item);
+      }
+    }
     streakCard.setAttribute("aria-label", current + " consecutive study " +
-      (current === 1 ? "day" : "days") + " and " + Math.floor(current / 7) +
-      " complete streak " + (Math.floor(current / 7) === 1 ? "week" : "weeks") +
-      "; a day counts after 10 minutes of study.");
+      (current === 1 ? "day" : "days") + ". Weekly activity shown for the last seven days. A day counts after 10 minutes of study.");
   }
   renderStudyStreak();
   const pendingDbName = "coolanas-study-analytics-sync-v1:" + activeAccountId;
