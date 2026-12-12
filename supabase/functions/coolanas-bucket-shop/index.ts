@@ -142,14 +142,17 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      // Only explicitly public publications belong in the public catalogue.
-      // Password-protected/private listings must not reveal names, thumbnails,
-      // publisher metadata, or signed asset URLs to other accounts.
-      const publicRows = (data ?? []).filter((row: any) => {
+      // Public listings and password-protected listings are both discoverable:
+      // the publishing UI explicitly promises that protected buckets can be found.
+      // Only password-protected rows with a real password hash are discoverable
+      // under private visibility. Their contents remain gated by verify_access.
+      const discoverableRows = (data ?? []).filter((row: any) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
-        return visibility === "public";
+        const passwordHash = row.metadata?.passwordHash ?? row.metadata?.accessCodeHash;
+        return visibility === "public" ||
+          (visibility === "private" && typeof passwordHash === "string" && passwordHash.length > 0);
       });
-      const liveBucketIds = publicRows
+      const liveBucketIds = discoverableRows
         .filter((row: any) => row.publication_type === "live" && typeof row.bucket_id === "string")
         .map((row: any) => row.bucket_id);
       const { data: bucketRows, error: bucketRowsError } = liveBucketIds.length
@@ -161,7 +164,7 @@ Deno.serve(async (req: Request) => {
       // A live publication is valid only while its original bucket still exists
       // and remains owned by the account that published it. Deleted/moved buckets
       // are omitted instead of leaving stale, clickable cards in the catalogue.
-      const visible = publicRows.filter((row: any) => {
+      const visible = discoverableRows.filter((row: any) => {
         if (row.publication_type !== "live") return false;
         const bucket = bucketById.get(row.bucket_id);
         return Boolean(bucket && bucket.owner_id === row.owner_id && bucket.item_type === "folder");
@@ -169,7 +172,9 @@ Deno.serve(async (req: Request) => {
       const { data: publicProfiles } = await admin.rpc("coolanas_public_usernames");
       const profileById = new Map((Array.isArray(publicProfiles) ? publicProfiles : []).map((profile: any) => [profile.user_id, profile]));
       const listings = await Promise.all(visible.map(async (row: any) => {
-        const thumbnailKey = row.metadata?.thumbnailKey ?? row.metadata?.config?.thumbnail_key ?? null;
+        const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
+        const passwordProtected = visibility === "private";
+        const thumbnailKey = passwordProtected ? null : (row.metadata?.thumbnailKey ?? row.metadata?.config?.thumbnail_key ?? null);
         let thumbnailUrl: string | null = null;
         if (typeof thumbnailKey === "string" && thumbnailKey.startsWith(row.storage_prefix)) {
           try {
@@ -181,6 +186,7 @@ Deno.serve(async (req: Request) => {
         // currently signed-in viewer or a potentially stale publication label.
         const rootBucket = bucketById.get(row.bucket_id);
         const rootOwnerId = rootBucket?.owner_id ?? row.owner_id;
+        const isListingOwner = Boolean(viewerUserId && (rootOwnerId === viewerUserId || row.owner_id === viewerUserId));
         const ownerProfile = profileById.get(rootOwnerId);
         const ownerUsername = typeof ownerProfile?.username === "string" && ownerProfile.username.trim()
           ? ownerProfile.username.trim()
@@ -204,11 +210,11 @@ Deno.serve(async (req: Request) => {
           id: row.id, ownerUit: row.owner_uit, bID: "#" + row.bid,
           type: "live",
           bucketName: row.bucket_name, ownerUsername, ownerAvatarUrl,
-          description: typeof row.metadata?.description === "string" ? row.metadata.description : "",
+          description: passwordProtected ? "" : (typeof row.metadata?.description === "string" ? row.metadata.description : ""),
           folderColor: typeof rootBucket?.folder_color === "string" ? rootBucket.folder_color : null,
           createdAt: row.created_at, thumbnailUrl,
-          isOwner: Boolean(viewerUserId && (rootOwnerId === viewerUserId || row.owner_id === viewerUserId)),
-          accessRequired: false,
+          isOwner: isListingOwner,
+          accessRequired: passwordProtected && !isListingOwner,
         };
       }));
       let ownedPublicationIds: string[] = [];
@@ -719,15 +725,54 @@ Deno.serve(async (req: Request) => {
       const bucketPrefix = bucketRow.storage_path.endsWith("/") ? bucketRow.storage_path : bucketRow.storage_path + "/";
 
         const { data: existingPublications, error: existingError } = await admin.from("coolanas_bucket_shop_publications")
-          .select("id,owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status")
+          .select("id,owner_uit,bid,publication_type,bucket_name,owner_username,storage_prefix,created_at,status,metadata")
           .eq("owner_internal_number", internalUserNumber).eq("owner_id", userId).eq("bucket_id", bucketRow.id)
           .eq("publication_type", "live");
         if (existingError) throw existingError;
         const activePublication = (existingPublications ?? []).find((row: any) => row.status === "published");
         if (activePublication) {
-          return json(409, { error: "This bucket is already published live.", listing: {
-            bID: "#" + activePublication.bid, type: "live", bucketName: activePublication.bucket_name,
-            ownerUsername: activePublication.owner_username, createdAt: activePublication.created_at,
+          // Publishing an already-live bucket updates its access settings and
+          // description instead of returning a misleading duplicate-publication
+          // error. The owner is verified above through the bucket identity.
+          const updatedMetadata = {
+            visibility, passwordHash, description,
+            config: {
+              version: 1, type: "live", visibility,
+              password_protected: visibility === "private",
+              owner_uit: profile.uit,
+              bucket_id: "#" + requestedBid, bucket_name: bucketRow.name,
+              versioned: false, published_at: new Date().toISOString(),
+            },
+            directory: {
+              version: 1, type: "live", visibility,
+              source: { uit: profile.uit, bID: "#" + requestedBid },
+            },
+          };
+          const { error: updateError } = await admin.from("coolanas_bucket_shop_publications")
+            .update({
+              bucket_name: bucketRow.name,
+              owner_username: username,
+              owner_uit: profile.uit,
+              metadata: updatedMetadata,
+            }).eq("id", activePublication.id).eq("owner_id", userId);
+          if (updateError) throw updateError;
+
+          if (typeof activePublication.storage_prefix === "string" && activePublication.storage_prefix) {
+            for (const [name, value] of Object.entries({
+              "config.json": updatedMetadata.config,
+              "directory.json": updatedMetadata.directory,
+            })) {
+              await s3.send(new PutObjectCommand({
+                Bucket: b2Bucket,
+                Key: activePublication.storage_prefix + name,
+                Body: JSON.stringify(value, null, 2),
+                ContentType: "application/json; charset=utf-8",
+              }));
+            }
+          }
+          return json(200, { success: true, updated: true, listing: {
+            bID: "#" + activePublication.bid, type: "live", bucketName: bucketRow.name,
+            ownerUsername: username, createdAt: activePublication.created_at,
           } }, origin);
         }
 
