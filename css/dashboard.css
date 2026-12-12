@@ -3593,3 +3593,15 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
 html.dark-mode .feedback-dialog{--panel-bg:#202329;--text-color:#f3f4f6;--muted-text:#a4a8b0;--input-bg:#171a1f}
 @media(max-width:480px){.feedback-dialog{padding:20px;border-radius:17px}.feedback-modal{padding:12px}}
 @media(prefers-reduced-motion:reduce){.feedback-choice{transition:none}}
+
+/* Feedback editor and image paste previews */
+.feedback-choice:hover{background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.55)}
+.feedback-submit{background:#3b82f6;color:#fff;border-color:#3b82f6}
+.feedback-submit:hover{background:#2563eb;border-color:#2563eb}
+.feedback-editor{box-sizing:border-box;width:100%;min-height:130px;max-height:300px;overflow:auto;resize:none;padding:12px;border:1px solid rgba(128,128,128,.28);border-radius:12px;background:var(--input-bg,rgba(128,128,128,.06));color:inherit;font:13px/1.5 Inter,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+.feedback-editor:empty:before{content:attr(data-placeholder);color:var(--muted-text,#888);pointer-events:none}
+.feedback-editor:focus{outline:2px solid rgba(59,130,246,.5);outline-offset:1px}
+.feedback-image-previews{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
+.feedback-image-preview{position:relative;width:76px;height:76px}
+.feedback-image-preview img{width:100%;height:100%;object-fit:cover;border-radius:9px;border:1px solid rgba(128,128,128,.25)}
+.feedback-image-preview button{position:absolute;top:-6px;right:-6px;width:23px;height:23px;border:0;border-radius:50%;background:#2563eb;color:white;font-size:17px;line-height:1;cursor:pointer}
