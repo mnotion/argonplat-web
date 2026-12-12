@@ -3322,3 +3322,18 @@ body.timer-focus .menu-tooltip-20 {
 /* Spotify embed sign-in helpers */
 .spotify-auth-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.spotify-auth-actions button{border:1px solid #444;border-radius:16px;background:#202020;color:#eee;padding:5px 9px;font-size:10px;font-weight:600;cursor:pointer;white-space:nowrap}.spotify-auth-actions button:first-child{background:#1ed760;color:#111;border-color:#1ed760}.spotify-auth-actions button:hover{filter:brightness(1.12)}
 @media(max-width:700px){.spotify-player-heading{max-width:calc(100% - 100px);flex-wrap:wrap;row-gap:4px}.spotify-auth-actions{margin-top:0;gap:4px}.spotify-auth-actions button{padding:4px 7px;font-size:9px}}
+
+/* Full-height Spotify playlist embeds need Spotify's 352px layout. */
+.spotify-player{min-height:374px;height:374px;padding:12px 18px 10px 190px}
+.spotify-embed-wrap{height:352px;min-height:352px}
+.spotify-embed-wrap iframe{height:352px;min-height:352px}
+.spotify-player-heading{top:18px;transform:none}
+@media(max-width:700px){
+ .spotify-player{height:390px;min-height:390px;padding:36px 10px 9px}
+ .spotify-player-heading{top:8px;transform:none}
+ .spotify-embed-wrap{height:352px;min-height:352px}
+ .spotify-embed-wrap iframe{height:352px;min-height:352px}
+ .spotify-playlist-drawer{bottom:390px}
+ body{padding-bottom:390px}
+ .menu-tooltip-20{bottom:402px!important}
+}
