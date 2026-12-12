@@ -3541,3 +3541,16 @@ html.dark-mode .noise-picker button{--noise-option-bg:#25272b;--noise-option-fg:
   font-size:11px!important;
   font-weight:700!important;
 }
+
+
+/* Critical: grid display must never override the hidden attribute. */
+.noise-picker[hidden]{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+.noise-picker.is-closing{
+  display:grid!important;
+  opacity:1;
+  animation:noise-picker-close .18s ease-in forwards!important;
+}
