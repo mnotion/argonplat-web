@@ -3,19 +3,23 @@
   if(!icon||document.getElementById("brown-noise-player"))return;
   const picker=document.createElement("div");
   picker.id="noise-picker";picker.className="noise-picker";picker.hidden=true;
-  picker.setAttribute("aria-label","Choose ambient noise");
-  picker.innerHTML='<button type="button" data-noise="brown">Brown noise</button><button type="button" data-noise="pink">Pink noise</button><button type="button" data-noise="white">White noise</button>';
+  picker.setAttribute("aria-label","Choose ambient sounds");
+  picker.innerHTML='<div class="noise-picker-heading">Noise</div><button type="button" data-sound="brown">Brown noise</button><button type="button" data-sound="pink">Pink noise</button><button type="button" data-sound="white">White noise</button><div class="noise-picker-heading nature-heading">Nature</div><button type="button" data-sound="forest">Forest</button><button type="button" data-sound="rain">Rain</button><button type="button" data-sound="river">River</button><button type="button" data-sound="fire">Fire</button>';
   document.body.append(picker);
   const player=document.createElement("section");
   player.id="brown-noise-player";player.className="brown-player";player.hidden=true;
-  player.setAttribute("aria-label","Ambient noise player");
+  player.setAttribute("aria-label","Ambient sound player");
   player.innerHTML='<div id="noise-youtube-wrap" class="noise-youtube-wrap" hidden></div><button type="button" class="brown-player-close" id="brown-player-close" aria-label="Close player">×</button>';
   document.body.append(player);
   let youtubeFrame=null;
   const youtubeSources={
     brown:{id:"SyF5Hpwo3WA",start:10,label:"Brown noise"},
     pink:{id:"bIjlfqPDTjY",start:15,label:"Pink noise"},
-    white:{id:"HiolzmflGEU",start:0,label:"White noise"}
+    white:{id:"HiolzmflGEU",start:0,label:"White noise"},
+    forest:{id:"29XymHesxa0",start:0,label:"Forest"},
+    rain:{id:"8plwv25NYRo",start:0,label:"Rain"},
+    river:{id:"IvjMgVS6kng",start:0,label:"River"},
+    fire:{id:"mSX3OyW9Rao",start:0,label:"Fire"}
   };
   function stopYoutube(){
     const wrap=document.getElementById("noise-youtube-wrap");
@@ -27,7 +31,7 @@
     stopYoutube();wrap.hidden=false;
     const sourceInfo=youtubeSources[type];
     youtubeFrame=document.createElement("iframe");
-    youtubeFrame.title=sourceInfo.label+" YouTube video";
+    youtubeFrame.title=sourceInfo.label+" sound video";
     youtubeFrame.allow="autoplay; encrypted-media; picture-in-picture";
     youtubeFrame.referrerPolicy="strict-origin-when-cross-origin";
     youtubeFrame.src="https://www.youtube-nocookie.com/embed/"+sourceInfo.id+"?start="+sourceInfo.start+"&autoplay=1&controls=1&playsinline=1";
@@ -36,8 +40,11 @@
   }
   function positionPicker(){
     const rect=icon.getBoundingClientRect();
-    picker.style.left=Math.max(8,Math.min(window.innerWidth-156,rect.left+rect.width/2-72))+"px";
-    picker.style.top=Math.max(8,rect.top-150)+"px";
+    const height=Math.min(430,window.innerHeight-24);
+    picker.style.left=Math.max(8,Math.min(window.innerWidth-172,rect.left+rect.width/2-78))+"px";
+    picker.style.top=Math.max(8,rect.top-height-12)+"px";
+    picker.style.maxHeight=height+"px";
+    picker.style.overflowY="auto";
   }
   function closePicker(){picker.classList.remove("is-open");picker.hidden=true;icon.setAttribute("aria-expanded","false");}
   icon.setAttribute("aria-haspopup","true");icon.setAttribute("aria-expanded","false");
@@ -48,9 +55,9 @@
     void picker.offsetWidth;picker.classList.add("is-open");icon.setAttribute("aria-expanded","true");
   });
   picker.addEventListener("click",event=>{
-    const button=event.target.closest("[data-noise]");
+    const button=event.target.closest("[data-sound]");
     if(!button)return;
-    closePicker();startYoutube(button.dataset.noise);
+    closePicker();startYoutube(button.dataset.sound);
   });
   document.addEventListener("click",event=>{
     if(!picker.hidden&&!picker.contains(event.target)&&!icon.contains(event.target))closePicker();
