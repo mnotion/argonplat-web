@@ -791,6 +791,14 @@ function renderShopCatalog() {
       card.append(artwork,title,actions);
     }
 
+    if (listing.passwordProtected === true) {
+      const protectionLabel = document.createElement("span");
+      protectionLabel.className = "shop-listing-protection-label";
+      protectionLabel.textContent = "Password protected";
+      protectionLabel.setAttribute("aria-label", "This listing requires a password for other users");
+      card.append(protectionLabel);
+    }
+
     if (listing.isOwner) {
       const revokeButton = document.createElement("button");
       revokeButton.type = "button";
