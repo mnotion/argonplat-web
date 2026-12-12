@@ -2194,8 +2194,6 @@ function collectFeedbackBrowserMetadata() {
   return {
     page_url: location.origin + location.pathname,
     page_title: document.title,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
-    locale: nav.language || "",
     browser,
     operating_system: operatingSystem,
     device_type: deviceType
