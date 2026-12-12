@@ -880,9 +880,10 @@ function setupStudyStopwatch() {
     if (!canSyncDashboard() || Date.now() - lastCloudAnalyticsBootstrapAt < 30000) return;
     lastCloudAnalyticsBootstrapAt = Date.now();
     try {
-      const queuedSync = await flushPendingAnalytics({
-        includeSnapshot:localStorage.getItem(migrationKey) !== "1"
-      });
+      // Completed study intervals are queued individually. Never upload the
+      // whole browser cache as a snapshot here: it can resurrect stale dates
+      // that were deliberately removed from the cloud account.
+      const queuedSync = await flushPendingAnalytics({includeSnapshot:false});
       if (queuedSync?.success === false) return;
       const {data,error} = await supabase.functions.invoke("coolanas-files-b2", {
         body:{action:"analytics_get"}
@@ -897,6 +898,7 @@ function setupStudyStopwatch() {
       // snapshot is therefore authoritative here; merging the old browser
       // cache back with Math.max() resurrects dates removed on another device.
       localStorage.setItem(dailyKey, JSON.stringify(daily));
+      localStorage.setItem(migrationKey, "1");
       const dailySubjectsKey = "coolanas-study-daily-subjects-v1:" + activeAccountId;
       const localSubjects = (() => { try { return JSON.parse(localStorage.getItem(dailySubjectsKey) || "{}"); } catch { return {}; } })();
       for (const [date,subjects] of Object.entries(localSubjects)) {
