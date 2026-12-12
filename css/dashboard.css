@@ -3683,12 +3683,14 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 .study-streak-flame-outer { fill:#e5e6e8; }
 .study-streak-flame-inner { fill:#777b80; stroke:#bfc2c6; stroke-width:4; stroke-linejoin:round; }
 .study-streak-week {
-  position:absolute; z-index:4; left:12px; right:12px; bottom:12px;
-  width:auto; box-sizing:border-box; display:grid;
+  position:absolute !important; z-index:10 !important;
+  left:12px !important; right:12px !important; bottom:12px !important;
+  width:auto !important; min-height:48px; box-sizing:border-box;
+  display:grid !important; visibility:visible !important; opacity:1 !important;
   grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px;
-  padding:7px 8px; border:1px solid rgba(255,255,255,.14);
-  border-radius:12px; background:rgba(255,255,255,.09);
-  box-shadow:0 5px 16px rgba(0,0,0,.10); backdrop-filter:blur(12px);
+  padding:7px 8px; border:1px solid rgba(255,255,255,.2);
+  border-radius:12px; background:rgba(24,24,27,.72);
+  box-shadow:0 5px 16px rgba(0,0,0,.18); backdrop-filter:blur(12px);
 }
 .study-streak-day { min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; padding:5px 1px 4px; border-radius:9px; background:rgba(255,255,255,.07); }
 .study-streak-day-name { font-size:9px; line-height:1; color:rgba(255,255,255,.72); font-weight:650; }
@@ -3724,7 +3726,7 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   @keyframes streak-flame-pulse { from{transform:scale(.97) rotate(-1deg)} to{transform:scale(1.04) rotate(1deg)} }
 }
 @media(max-width:1050px) {
-  .study-streak-card { left:18px;width:254px;min-height:196px;padding:14px;border-radius:19px; }
+  .study-streak-card { left:18px;width:254px;min-height:210px;padding:14px;border-radius:19px; }
   .study-streak-week { left:10px;right:10px;bottom:10px;width:auto; }
   .study-streak-copy > strong { font-size:34px; }
   .study-streak-flame { width:100px;height:119px;right:0;top:5px; }
@@ -3732,7 +3734,7 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   .study-streak-week { margin-top:15px;gap:4px; }
 }
 @media(max-width:760px) {
-  .study-streak-card { top:auto;bottom:92px;left:16px;transform:none;width:220px;min-height:178px;padding:12px;border-radius:16px; }
+  .study-streak-card { top:auto;bottom:92px;left:16px;transform:none;width:220px;min-height:190px;padding:12px;border-radius:16px; }
   .study-streak-week { left:9px;right:9px;bottom:9px;width:auto; }
   .study-streak-copy > strong { font-size:29px; }
   .study-streak-copy > span { font-size:10px; }
