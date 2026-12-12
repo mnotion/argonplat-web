@@ -43,7 +43,8 @@ async function getAnalyticsSession() {
   }
   const result = await Promise.race([
     supabase.auth.getSession(),
-    new Promise((_, reject) => window.setTimeout(() => reject(new Error("Session check timed out.")), 7000))
+    new Promise((_, reject) => window.setTimeout(
+      () => reject(new Error("Session check timed out. Please refresh and try again.")), 5000))
   ]);
   if (result.error) throw result.error;
   return result.data.session || null;
