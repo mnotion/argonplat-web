@@ -3757,3 +3757,68 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   .study-streak-day-name { font-size:8px; }
   .study-streak-day-state { width:16px;height:16px;font-size:10px; }
 }
+
+
+/* Study streak: animate the actual panel dimensions and fade its contents. */
+.study-streak-card {
+  height:210px;
+  min-height:210px;
+  transition:
+    width .42s cubic-bezier(.22,.8,.25,1),
+    height .42s cubic-bezier(.22,.8,.25,1),
+    min-height .42s cubic-bezier(.22,.8,.25,1),
+    padding .42s cubic-bezier(.22,.8,.25,1),
+    border-radius .42s cubic-bezier(.22,.8,.25,1),
+    background .3s ease,
+    box-shadow .3s ease;
+  background:linear-gradient(145deg,rgba(85,88,93,.43) 0%,rgba(37,39,43,.38) 100%);
+  border-color:rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  backdrop-filter:blur(22px) saturate(145%);
+}
+.study-streak-card.is-collapsed {
+  width:48px!important;
+  height:48px!important;
+  min-height:48px!important;
+}
+.study-streak-card.is-expanded {
+  height:210px!important;
+  min-height:210px!important;
+}
+.study-streak-card .streak-panel-title,
+.study-streak-card .study-streak-copy,
+.study-streak-card .study-streak-week,
+.study-streak-card .study-streak-smile,
+.study-streak-card .study-streak-flame,
+.study-streak-card .study-streak-sparks {
+  opacity:1;
+  visibility:visible;
+  transform:translateY(0) scale(1);
+  transition:opacity .2s ease,transform .3s cubic-bezier(.22,.8,.25,1),visibility 0s linear 0s;
+}
+.study-streak-card.is-collapsed .streak-panel-title,
+.study-streak-card.is-collapsed .study-streak-copy,
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks {
+  display:flex!important;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transform:translateY(7px) scale(.96);
+  transition:opacity .16s ease,transform .24s ease,visibility 0s linear .24s;
+}
+.study-streak-card.is-collapsed .study-streak-week,
+.study-streak-card.is-collapsed .study-streak-smile,
+.study-streak-card.is-collapsed .study-streak-flame,
+.study-streak-card.is-collapsed .study-streak-sparks { display:block!important; }
+.study-streak-card.is-collapsed .streak-panel-title { display:block!important; }
+.study-streak-card.is-collapsed .study-streak-copy { display:flex!important; }
+@media(prefers-reduced-motion:reduce) {
+  .study-streak-card,
+  .study-streak-card *,
+  .study-streak-card .dashboard-panel-toggle {
+    transition:none!important;
+  }
+}
