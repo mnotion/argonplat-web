@@ -5362,3 +5362,11 @@ html.dark-mode #shop-view #shop-listings > .shop-bucket-row > .shop-listing-revo
   #shop-view .shop-toolbar > #shop-publish-button { padding-left:10px !important; }
   #shop-view .shop-toolbar > #shop-publish-button > span { background:transparent !important; color:#2478d3 !important; padding:5px 0 !important; }
 }
+
+
+/* Keep the Shop sidebar close to the left edge on wide screens. */
+@media (min-width:641px) {
+  #shop-view.bucket-shop-view {
+    padding-left:12px !important;
+  }
+}
