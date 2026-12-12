@@ -1,5 +1,5 @@
 (()=>{
-  const icon=document.querySelector('.menu-tooltip-20-anchor[aria-label="Music"]');
+  const icon=document.querySelector('.menu-tooltip-20-anchor[aria-label="Noises"]');
   if(!icon||document.getElementById("brown-noise-player"))return;
   const picker=document.createElement("div");
   picker.id="noise-picker";picker.className="noise-picker";picker.hidden=true;
