@@ -10,7 +10,7 @@
   <title>mnotion</title>
   <script src="/js/theme.js?v=theme-account-cache-1"></script>
   <script src="/js/offline-navigation.js?v=2" defer></script>
-  <link rel="stylesheet" href="/css/dashboard.css?v=spotify-player-1">
+  <link rel="stylesheet" href="/css/dashboard.css?v=spotify-embed-2">
   <link rel="stylesheet" href="/css/theme.css?v=sitewide-theme-2">
   <link rel="stylesheet" href="/css/site-navigation.css?v=universal-profile-nav-1">
   <link rel="stylesheet" href="/css/loading.css?v=stagger-reveal-1">
@@ -110,13 +110,17 @@
 
     <aside class="spotify-playlist-drawer" id="spotify-playlist-drawer" aria-label="Spotify playlists" aria-hidden="true" hidden>
       <div class="spotify-drawer-head"><div><span class="spotify-eyebrow">YOUR LIBRARY</span><h2>Playlists</h2></div><button type="button" id="spotify-playlist-close" aria-label="Close playlists">×</button></div>
-      <div class="spotify-playlist-content"><div class="spotify-playlist-list" id="spotify-playlist-list"><p class="spotify-muted">Connect Spotify to view your playlists.</p></div><section class="spotify-track-list" id="spotify-track-list" hidden><button type="button" class="spotify-back-playlists" id="spotify-back-playlists">← All playlists</button><h3 id="spotify-selected-playlist">Songs</h3><div id="spotify-playlist-tracks"></div></section></div>
+      <form class="spotify-add-form" id="spotify-add-form">
+        <label for="spotify-playlist-url">Add a Spotify link</label>
+        <div><input id="spotify-playlist-url" type="url" inputmode="url" placeholder="Paste a playlist link…" required><button type="submit">Add</button></div>
+        <p>Paste a public Spotify playlist, album or track link. Private playlists may not play.</p>
+      </form>
+      <div class="spotify-playlist-content"><div class="spotify-playlist-list" id="spotify-playlist-list"><p class="spotify-muted">Add a Spotify link to get started.</p></div></div>
     </aside>
     <section class="spotify-player" id="spotify-player" aria-label="Spotify player">
-      <div class="spotify-track-info"><img id="spotify-track-art" alt="" src="" hidden><div class="spotify-track-copy"><strong id="spotify-track-name">Spotify</strong><span id="spotify-track-artist">Connect your account</span></div></div>
-      <div class="spotify-player-centre"><div class="spotify-controls"><button type="button" id="spotify-shuffle" aria-label="Toggle shuffle" title="Shuffle">⤨</button><button type="button" id="spotify-previous" aria-label="Previous track" title="Previous">|◀</button><button type="button" class="spotify-play" id="spotify-play" aria-label="Play" title="Play">▶</button><button type="button" id="spotify-next" aria-label="Next track" title="Next">▶|</button><button type="button" id="spotify-playlists-toggle" aria-label="Open playlists" title="Playlists">☷</button></div><div class="spotify-progress"><span id="spotify-current-time">0:00</span><input id="spotify-seek" type="range" min="0" max="1000" value="0" aria-label="Seek through track"><span id="spotify-duration">0:00</span></div></div>
-      <div class="spotify-player-extra"><button type="button" id="spotify-connect" class="spotify-connect">Connect Spotify</button><label class="spotify-volume"><span aria-hidden="true">♪</span><input id="spotify-volume" type="range" min="0" max="100" value="50" aria-label="Volume"></label></div>
-      <div class="spotify-player-status" id="spotify-player-status" role="status" aria-live="polite"></div>
+      <div class="spotify-player-heading"><strong id="spotify-embed-title">Spotify</strong><span id="spotify-embed-subtitle">Choose a playlist</span></div>
+      <div class="spotify-embed-wrap" id="spotify-embed-wrap"><div class="spotify-embed-empty">Open Playlists and paste a Spotify link to start listening.</div></div>
+      <button type="button" id="spotify-playlists-toggle" class="spotify-library-toggle" aria-label="Open playlists" title="Playlists">☷ Playlists</button>
     </section>
 
   <!-- From Uiverse.io by 20essentials - https://uiverse.io/20essentials/grumpy-squid-37
@@ -177,7 +181,7 @@
 
 
   <script type="module" src="/js/dashboard.js?v=spotify-player-1"></script>
-  <script type="module" src="/js/spotify-player.js?v=1"></script>
+  <script type="module" src="/js/spotify-player.js?v=2"></script>
   <script src="/js/upload-manager.js?v=11" defer></script>
 </body>
 </html>
