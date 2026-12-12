@@ -2059,7 +2059,8 @@ document.getElementById("profile-signout").addEventListener("click", async () =>
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeProfileDrawer();
-    if (!feedbackModal.hidden) closeFeedbackModal();
+    if (!feedbackRecipientPreview.hidden) closeFeedbackRecipientPreview();
+    else if (!feedbackModal.hidden) closeFeedbackModal();
   }
 });
 
@@ -2074,7 +2075,18 @@ const feedbackImageFiles = [];
 const feedbackPrompt = document.getElementById("feedback-prompt");
 const feedbackStatus = document.getElementById("feedback-status");
 const feedbackSubmit = document.getElementById("feedback-submit");
+const feedbackRecipientPreview = document.getElementById("feedback-recipient-preview");
 let selectedFeedbackCategory = null;
+
+function closeFeedbackRecipientPreview() {
+  feedbackRecipientPreview.hidden = true;
+}
+document.getElementById("feedback-recipient-link").addEventListener("click", () => {
+  feedbackRecipientPreview.hidden = false;
+});
+feedbackRecipientPreview.addEventListener("click", event => {
+  if (event.target.closest("[data-recipient-close]")) closeFeedbackRecipientPreview();
+});
 
 function closeFeedbackModal() {
   feedbackModal.hidden = true;
