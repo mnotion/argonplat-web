@@ -391,7 +391,7 @@ async function refreshForkedShopBuckets(){
  const name=document.createElement("span");name.className="shared-bucket-name";name.textContent=fork.bucketName||"Untitled bucket";
  const owner=document.createElement("span");owner.className="forked-bucket-owner";owner.textContent=(fork.ownerUsername||"Unknown creator")+(Number.isFinite(Number(fork.sizeBytes))&&Number(fork.sizeBytes)>=0?" · "+formatStorage(Number(fork.sizeBytes)):"");
  open.append(artwork,name,owner);card.append(open);
- open.addEventListener("click",async()=>{open.disabled=true;try{const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"resolve",publicationId:fork.publicationId}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not load fork.");const w=window.open("about:blank","_blank");if(!w)throw new Error("Allow pop-ups to open fork files.");w.document.title=fork.bucketName;const h=w.document.createElement("h2");h.textContent=fork.bucketName+" · Live";w.document.body.append(h);for(const file of data.files||[]){const a=w.document.createElement("a");a.href=file.url;a.textContent=file.path;a.style.display="block";w.document.body.append(a);}}catch(e){alert(e.message||"Could not open fork.");}finally{open.disabled=false;}});
+ open.addEventListener("click",()=>openForkedBucket(fork,open));
  const remove=document.createElement("button");remove.type="button";remove.className="shared-bucket-manage forked-bucket-remove";remove.setAttribute("aria-label","Remove fork");remove.title="Remove fork";remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';remove.addEventListener("click",async()=>{remove.disabled=true;try{const r=await supabase.functions.invoke(shopFunction,{body:{action:"unfork",forkId:fork.id}});if(r.error||r.data?.error)throw new Error(r.data?.error||r.error?.message);await refreshForkedShopBuckets();}catch(e){remove.disabled=false;alert(e.message||"Could not remove fork.");}});card.append(remove);grid.append(card);}
  }catch(e){grid.replaceChildren();const p=document.createElement("p");p.className="shared-bucket-empty";p.textContent=e.message||"Could not load forks.";grid.append(p);}
 }
@@ -2643,6 +2643,47 @@ function openFolder(id) {
   currentFolderId = id;
   renderItems();
 }
+async function openForkedBucket(fork, trigger) {
+  if (trigger?.disabled) return;
+  if (trigger) trigger.disabled = true;
+  try {
+    const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork_open",forkId:fork.id}});
+    if(error||data?.error) throw new Error(data?.error||error?.message||"Could not open fork.");
+    const rootId="fork-root-"+fork.id;
+    const virtualItems=[{id:rootId,parent_id:null,name:data.bucketName||fork.bucketName||"Forked bucket",item_type:"folder",folder_color:fork.folderColor||"#4b9b76"}];
+    const folderIds=new Map([["",rootId]]);
+    const entries=Array.isArray(data.entries)?data.entries:[];
+    for(const entry of entries.filter(value=>value.type==="folder").sort((a,b)=>a.path.localeCompare(b.path))) {
+      const parts=entry.path.split("/");
+      const name=parts.pop();
+      const parentPath=parts.join("/");
+      const parentId=folderIds.get(parentPath);
+      if(!parentId) continue;
+      const id=rootId+"/"+entry.path;
+      folderIds.set(entry.path,id);
+      virtualItems.push({id,parent_id:parentId,name,item_type:"folder",folder_color:fork.folderColor||"#4b9b76"});
+    }
+    for(const entry of entries.filter(value=>value.type==="file")) {
+      const parts=entry.path.split("/");
+      const name=parts.pop();
+      const parentPath=parts.join("/");
+      const parentId=folderIds.get(parentPath);
+      if(!parentId||!entry.url) continue;
+      virtualItems.push({id:rootId+"/file/"+entry.path,parent_id:parentId,name,item_type:"file",forkedUrl:entry.url});
+    }
+    activeSharedBucket={id:rootId,name:data.bucketName||fork.bucketName||"Forked bucket",ownerUsername:fork.ownerUsername||"Unknown creator",permission:"view_download",isFork:true};
+    setBucketView("my-stuff");
+    items=virtualItems;
+    currentFolderId=rootId;
+    searchQuery="";
+    clearSelection();
+    renderItems();
+  } catch(error) {
+    alert(error.message||"Could not open fork.");
+  } finally {
+    if(trigger) trigger.disabled=false;
+  }
+}
 async function openSharedBucket(bucket) {
   sharedReturnView = activeBucketView === "pairs" ? "pairs" : activeBucketView;
   activeSharedBucket = {
@@ -3587,6 +3628,16 @@ async function openFile(item) {
   viewerDownload.hidden = true;
   viewerDownload.removeAttribute("href");
   viewerDownload.removeAttribute("download");
+  if (item.forkedUrl) {
+    viewerContent.replaceChildren();
+    if (/\\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
+      const img=document.createElement("img");img.alt=item.name;img.src=item.forkedUrl;viewerContent.append(img);
+    } else {
+      const frame=document.createElement("iframe");frame.title=item.name;frame.src=item.forkedUrl;frame.referrerPolicy="no-referrer";viewerContent.append(frame);
+    }
+    viewerDownload.href=item.forkedUrl;viewerDownload.target="_blank";viewerDownload.rel="noopener";viewerDownload.hidden=false;
+    return;
+  }
   const downloadAllowed = !activeSharedBucket || activeSharedBucket.permission !== "view";
   try {
     // Keep file bytes on Backblaze. Fetching a signed URL as a Blob requires
