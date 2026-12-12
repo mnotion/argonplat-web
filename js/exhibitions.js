@@ -3630,7 +3630,7 @@ async function openFile(item) {
   viewerDownload.removeAttribute("download");
   if (item.forkedUrl) {
     viewerContent.replaceChildren();
-    if (/\\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
+    if (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
       const img=document.createElement("img");img.alt=item.name;img.src=item.forkedUrl;viewerContent.append(img);
     } else {
       const frame=document.createElement("iframe");frame.title=item.name;frame.src=item.forkedUrl;frame.referrerPolicy="no-referrer";viewerContent.append(frame);
