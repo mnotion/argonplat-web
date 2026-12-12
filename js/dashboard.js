@@ -2256,12 +2256,11 @@ async function loadBulletin() {
       header.className = "bulletin-entry-header";
       const label = document.createElement("span");
       label.className = "bulletin-entry-type";
-      label.textContent = type === "criticism" ? "Criticism" : type === "bug" ? "Bug report" : "Developer";
+      label.textContent = item.display_name?.trim() || "Anonymous";
       const meta = document.createElement("span");
       meta.className = "bulletin-entry-meta";
       const date = new Date(item.created_at);
-      meta.textContent = (item.display_name || "Anonymous") + " · " +
-        (Number.isNaN(date.getTime()) ? "" : date.toLocaleString());
+      meta.textContent = Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
       header.append(label, meta);
       const body = document.createElement("p");
       body.className = "bulletin-entry-message";
