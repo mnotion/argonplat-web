@@ -19,7 +19,7 @@ html, body {
 
 main {
   position:relative;
-  z-index:1;
+  z-index:2;
   min-height:100vh;
   padding:24px 24px 112px;
 }
@@ -4185,7 +4185,7 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   inset:0;
   width:100vw;
   height:100vh;
-  z-index:0;
+  z-index:1;
   overflow:hidden;
   pointer-events:none;
   contain:strict;
