@@ -4183,10 +4183,16 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
 .ambient-particles {
   position:fixed;
   inset:0;
+  width:100vw;
+  height:100vh;
   z-index:0;
   overflow:hidden;
   pointer-events:none;
   contain:strict;
+  isolation:isolate;
+}
+body {
+  position:relative;
   isolation:isolate;
 }
 .ambient-particle-layer {
@@ -4199,8 +4205,10 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   background-repeat:no-repeat;
 }
 .ambient-particle-layer--one {
-  opacity:.78;
+  opacity:.9;
   background-image:
+    radial-gradient(circle,rgba(255,255,255,.78) 0 1.1px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,255,255,.65) 0 .9px,transparent 1.6px),
     radial-gradient(circle,rgba(255,255,255,.96) 0 1.25px,transparent 1.8px),
     radial-gradient(circle,rgba(255,255,255,.78) 0 1px,transparent 1.6px),
     radial-gradient(circle,rgba(255,255,255,.9) 0 1.5px,transparent 2px),
@@ -4214,8 +4222,10 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   animation:ambient-drift-one 34s ease-in-out infinite alternate;
 }
 .ambient-particle-layer--two {
-  opacity:.62;
+  opacity:.78;
   background-image:
+    radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 1.7px),
+    radial-gradient(circle,rgba(255,255,255,.6) 0 .8px,transparent 1.5px),
     radial-gradient(circle,rgba(255,255,255,.92) 0 1px,transparent 1.7px),
     radial-gradient(circle,rgba(255,255,255,.8) 0 1.4px,transparent 2px),
     radial-gradient(circle,rgba(255,255,255,.95) 0 .9px,transparent 1.6px),
@@ -4228,8 +4238,10 @@ html.dark-mode .feedback-email-preview{background:#171a1f}
   animation:ambient-drift-two 43s ease-in-out infinite alternate;
 }
 .ambient-particle-layer--three {
-  opacity:.48;
+  opacity:.68;
   background-image:
+    radial-gradient(circle,rgba(255,255,255,.68) 0 .9px,transparent 1.6px),
+    radial-gradient(circle,rgba(255,255,255,.58) 0 .8px,transparent 1.5px),
     radial-gradient(circle,rgba(255,255,255,.9) 0 .8px,transparent 1.5px),
     radial-gradient(circle,rgba(255,255,255,.82) 0 1.3px,transparent 1.9px),
     radial-gradient(circle,rgba(255,255,255,.95) 0 1px,transparent 1.7px),
