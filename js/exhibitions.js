@@ -2719,6 +2719,38 @@ function closeItemContextMenu() {
   if (itemContextMenu) itemContextMenu.remove();
   itemContextMenu = null;
 }
+async function downloadContextItem(item) {
+  try {
+    if (item.item_type === "file") {
+      const result = await filesAction("download", {id:item.id});
+      if (!result?.downloadUrl) throw new Error("The download link could not be created.");
+      const link = document.createElement("a");
+      link.href = result.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.download = item.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    const result = await filesAction("download_archive_manifest", {id:item.id});
+    const files = Array.isArray(result?.files) ? result.files : [];
+    if (!files.length) { alert("This folder contains no downloadable files."); return; }
+    for (const file of files) {
+      if (!file?.downloadUrl) continue;
+      const link = document.createElement("a");
+      link.href = file.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.download = String(file.name || "").split("/").pop() || "download";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      await new Promise(resolve => setTimeout(resolve, 180));
+    }
+  } catch (error) { alert(error.message || "Download failed."); }
+}
 function openItemContextMenu(item, anchor, point) {
   closeItemContextMenu();
   const menu = document.createElement("div");
