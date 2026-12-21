@@ -2662,7 +2662,16 @@ function renderItems() {
         event.dataTransfer.setData("text/plain", internalDragIds.join(","));
         if (internalDragIds.length > 1) {
           const dragImage = createSelectionDragImage(internalDragIds);
+          // Chromium needs the custom drag image to be attached to the document
+          // when setDragImage is called; a detached canvas falls back to the card.
+          dragImage.style.position = "fixed";
+          dragImage.style.left = "0";
+          dragImage.style.top = "0";
+          dragImage.style.zIndex = "2147483647";
+          dragImage.style.pointerEvents = "none";
+          document.body.append(dragImage);
           event.dataTransfer.setDragImage(dragImage, 36, 28);
+          window.setTimeout(() => dragImage.remove(), 0);
         }
         requestAnimationFrame(() => {
           card.classList.add("is-being-dragged");
