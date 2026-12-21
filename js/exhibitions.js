@@ -2566,21 +2566,6 @@ function renderItems() {
       card.append(thumbnail);
       queuePdfThumbnail(item, thumbnail);
     }
-    let settings = null;
-    if (!isReadOnlyShared) {
-      settings = document.createElement("button");
-      settings.type = "button";
-      settings.className = "settings-dot";
-      settings.title = "Item settings";
-      settings.setAttribute("aria-label", "Settings for " + item.name);
-      settings.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-        openItemContextMenu(item, settings);
-      });
-      settings.setAttribute("aria-label", "More options for " + item.name);
-      settings.title = "More options";
-    }
     const name = document.createElement("span");
     name.className = "file-name";
     name.textContent = item.name;
@@ -2609,7 +2594,6 @@ function renderItems() {
       const actions = document.createElement("div");
       actions.className = "bucket-actions";
       actions.setAttribute("aria-label", "Bucket actions");
-      if (settings) actions.append(settings);
       actions.append(share);
       details.append(meta, actions);
       card.append(details);
@@ -2638,7 +2622,6 @@ function renderItems() {
       });
     }
     card.addEventListener("click", event => {
-      if (event.target.closest(".settings-dot,.item-context-menu")) return;
       if (card.dataset.dragged === "true") {
         card.dataset.dragged = "false";
         event.preventDefault();
@@ -2767,23 +2750,74 @@ function openItemContextMenu(item, anchor, point) {
       });
     }
     menu.append(button);
+    return button;
+  };
+  const addSubmenu = (label, entries, separator = false) => {
+    const wrap = document.createElement("div");
+    wrap.className = "item-context-submenu-wrap" + (separator ? " has-separator" : "");
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "item-context-option item-context-submenu-trigger";
+    trigger.setAttribute("role", "menuitem");
+    trigger.setAttribute("aria-haspopup", "true");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML = "<span></span><span class='item-context-chevron'>›</span>";
+    trigger.firstElementChild.textContent = label;
+    const panel = document.createElement("div");
+    panel.className = "item-context-menu item-context-submenu";
+    panel.setAttribute("role", "menu");
+    for (const entry of entries) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "item-context-option";
+      option.setAttribute("role", "menuitem");
+      option.textContent = entry;
+      option.disabled = true;
+      option.title = "Coming soon";
+      const note = document.createElement("span");
+      note.className = "item-context-soon";
+      note.textContent = "Soon";
+      option.append(note);
+      panel.append(option);
+    }
+    wrap.append(trigger, panel);
+    menu.append(wrap);
+    const show = () => {
+      panel.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+      const r = wrap.getBoundingClientRect();
+      const width = 238;
+      const rightFits = r.right + width <= window.innerWidth - 8;
+      panel.style.left = rightFits ? "100%" : "auto";
+      panel.style.right = rightFits ? "auto" : "100%";
+      panel.style.top = "0";
+      const pr = panel.getBoundingClientRect();
+      if (pr.bottom > window.innerHeight - 8) panel.style.top = Math.max(8 - r.top, window.innerHeight - 8 - pr.bottom) + "px";
+    };
+    const hide = () => {
+      panel.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+    };
+    wrap.addEventListener("mouseenter", show);
+    wrap.addEventListener("mouseleave", hide);
+    trigger.addEventListener("focus", show);
+    trigger.addEventListener("click", event => {
+      event.stopPropagation();
+      panel.classList.contains("is-open") ? hide() : show();
+    });
   };
   addAction(item.item_type === "folder" ? "Open folder" : "Open file", {action:"open"});
   if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings", separator:true});
-  addAction("Rename", {disabled:true, separator:true});
-  addAction("Move to…", {disabled:true});
-  if (item.item_type === "file") {
-    addAction("Download", {disabled:true});
-    addAction("Preview details", {disabled:true});
-  } else {
-    addAction("Publish", {disabled:true});
-    addAction("Share folder", {disabled:true});
-  }
-  addAction("Statistics", {disabled:true, separator:true});
-  addAction("Permissions", {disabled:true});
-  addAction("Copy link", {disabled:true});
-  addAction("Duplicate", {disabled:true});
-  addAction("Delete", {disabled:true, separator:true});
+  addSubmenu("Organize", item.item_type === "folder"
+    ? ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Compress folder","Download as ZIP"]
+    : ["Rename file","Move file","Copy file","Duplicate file","Add to favourites","Add tag","Replace file","Version history"]);
+  addSubmenu("Sharing & publishing", item.item_type === "folder"
+    ? ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing"]
+    : ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Manage permissions"]);
+  addSubmenu("Insights & statistics", ["Overview","Storage used","File count","Folder contents","Activity history","Access history","Download statistics","Last modified"]);
+  addSubmenu("Permissions & security", ["View permissions","Edit permissions","Manage collaborators","Restrict downloads","Set expiration","Password protection","Audit activity"]);
+  addSubmenu("Manage", ["Select","Move to trash","Restore","Delete permanently","Properties","Details","Refresh","Report a problem"]);
+  addSubmenu("Advanced", ["Copy path","Copy ID","Export metadata","Create shortcut","Automations","Integrations","API access"]);
   document.body.append(menu);
   itemContextMenu = menu;
   const rect = anchor?.getBoundingClientRect();
