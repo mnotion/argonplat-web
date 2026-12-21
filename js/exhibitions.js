@@ -2665,18 +2665,17 @@ function renderItems() {
           dragCards.forEach((node, index) => {
             node.classList.add("is-selection-stack-member");
             if (node === card) return;
-            const rect = node.getBoundingClientRect();
             const depth = index + 1;
-            const dx = sourceRect.left - rect.left + depth * 5;
-            const dy = sourceRect.top - rect.top + depth * 5;
-            const scale = Math.pow(0.965, depth);
+            // Keep the real cards in place. The movable stacked representation
+            // is the native drag image; translating DOM cards leaves a frozen
+            // pile behind at the drag origin.
             node.animate([
-              { transform: "translate(0,0) scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" },
-              { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: Math.max(.28, .68 - depth * .055), filter: "grayscale(.85) brightness(.78)" }
+              { transform: "scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" },
+              { transform: `scale(${Math.max(.975, 1 - depth * .003)})`, opacity: .38, filter: "grayscale(1) brightness(.72)" }
             ], {
-              duration: 520 + depth * 35,
-              delay: Math.min(260, Math.pow(depth, 1.7) * 24),
-              easing: "cubic-bezier(.16,1,.3,1)",
+              duration: 135,
+              delay: Math.min(65, depth * 9),
+              easing: "cubic-bezier(.2,.8,.2,1)",
               fill: "forwards"
             });
           });
@@ -2713,9 +2712,9 @@ function renderItems() {
           const currentFilter = getComputedStyle(node).filter;
           node.getAnimations().forEach(animation => animation.cancel());
           node.animate([
-            { transform: currentTransform === "none" ? "translate(0,0) scale(1)" : currentTransform, opacity: currentOpacity, filter: currentFilter },
-            { transform: "translate(0,0) scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" }
-          ], { duration: 340 + index * 24, easing: "cubic-bezier(.16,1,.3,1)" }).onfinish = () => {
+            { transform: currentTransform === "none" ? "scale(1)" : currentTransform, opacity: currentOpacity, filter: currentFilter },
+            { transform: "scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" }
+          ], { duration: 120, delay: Math.min(55, index * 7), easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => {
             node.style.removeProperty("transform");
             node.style.removeProperty("opacity");
             node.style.removeProperty("filter");
