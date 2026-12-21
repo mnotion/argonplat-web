@@ -1,3 +1,67 @@
+
+/* File and folder context menu */
+.settings-dot {
+  display:flex!important;
+  position:absolute;
+  top:9px;
+  right:9px;
+  z-index:4;
+  width:30px;
+  height:30px;
+  align-items:center;
+  justify-content:center;
+  border:1px solid var(--theme-border,#e5e7eb);
+  border-radius:9px;
+  background:var(--theme-surface,#fff);
+  color:var(--theme-text,#3b4149);
+  cursor:pointer;
+}
+.settings-dot::before { content:"⋯"; font-size:22px; line-height:1; transform:translateY(-3px); }
+.settings-dot:hover { background:var(--theme-hover,#f0f2f5); }
+.item-context-menu {
+  position:fixed;
+  z-index:10050;
+  width:230px;
+  max-width:calc(100vw - 16px);
+  max-height:calc(100vh - 16px);
+  overflow-y:auto;
+  padding:6px;
+  border:1px solid var(--theme-border,#e1e5e9);
+  border-radius:13px;
+  background:var(--theme-surface,#fff);
+  color:var(--theme-text,#252a31);
+  box-shadow:0 12px 36px rgba(0,0,0,.18);
+  animation:item-context-in .12s ease-out;
+}
+@keyframes item-context-in { from { opacity:0; transform:translateY(-3px) scale(.985) } to { opacity:1; transform:translateY(0) scale(1) } }
+.item-context-option {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  min-height:38px;
+  padding:8px 10px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+  font:inherit;
+  font-size:13px;
+  cursor:pointer;
+}
+.item-context-option:not(:disabled):hover,
+.item-context-option:not(:disabled):focus-visible { background:var(--theme-hover,#f0f2f5); outline:none; }
+.item-context-option.has-separator { border-top:1px solid var(--theme-border,#e7e9ed); border-radius:0; margin-top:4px; padding-top:11px; }
+.item-context-option:disabled { color:var(--theme-muted,#9299a3); cursor:default; opacity:.72; }
+.item-context-soon { flex:none; font-size:10px; font-weight:650; letter-spacing:.02em; }
+html.dark-mode .settings-dot { background:#292e37; border-color:#414956; color:#edf0f5; }
+html.dark-mode .item-context-menu { background:#22262d; border-color:#414956; color:#edf0f5; box-shadow:0 14px 40px rgba(0,0,0,.48); }
+html.dark-mode .item-context-option:not(:disabled):hover,
+html.dark-mode .item-context-option:not(:disabled):focus-visible { background:#343b46; }
+html.dark-mode .item-context-option.has-separator { border-color:#414956; }
+
 * {
   box-sizing:border-box
 }
