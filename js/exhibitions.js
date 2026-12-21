@@ -503,6 +503,12 @@ function renderShopCatalog() {
   for (const listing of listings) {
     const card = document.createElement("article");
     card.className = "shop-bucket-row";
+    // De-emphasize the current user's own publications in the public catalog.
+    // Other users' listings retain the normal appearance and fork action.
+    if (listing.isOwner === true) {
+      card.classList.add("is-owner-publication");
+      card.style.opacity = "0.45";
+    }
 
     const descriptionText = typeof listing.description === "string" ? listing.description.trim() : "";
     if (descriptionText) {
@@ -638,7 +644,7 @@ function renderShopCatalog() {
     });
 
     actions.append(download);
-    if (listing.type === "live") actions.append(fork);
+    if (listing.type === "live" && listing.isOwner !== true) actions.append(fork);
 
     if (listing.accessRequired && listing.type === "live") {
       card.classList.add("is-password-locked");
@@ -746,7 +752,7 @@ function renderShopCatalog() {
             document.removeEventListener("pointerdown",onOutsidePointerDown,true);
             form.remove();
             actions.replaceChildren(download);
-            if (listing.type === "live") actions.append(fork);
+            if (listing.type === "live" && listing.isOwner !== true) actions.append(fork);
             unlockButton.remove();
           } catch(error) {
             card.classList.remove("shop-password-rejected");
