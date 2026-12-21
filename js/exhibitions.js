@@ -2574,9 +2574,12 @@ function renderItems() {
       settings.title = "Item settings";
       settings.setAttribute("aria-label", "Settings for " + item.name);
       settings.addEventListener("click", event => {
+        event.preventDefault();
         event.stopPropagation();
-        openCardSettings(item);
+        openItemContextMenu(item, settings);
       });
+      settings.setAttribute("aria-label", "More options for " + item.name);
+      settings.title = "More options";
     }
     const name = document.createElement("span");
     name.className = "file-name";
@@ -2627,7 +2630,15 @@ function renderItems() {
       tag.textContent = item.tag;
       card.append(tag);
     }
+    if (!isExhibitionsHome) {
+      card.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openItemContextMenu(item, card, {x:event.clientX, y:event.clientY});
+      });
+    }
     card.addEventListener("click", event => {
+      if (event.target.closest(".settings-dot,.item-context-menu")) return;
       if (card.dataset.dragged === "true") {
         card.dataset.dragged = "false";
         event.preventDefault();
@@ -2713,10 +2724,84 @@ function renderItems() {
 }
 // Navigate folders and open shared buckets.
 function openFolder(id) {
+  closeItemContextMenu();
   clearSelection();
   currentFolderId = id;
   renderItems();
 }
+
+// Context menu for files and folders inside a bucket. Actions that are not
+// implemented yet are deliberately disabled and marked as coming soon.
+let itemContextMenu = null;
+function closeItemContextMenu() {
+  if (itemContextMenu) itemContextMenu.remove();
+  itemContextMenu = null;
+}
+function openItemContextMenu(item, anchor, point) {
+  closeItemContextMenu();
+  const menu = document.createElement("div");
+  menu.className = "item-context-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", (item.item_type === "folder" ? "Folder" : "File") + " options");
+  const addAction = (label, options = {}) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "item-context-option" + (options.separator ? " has-separator" : "");
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    if (options.disabled) {
+      button.disabled = true;
+      button.title = "Coming soon";
+      const note = document.createElement("span");
+      note.className = "item-context-soon";
+      note.textContent = "Soon";
+      button.append(note);
+    } else {
+      button.addEventListener("click", event => {
+        event.stopPropagation();
+        closeItemContextMenu();
+        if (options.action === "open") {
+          if (item.item_type === "folder") openFolder(item.id);
+          else openFile(item);
+        } else if (options.action === "settings") openCardSettings(item);
+      });
+    }
+    menu.append(button);
+  };
+  addAction(item.item_type === "folder" ? "Open folder" : "Open file", {action:"open"});
+  if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings", separator:true});
+  addAction("Rename", {disabled:true, separator:true});
+  addAction("Move to…", {disabled:true});
+  if (item.item_type === "file") {
+    addAction("Download", {disabled:true});
+    addAction("Preview details", {disabled:true});
+  } else {
+    addAction("Publish", {disabled:true});
+    addAction("Share folder", {disabled:true});
+  }
+  addAction("Statistics", {disabled:true, separator:true});
+  addAction("Permissions", {disabled:true});
+  addAction("Copy link", {disabled:true});
+  addAction("Duplicate", {disabled:true});
+  addAction("Delete", {disabled:true, separator:true});
+  document.body.append(menu);
+  itemContextMenu = menu;
+  const rect = anchor?.getBoundingClientRect();
+  const x = Number.isFinite(point?.x) ? point.x : (rect?.left || 0);
+  const y = Number.isFinite(point?.y) ? point.y : (rect?.bottom || 0);
+  const bounds = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8)) + "px";
+  menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+}
+document.addEventListener("pointerdown", event => {
+  if (itemContextMenu && !itemContextMenu.contains(event.target)) closeItemContextMenu();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeItemContextMenu();
+});
+window.addEventListener("resize", closeItemContextMenu);
+window.addEventListener("scroll", closeItemContextMenu, true);
 function buildForkWorkspace(fork,data) {
   const rootId="fork-root-"+fork.id;
   const virtualItems=[{id:rootId,parent_id:null,name:data.bucketName||fork.bucketName||"Forked bucket",item_type:"folder",folder_color:fork.folderColor||"#4b9b76"}];
