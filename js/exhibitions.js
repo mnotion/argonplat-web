@@ -2843,12 +2843,21 @@ function openItemContextMenu(item, anchor, point) {
   addAction(isFolder ? "Open folder" : "Open file", {action:"open"});
   if (canDownload) addAction(isFolder ? "Download folder contents" : "Download file", {action:"download",separator:true});
   if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings",separator:true});
-  addSubmenu("Organize", isFolder ? ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Sort contents","Compress folder"] : ["Rename file","Move file","Copy file","Duplicate file","Add to favourites","Add tag","Replace file","Version history","File details"]);
-  addSubmenu("Sharing & publishing", isFolder ? ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing","Stop sharing"] : ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Manage file permissions","Stop sharing"]);
-  addSubmenu("Insights & statistics", isFolder ? ["Folder overview","Total size","Number of files","Number of subfolders","Activity history","Last modified","Storage breakdown"] : ["File overview","File size","File type","Created date","Last modified","Download statistics","Activity history"]);
-  addSubmenu("Permissions & security", isFolder ? ["View folder permissions","Edit folder permissions","Manage collaborators","Restrict downloads","Set expiration","Password protection","Audit activity"] : ["View file permissions","Edit file permissions","Manage access","Restrict downloads","Set expiration","Password protection","Audit activity"]);
-  addSubmenu("Manage", isFolder ? ["Select folder contents","Refresh contents","Move to trash","Restore folder","Delete folder","Folder properties"] : ["Open preview","Move to trash","Restore file","Delete file","File properties"]);
-  addSubmenu("Advanced", isFolder ? ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"] : ["Copy file path","Copy file ID","Export metadata","Create file shortcut","Automations","Integrations"]);
+  if (isFolder) {
+    addSubmenu("Organize folder", ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Sort contents","Compress folder"]);
+    addSubmenu("Share & publish folder", ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing","Stop sharing"]);
+    addSubmenu("Folder insights", ["Folder overview","Total size","Number of files","Number of subfolders","Activity history","Last modified","Storage breakdown"]);
+    addSubmenu("Folder permissions", ["View folder permissions","Edit folder permissions","Manage collaborators","Restrict downloads","Set expiration","Password protection","Audit activity"]);
+    addSubmenu("Folder management", ["Select folder contents","Refresh contents","Move to trash","Restore folder","Delete folder","Folder properties"]);
+    addSubmenu("Advanced folder options", ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"]);
+  } else {
+    addSubmenu("File actions", ["Rename file","Move file","Copy file","Duplicate file","Replace file","Add to favourites","Add tag","Version history"]);
+    addSubmenu("Share this file", ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Stop sharing"]);
+    addSubmenu("File information", ["File details","File size & type","Created date","Last modified","Version history","Download statistics","Activity history"]);
+    addSubmenu("File access & security", ["View file permissions","Edit file permissions","Manage access","Restrict downloads","Set expiration","Password protection","Audit activity"]);
+    addSubmenu("File management", ["Open preview","Move to trash","Restore file","Delete file","File properties"]);
+    addSubmenu("Advanced file options", ["Copy file path","Copy file ID","Export metadata","Create file shortcut","Automations","Integrations"]);
+  }
   document.body.append(menu);
   itemContextMenu = menu;
   const rect = anchor?.getBoundingClientRect();
