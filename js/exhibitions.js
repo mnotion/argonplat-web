@@ -2660,6 +2660,10 @@ function renderItems() {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("application/x-coolanas-items", JSON.stringify(internalDragIds));
         event.dataTransfer.setData("text/plain", internalDragIds.join(","));
+        if (internalDragIds.length > 1) {
+          const dragImage = createSelectionDragImage(internalDragIds);
+          event.dataTransfer.setDragImage(dragImage, 36, 28);
+        }
         requestAnimationFrame(() => {
           card.classList.add("is-being-dragged");
           list.classList.add("is-rearranging");
@@ -2711,6 +2715,50 @@ function renderItems() {
   if (!isExhibitionsHome) list.append(addWrap);
   updateSelectionUi();
   resetCardMotion();
+}
+function createSelectionDragImage(ids) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 184;
+  canvas.height = 132;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const selected = ids.map(id => items.find(entry => entry.id === id)).filter(Boolean);
+  const visible = selected.slice(0, 3).reverse();
+  const rounded = (x,y,w,h,r) => {
+    ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  };
+  visible.forEach((entry,index) => {
+    const x = 10 + index * 7, y = 8 + index * 7;
+    ctx.save();
+    ctx.shadowColor = "rgba(20,30,45,.18)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    rounded(x,y,150,106,13); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#e5e9ef"; ctx.lineWidth = 1; rounded(x,y,150,106,13); ctx.stroke();
+    if (entry.item_type === "folder") {
+      ctx.strokeStyle = "#d6ad19"; ctx.lineWidth = 6; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(x+38,y+48); ctx.lineTo(x+38,y+39); ctx.quadraticCurveTo(x+38,y+34,x+44,y+34);
+      ctx.lineTo(x+66,y+34); ctx.lineTo(x+74,y+42); ctx.lineTo(x+111,y+42); ctx.quadraticCurveTo(x+116,y+42,x+116,y+48);
+      ctx.lineTo(x+116,y+73); ctx.quadraticCurveTo(x+116,y+79,x+110,y+79); ctx.lineTo(x+44,y+79);
+      ctx.quadraticCurveTo(x+38,y+79,x+38,y+73); ctx.closePath(); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#f4f5f7"; rounded(x+57,y+22,38,48,5); ctx.fill();
+      ctx.strokeStyle = "#cbd2dc"; ctx.lineWidth = 1; rounded(x+57,y+22,38,48,5); ctx.stroke();
+      ctx.fillStyle = "#b34a4a"; ctx.font = "bold 11px Arial"; ctx.textAlign = "center";
+      ctx.fillText((entry.name || "FILE").split(".").pop().slice(0,5).toUpperCase(),x+76,y+49);
+    }
+    ctx.fillStyle = "#333b45"; ctx.font = "12px Arial"; ctx.textAlign = "center";
+    const label = String(entry.name || "Untitled");
+    ctx.fillText(label.length > 19 ? label.slice(0,18) + "…" : label,x+75,y+96);
+  });
+  if (selected.length > 1) {
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.2)"; ctx.shadowBlur = 5;
+    ctx.fillStyle = "#2878df"; ctx.beginPath(); ctx.arc(151,22,17,0,Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+    ctx.fillText(String(selected.length),151,26);
+  }
+  return canvas;
 }
 // Navigate folders and open shared buckets.
 function openFolder(id) {
