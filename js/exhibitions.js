@@ -889,7 +889,10 @@ async function refreshShopCatalog() {
     const ownedIds = new Set(Array.isArray(data?.ownedPublicationIds) ? data.ownedPublicationIds : []);
     shopCatalogListings = incoming.map(listing => ({
       ...listing,
-      isOwner: ownedIds.has(listing.id),
+      // The catalog endpoint resolves ownership against the authenticated
+      // viewer and the original bucket owner. Keep that authoritative result;
+      // ownedPublicationIds is a compatibility fallback for older records.
+      isOwner: listing.isOwner === true || ownedIds.has(listing.id),
       ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").trim().toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
     })).sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
     renderShopCatalog();
