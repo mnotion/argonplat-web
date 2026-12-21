@@ -2656,6 +2656,31 @@ function renderItems() {
         internalDragIds =
             selectedIds.has(item.id) && selectedIds.size ? [...selectedIds] : [item.id];
         if (!selectedIds.has(item.id) && selectedIds.size) clearSelection();
+        const dragCards = internalDragIds.length > 1
+          ? internalDragIds.map(id => list.querySelector(`.file-card[data-id="${CSS.escape(String(id))}"]`)).filter(Boolean)
+          : [];
+        if (dragCards.length > 1) {
+          document.body.classList.add("selection-stack-dragging");
+          const sourceRect = card.getBoundingClientRect();
+          dragCards.forEach((node, index) => {
+            node.classList.add("is-selection-stack-member");
+            if (node === card) return;
+            const rect = node.getBoundingClientRect();
+            const depth = index + 1;
+            const dx = sourceRect.left - rect.left + depth * 5;
+            const dy = sourceRect.top - rect.top + depth * 5;
+            const scale = Math.pow(0.965, depth);
+            node.animate([
+              { transform: "translate(0,0) scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" },
+              { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: Math.max(.28, .68 - depth * .055), filter: "grayscale(.85) brightness(.78)" }
+            ], {
+              duration: 520 + depth * 35,
+              delay: Math.min(260, Math.pow(depth, 1.7) * 24),
+              easing: "cubic-bezier(.16,1,.3,1)",
+              fill: "forwards"
+            });
+          });
+        }
         card.dataset.dragged = "true";
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("application/x-coolanas-items", JSON.stringify(internalDragIds));
@@ -2680,7 +2705,20 @@ function renderItems() {
       });
       card.addEventListener("dragend", () => {
         internalDragIds = [];
+        document.body.classList.remove("selection-stack-dragging");
         list.classList.remove("is-rearranging");
+        list.querySelectorAll(".is-selection-stack-member").forEach((node, index) => {
+          node.getAnimations().forEach(animation => animation.cancel());
+          node.animate([
+            { transform: getComputedStyle(node).transform === "none" ? "translate(0,0) scale(1)" : getComputedStyle(node).transform, opacity: .65, filter: "grayscale(.7) brightness(.82)" },
+            { transform: "translate(0,0) scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" }
+          ], { duration: 260 + index * 18, easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => {
+            node.style.removeProperty("transform");
+            node.style.removeProperty("opacity");
+            node.style.removeProperty("filter");
+            node.classList.remove("is-selection-stack-member");
+          };
+        });
         list.querySelectorAll(".is-being-dragged,.is-drop-target")
             .forEach(node => node.classList.remove("is-being-dragged", "is-drop-target"));
       });
