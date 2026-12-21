@@ -1,7 +1,6 @@
 
 /* Context menu uses right-click only; no card-corner menu/status dots. */
-.file-card .settings-dot,
-.file-card .share-dot { display:none!important; }
+.file-card .settings-dot { display:none!important; }
 .item-context-menu { overflow:visible; }
 .item-context-menu:not(.item-context-submenu) { overflow-y:auto; }
 .item-context-submenu-wrap { position:relative; }
