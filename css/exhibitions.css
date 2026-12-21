@@ -1,4 +1,25 @@
 
+/* Context menu uses right-click only; no card-corner menu/status dots. */
+.file-card .settings-dot,
+.file-card .share-dot { display:none!important; }
+.item-context-menu { overflow:visible; }
+.item-context-menu:not(.item-context-submenu) { overflow-y:auto; }
+.item-context-submenu-wrap { position:relative; }
+.item-context-submenu-wrap.has-separator { border-top:1px solid var(--theme-border,#e7e9ed); margin-top:4px; padding-top:4px; }
+.item-context-submenu-trigger { width:100%; }
+.item-context-chevron { margin-left:auto; font-size:20px; line-height:12px; opacity:.6; }
+.item-context-submenu {
+  display:none;
+  position:absolute;
+  top:0;
+  width:238px;
+  max-height:min(520px,calc(100vh - 16px));
+  overflow-y:auto!important;
+}
+.item-context-submenu.is-open { display:block; }
+html.dark-mode .item-context-submenu-wrap.has-separator { border-color:#414956; }
+
+
 /* File and folder context menu */
 .settings-dot {
   display:flex!important;
