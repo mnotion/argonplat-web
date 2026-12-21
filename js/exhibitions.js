@@ -2708,11 +2708,14 @@ function renderItems() {
         document.body.classList.remove("selection-stack-dragging");
         list.classList.remove("is-rearranging");
         list.querySelectorAll(".is-selection-stack-member").forEach((node, index) => {
+          const currentTransform = getComputedStyle(node).transform;
+          const currentOpacity = getComputedStyle(node).opacity;
+          const currentFilter = getComputedStyle(node).filter;
           node.getAnimations().forEach(animation => animation.cancel());
           node.animate([
-            { transform: getComputedStyle(node).transform === "none" ? "translate(0,0) scale(1)" : getComputedStyle(node).transform, opacity: .65, filter: "grayscale(.7) brightness(.82)" },
+            { transform: currentTransform === "none" ? "translate(0,0) scale(1)" : currentTransform, opacity: currentOpacity, filter: currentFilter },
             { transform: "translate(0,0) scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" }
-          ], { duration: 260 + index * 18, easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => {
+          ], { duration: 340 + index * 24, easing: "cubic-bezier(.16,1,.3,1)" }).onfinish = () => {
             node.style.removeProperty("transform");
             node.style.removeProperty("opacity");
             node.style.removeProperty("filter");
