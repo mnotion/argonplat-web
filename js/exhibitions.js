@@ -2598,7 +2598,6 @@ function renderItems() {
       details.append(meta, actions);
       card.append(details);
     } else {
-      if (settings) card.append(settings);
       if (isExhibitionsHome) {
         const exhibition = exhibitionRecords.find(entry => entry.id === item.id);
         const size = document.createElement("span");
