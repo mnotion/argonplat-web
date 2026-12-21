@@ -2193,6 +2193,14 @@ main.addEventListener("pointerdown", event => {
     pointerTapCandidate = null;
     return;
   }
+  if (isDoubleTap(previousPointerTap, event.clientX, event.clientY, event.pointerType)) {
+    previousPointerTap = null;
+    pointerTapCandidate = null;
+    activePointerMarquee = {pointerId:event.pointerId};
+    beginMarquee(event.clientX, event.clientY);
+    event.preventDefault();
+    return;
+  }
   pointerTapCandidate = {
     pointerId: event.pointerId,
     pointerType: event.pointerType,
@@ -2224,7 +2232,7 @@ document.addEventListener("pointerup", event => {
     pointerTapCandidate = null;
     if (!tap.moved) {
       if (selectedIds.size) clearSelection();
-      previousPointerTap = null;
+      previousPointerTap = {pointerType:tap.pointerType,time:Date.now(),x:tap.x,y:tap.y};
     } else
       previousPointerTap = null;
   }
