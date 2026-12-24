@@ -612,9 +612,25 @@ function renderShopCatalog() {
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
+      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
+      // Open the native save dialog during the click gesture. This avoids Chrome
+      // rejecting a synthetic anchor click after a long asynchronous fetch.
+      let saveHandlePromise = null;
+      if (typeof window.showSaveFilePicker === "function") {
+        try {
+          saveHandlePromise = window.showSaveFilePicker({
+            suggestedName: filename,
+            types:[{description:"ZIP archive",accept:{"application/zip":[".zip"]}}]
+          });
+        } catch (pickerError) {
+          showShopPasswordHint(pickerError.message || "Could not open the save dialog.");
+          return;
+        }
+      }
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
       let downloadTimeout = null;
+      let downloadController = null;
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
@@ -622,22 +638,15 @@ function renderShopCatalog() {
           action:"download_zip", publicationId:listing.id,
           transport:"browser-download", accessToken:session.access_token
         });
-        const downloadController = new AbortController();
+        downloadController = new AbortController();
         downloadTimeout = window.setTimeout(() => downloadController.abort(), 8 * 60 * 1000);
-        let response;
-        try {
-          response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-            method:"POST", headers:{
-              "Content-Type":"application/x-www-form-urlencoded",
-              "apikey":SUPABASE_PUBLISHABLE_KEY,
-              "Authorization":"Bearer " + session.access_token
-            }, body:fields, signal:downloadController.signal
-          });
-        } catch (fetchError) {
-          window.clearTimeout(downloadTimeout);
-          if (fetchError?.name === "AbortError") throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
-          throw fetchError;
-        }
+        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+          method:"POST", headers:{
+            "Content-Type":"application/x-www-form-urlencoded",
+            "apikey":SUPABASE_PUBLISHABLE_KEY,
+            "Authorization":"Bearer " + session.access_token
+          }, body:fields, signal:downloadController.signal
+        });
         if (!response.ok) {
           let detail = "";
           try { const payload = await response.clone().json(); detail = payload?.error || payload?.details || ""; } catch {}
@@ -646,29 +655,45 @@ function renderShopCatalog() {
         const contentType = response.headers.get("content-type") || "";
         if (!contentType.includes("application/zip") && !contentType.includes("application/octet-stream"))
           throw new Error("The server did not return a ZIP archive.");
-        let blob;
-        try {
-          blob = await response.blob();
-        } catch (bodyError) {
-          if (downloadController.signal.aborted) throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
-          throw bodyError;
-        } finally {
-          window.clearTimeout(downloadTimeout);
+        if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
+
+        if (saveHandlePromise) {
+          // Stream directly to disk instead of buffering a 180–200 MB Blob in RAM.
+          const saveHandle = await saveHandlePromise;
+          const writable = await saveHandle.createWritable();
+          try {
+            await response.body.pipeTo(writable, {signal:downloadController.signal});
+          } catch (writeError) {
+            try { await writable.abort(); } catch {}
+            throw writeError;
+          }
+        } else {
+          const blob = await response.blob();
+          if (!blob.size) throw new Error("The ZIP archive was empty.");
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = filename;
+          anchor.style.display = "none";
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
-        if (!blob.size) throw new Error("The ZIP archive was empty.");
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
-        document.body.append(anchor);
-        anchor.click();
-        anchor.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        window.clearTimeout(downloadTimeout);
+        downloadTimeout = null;
         setShopActionState(download, "complete", downloadSvg, label);
       } catch (error) {
         if (downloadTimeout) window.clearTimeout(downloadTimeout);
+        if (error?.name === "AbortError" && !downloadController?.signal.aborted) {
+          setShopActionState(download, "idle", downloadSvg, label);
+          return;
+        }
         setShopActionState(download, "idle", downloadSvg, label);
-        showShopPasswordHint(error.message || "Could not download bucket.");
+        const message = error?.name === "AbortError"
+          ? "Download was cancelled or timed out."
+          : (error.message || "Could not download bucket.");
+        showShopPasswordHint(message);
       } finally {
         card.classList.remove("is-processing");
       }
