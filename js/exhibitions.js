@@ -632,6 +632,8 @@ function renderShopCatalog() {
       let downloadTimeout = null;
       let downloadController = null;
       try {
+        // Resolve the save dialog before starting the potentially large transfer.
+        const saveHandle = saveHandlePromise ? await saveHandlePromise : null;
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
         const fields = new URLSearchParams({
@@ -657,9 +659,8 @@ function renderShopCatalog() {
           throw new Error("The server did not return a ZIP archive.");
         if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
 
-        if (saveHandlePromise) {
+        if (saveHandle) {
           // Stream directly to disk instead of buffering a 180–200 MB Blob in RAM.
-          const saveHandle = await saveHandlePromise;
           const writable = await saveHandle.createWritable();
           try {
             await response.body.pipeTo(writable, {signal:downloadController.signal});
