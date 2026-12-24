@@ -2,3 +2,8 @@ project_id = "coolanas-local"
 
 [functions.coolanas-files-b2]
 verify_jwt = true
+
+# This function verifies user access tokens inside its handler. Browser-native
+# attachment downloads use an HTML form, which cannot set Authorization headers.
+[functions.coolanas-bucket-shop]
+verify_jwt = false
