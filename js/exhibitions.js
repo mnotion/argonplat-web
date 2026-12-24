@@ -618,8 +618,7 @@ function renderShopCatalog() {
       let downloadTimeout = null;
       let downloadController = null;
       try {
-        // Resolve the save dialog before starting the potentially large transfer.
-        const saveHandle = saveHandlePromise ? await saveHandlePromise : null;
+        // Download directly through the browser after the ZIP response is ready.
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
         const fields = new URLSearchParams({
