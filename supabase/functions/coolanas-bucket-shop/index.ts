@@ -427,6 +427,7 @@ Deno.serve(async (req: Request) => {
       return new Response(zipStream,{
         status:200,
         headers:{
+          ...corsHeaders(origin),
           "Content-Type":"application/zip",
           "Content-Disposition":"attachment; filename=\"" + safeName + ".zip\"",
           "Cache-Control":"no-store",
@@ -958,9 +959,19 @@ Deno.serve(async (req: Request) => {
             if (child.item_type !== "file" && child.item_type !== "folder") continue;
             const parentPath = folderPaths.get(child.parent_id);
             if (parentPath === undefined) throw new Error("A bucket folder path could not be resolved.");
-            const relativePath = parentPath ? parentPath + "/" + child.name : child.name;
-            if (seenPaths.has(relativePath)) {
-              throw new Error("This bucket contains duplicate paths and cannot be published yet.");
+            // Legacy folders can contain same-named siblings. Preserve every
+            // object in downloads/resolution by assigning deterministic, collision-free
+            // archive paths instead of failing the entire request.
+            let exportName = String(child.name ?? "unnamed");
+            let relativePath = parentPath ? parentPath + "/" + exportName : exportName;
+            let duplicateIndex = 2;
+            while (seenPaths.has(relativePath)) {
+              const dot = child.item_type === "file" ? exportName.lastIndexOf(".") : -1;
+              const stem = dot > 0 ? exportName.slice(0, dot) : exportName;
+              const extension = dot > 0 ? exportName.slice(dot) : "";
+              const suffixName = stem + " (" + duplicateIndex + ")" + extension;
+              relativePath = parentPath ? parentPath + "/" + suffixName : suffixName;
+              duplicateIndex++;
             }
             seenPaths.add(relativePath);
 
