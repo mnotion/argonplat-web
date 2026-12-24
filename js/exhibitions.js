@@ -614,6 +614,7 @@ function renderShopCatalog() {
       const label = "Download " + (listing.bucketName || "bucket");
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
+      let downloadTimeout = null;
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
@@ -621,13 +622,22 @@ function renderShopCatalog() {
           action:"download_zip", publicationId:listing.id,
           transport:"browser-download", accessToken:session.access_token
         });
-        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-          method:"POST", headers:{
-            "Content-Type":"application/x-www-form-urlencoded",
-            "apikey":SUPABASE_PUBLISHABLE_KEY,
-            "Authorization":"Bearer " + session.access_token
-          }, body:fields
-        });
+        const downloadController = new AbortController();
+        downloadTimeout = window.setTimeout(() => downloadController.abort(), 8 * 60 * 1000);
+        let response;
+        try {
+          response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+            method:"POST", headers:{
+              "Content-Type":"application/x-www-form-urlencoded",
+              "apikey":SUPABASE_PUBLISHABLE_KEY,
+              "Authorization":"Bearer " + session.access_token
+            }, body:fields, signal:downloadController.signal
+          });
+        } catch (fetchError) {
+          window.clearTimeout(downloadTimeout);
+          if (fetchError?.name === "AbortError") throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
+          throw fetchError;
+        }
         if (!response.ok) {
           let detail = "";
           try { const payload = await response.clone().json(); detail = payload?.error || payload?.details || ""; } catch {}
@@ -636,7 +646,15 @@ function renderShopCatalog() {
         const contentType = response.headers.get("content-type") || "";
         if (!contentType.includes("application/zip") && !contentType.includes("application/octet-stream"))
           throw new Error("The server did not return a ZIP archive.");
-        const blob = await response.blob();
+        let blob;
+        try {
+          blob = await response.blob();
+        } catch (bodyError) {
+          if (downloadController.signal.aborted) throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
+          throw bodyError;
+        } finally {
+          window.clearTimeout(downloadTimeout);
+        }
         if (!blob.size) throw new Error("The ZIP archive was empty.");
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
@@ -648,6 +666,7 @@ function renderShopCatalog() {
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         setShopActionState(download, "complete", downloadSvg, label);
       } catch (error) {
+        if (downloadTimeout) window.clearTimeout(downloadTimeout);
         setShopActionState(download, "idle", downloadSvg, label);
         showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
