@@ -5932,3 +5932,23 @@ html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:focus-within
 .bucket-topbar #files-theme-toggle {
   display: none !important;
 }
+
+
+/* Keep the active Mart action fully visible while its card is processing. */
+#shop-view #shop-listings > .shop-bucket-row.is-processing > .shop-listing-actions {
+  opacity:1 !important;
+}
+#shop-view #shop-listings .shop-listing-action.is-loading:disabled {
+  opacity:1 !important;
+  color:inherit !important;
+  cursor:wait !important;
+}
+#shop-view #shop-listings .shop-listing-action.is-loading svg {
+  display:block !important;
+  visibility:visible !important;
+  animation:shop-action-spin .8s linear infinite !important;
+}
+#shop-view #shop-listings .shop-listing-action.is-complete:disabled {
+  opacity:1 !important;
+  color:#187a50 !important;
+}
