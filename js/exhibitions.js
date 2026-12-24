@@ -580,65 +580,90 @@ function renderShopCatalog() {
     fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
     fork.title = "Fork bucket";
 
+    function setShopActionState(button, state, originalSvg, label) {
+      if (button._shopActionReset) { clearTimeout(button._shopActionReset); button._shopActionReset = null; }
+      button.classList.remove("is-loading", "is-complete");
+      button.removeAttribute("aria-busy");
+      if (state === "loading") {
+        button.disabled = true;
+        button.classList.add("is-loading");
+        button.setAttribute("aria-busy", "true");
+        button.setAttribute("aria-label", label + " in progress");
+        button.innerHTML = '<svg class="shop-action-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".22" stroke-width="2.5"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
+      } else if (state === "complete") {
+        button.disabled = true;
+        button.classList.add("is-complete");
+        button.setAttribute("aria-label", label + " successful");
+        button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+        button._shopActionReset = window.setTimeout(() => {
+          button.innerHTML = originalSvg;
+          button.disabled = false;
+          button.setAttribute("aria-label", label);
+          button.classList.remove("is-complete");
+          button._shopActionReset = null;
+        }, 1100);
+      } else {
+        button.innerHTML = originalSvg;
+        button.disabled = false;
+        button.setAttribute("aria-label", label);
+      }
+    }
+
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
-
-      // Create the browser download target synchronously inside the click
-      // gesture, then submit the authenticated streaming request into it.
-      const frame = document.createElement("iframe");
-      const frameName = "shop-download-" + Math.random().toString(36).slice(2);
-      frame.name = frameName;
-      frame.hidden = true;
-      document.body.append(frame);
-      download.disabled = true;
+      const label = "Download " + (listing.bucketName || "bucket");
+      setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction;
-        form.target = frameName;
-        form.enctype = "application/x-www-form-urlencoded";
-        const fields = {
-          action:"download_zip",
-          publicationId:listing.id,
-          transport:"browser-download",
-          accessToken:session.access_token
-        };
-        for (const [name,value] of Object.entries(fields)) {
-          const field = document.createElement("input");
-          field.type = "hidden";
-          field.name = name;
-          field.value = value;
-          form.append(field);
+        const fields = new URLSearchParams({
+          action:"download_zip", publicationId:listing.id,
+          transport:"browser-download", accessToken:session.access_token
+        });
+        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+          method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:fields
+        });
+        if (!response.ok) {
+          let detail = "";
+          try { const payload = await response.clone().json(); detail = payload?.error || payload?.details || ""; } catch {}
+          throw new Error(detail || "Could not download bucket (HTTP " + response.status + ").");
         }
-        document.body.append(form);
-        form.submit();
-        form.remove();
-        window.setTimeout(() => frame.remove(), 10 * 60 * 1000);
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/zip") && !contentType.includes("application/octet-stream"))
+          throw new Error("The server did not return a ZIP archive.");
+        const blob = await response.blob();
+        if (!blob.size) throw new Error("The ZIP archive was empty.");
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        setShopActionState(download, "complete", downloadSvg, label);
       } catch (error) {
-        frame.remove();
+        setShopActionState(download, "idle", downloadSvg, label);
         showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
-        download.disabled = false;
         card.classList.remove("is-processing");
       }
-    });;
+    });
 
-        fork.addEventListener("click", async () => {
+    fork.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
-      fork.disabled = true;
+      const label = "Fork " + (listing.bucketName || "bucket");
+      setShopActionState(fork, "loading", forkSvg, label);
       card.classList.add("is-processing");
       try {
         await invokeShopAction({action:"fork",publicationId:listing.id});
-        fork.setAttribute("aria-label", "Bucket forked");
         await refreshForkedShopBuckets();
+        setShopActionState(fork, "complete", forkSvg, label);
       } catch (error) {
+        setShopActionState(fork, "idle", forkSvg, label);
         showShopPasswordHint(error.message || "Could not fork bucket.");
       } finally {
-        fork.disabled = false;
         card.classList.remove("is-processing");
       }
     });
