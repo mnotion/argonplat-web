@@ -633,10 +633,9 @@ function renderShopCatalog() {
             }, body:fields, signal:downloadController.signal
           });
         } catch (fetchError) {
+          window.clearTimeout(downloadTimeout);
           if (fetchError?.name === "AbortError") throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
           throw fetchError;
-        } finally {
-          window.clearTimeout(downloadTimeout);
         }
         if (!response.ok) {
           let detail = "";
@@ -646,7 +645,15 @@ function renderShopCatalog() {
         const contentType = response.headers.get("content-type") || "";
         if (!contentType.includes("application/zip") && !contentType.includes("application/octet-stream"))
           throw new Error("The server did not return a ZIP archive.");
-        const blob = await response.blob();
+        let blob;
+        try {
+          blob = await response.blob();
+        } catch (bodyError) {
+          if (downloadController.signal.aborted) throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
+          throw bodyError;
+        } finally {
+          window.clearTimeout(downloadTimeout);
+        }
         if (!blob.size) throw new Error("The ZIP archive was empty.");
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
