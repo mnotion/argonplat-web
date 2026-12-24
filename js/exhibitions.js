@@ -612,53 +612,89 @@ function renderShopCatalog() {
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
+      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
+      // Open the native save dialog during the click gesture. This avoids Chrome
+      // rejecting a synthetic anchor click after a long asynchronous fetch.
+      let saveHandlePromise = null;
+      if (typeof window.showSaveFilePicker === "function") {
+        try {
+          saveHandlePromise = window.showSaveFilePicker({
+            suggestedName: filename,
+            types:[{description:"ZIP archive",accept:{"application/zip":[".zip"]}}]
+          });
+        } catch (pickerError) {
+          showShopPasswordHint(pickerError.message || "Could not open the save dialog.");
+          return;
+        }
+      }
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
-      let iframe = null;
+      let downloadTimeout = null;
+      let downloadController = null;
       try {
+        // Resolve the save dialog before starting the potentially large transfer.
+        const saveHandle = saveHandlePromise ? await saveHandlePromise : null;
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-
-        // Let the browser handle the attachment response natively. Fetch+blob
-        // buffers the entire archive before starting the download and can leave
-        // the action appearing busy for very large buckets.
-        const targetName = "shop-download-" + listing.id.replace(/[^a-zA-Z0-9_-]/g, "");
-        iframe = document.createElement("iframe");
-        iframe.name = targetName;
-        iframe.hidden = true;
-        iframe.setAttribute("aria-hidden", "true");
-        document.body.append(iframe);
-
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction;
-        form.target = targetName;
-        form.hidden = true;
-        const values = {
-          action: "download_zip",
-          publicationId: listing.id,
-          transport: "browser-download",
-          accessToken: session.access_token
-        };
-        for (const [name, value] of Object.entries(values)) {
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = name;
-          input.value = value;
-          form.append(input);
+        const fields = new URLSearchParams({
+          action:"download_zip", publicationId:listing.id,
+          transport:"browser-download", accessToken:session.access_token
+        });
+        downloadController = new AbortController();
+        downloadTimeout = window.setTimeout(() => downloadController.abort(), 8 * 60 * 1000);
+        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+          method:"POST", headers:{
+            "Content-Type":"application/x-www-form-urlencoded",
+            "apikey":SUPABASE_PUBLISHABLE_KEY,
+            "Authorization":"Bearer " + session.access_token
+          }, body:fields, signal:downloadController.signal
+        });
+        if (!response.ok) {
+          let detail = "";
+          try { const payload = await response.clone().json(); detail = payload?.error || payload?.details || ""; } catch {}
+          throw new Error(detail || "Could not download bucket (HTTP " + response.status + ").");
         }
-        document.body.append(form);
-        form.submit();
-        form.remove();
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/zip") && !contentType.includes("application/octet-stream"))
+          throw new Error("The server did not return a ZIP archive.");
+        if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
 
-        // The browser owns the file transfer from this point; do not wait for
-        // the iframe's attachment response to finish before clearing the UI.
+        if (saveHandle) {
+          // Stream directly to disk instead of buffering a 180–200 MB Blob in RAM.
+          const writable = await saveHandle.createWritable();
+          try {
+            await response.body.pipeTo(writable, {signal:downloadController.signal});
+          } catch (writeError) {
+            try { await writable.abort(); } catch {}
+            throw writeError;
+          }
+        } else {
+          const blob = await response.blob();
+          if (!blob.size) throw new Error("The ZIP archive was empty.");
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = filename;
+          anchor.style.display = "none";
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        window.clearTimeout(downloadTimeout);
+        downloadTimeout = null;
         setShopActionState(download, "complete", downloadSvg, label);
-        window.setTimeout(() => iframe?.remove(), 10 * 60 * 1000);
       } catch (error) {
-        iframe?.remove();
+        if (downloadTimeout) window.clearTimeout(downloadTimeout);
+        if (error?.name === "AbortError" && !downloadController?.signal.aborted) {
+          setShopActionState(download, "idle", downloadSvg, label);
+          return;
+        }
         setShopActionState(download, "idle", downloadSvg, label);
-        showShopPasswordHint(error.message || "Could not start bucket download.");
+        const message = error?.name === "AbortError"
+          ? "Download was cancelled or timed out."
+          : (error.message || "Could not download bucket.");
+        showShopPasswordHint(message);
       } finally {
         card.classList.remove("is-processing");
       }
