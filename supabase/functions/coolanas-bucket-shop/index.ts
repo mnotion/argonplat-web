@@ -397,10 +397,27 @@ Deno.serve(async (req: Request) => {
           try {
             let totalBytes = 0;
             for (const object of validFiles) {
-              const response = await s3.send(new GetObjectCommand({Bucket:b2Bucket,Key:object.Key}));
+              let response;
+              try {
+                response = await s3.send(new GetObjectCommand({Bucket:b2Bucket,Key:object.Key}));
+              } catch (error) {
+                const storageError = error as {name?: string; Code?: string; $metadata?: {httpStatusCode?: number}};
+                // Database metadata can outlive a removed B2 object. Do not let
+                // one stale reference abort the entire ZIP after HTTP 200 has
+                // already been sent; skip it and finish the rest of the archive.
+                if (storageError?.name === "NoSuchKey" || storageError?.Code === "NoSuchKey" ||
+                    storageError?.$metadata?.httpStatusCode === 404) {
+                  console.warn("Bucket Shop download skipped missing B2 object:", object.Key);
+                  continue;
+                }
+                throw error;
+              }
               const source = response.Body?.transformToWebStream?.() ??
                 response.Body as unknown as ReadableStream<Uint8Array> | undefined;
-              if (!source) continue;
+              if (!source) {
+                console.warn("Bucket Shop download skipped object with empty body:", object.Key);
+                continue;
+              }
               const entry = new ZipPassThrough(object.relativePath);
               archive.add(entry);
               const reader = source.getReader();
