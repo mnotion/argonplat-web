@@ -613,27 +613,11 @@ function renderShopCatalog() {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
       const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
-      // Open the native save dialog during the click gesture. This avoids Chrome
-      // rejecting a synthetic anchor click after a long asynchronous fetch.
-      let saveHandlePromise = null;
-      if (typeof window.showSaveFilePicker === "function") {
-        try {
-          saveHandlePromise = window.showSaveFilePicker({
-            suggestedName: filename,
-            types:[{description:"ZIP archive",accept:{"application/zip":[".zip"]}}]
-          });
-        } catch (pickerError) {
-          showShopPasswordHint(pickerError.message || "Could not open the save dialog.");
-          return;
-        }
-      }
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
       let downloadTimeout = null;
       let downloadController = null;
       try {
-        // Resolve the save dialog before starting the potentially large transfer.
-        const saveHandle = saveHandlePromise ? await saveHandlePromise : null;
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
         const fields = new URLSearchParams({
@@ -659,28 +643,20 @@ function renderShopCatalog() {
           throw new Error("The server did not return a ZIP archive.");
         if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
 
-        if (saveHandle) {
-          // Stream directly to disk instead of buffering a 180–200 MB Blob in RAM.
-          const writable = await saveHandle.createWritable();
-          try {
-            await response.body.pipeTo(writable, {signal:downloadController.signal});
-          } catch (writeError) {
-            try { await writable.abort(); } catch {}
-            throw writeError;
-          }
-        } else {
-          const blob = await response.blob();
-          if (!blob.size) throw new Error("The ZIP archive was empty.");
-          const url = URL.createObjectURL(blob);
-          const anchor = document.createElement("a");
-          anchor.href = url;
-          anchor.download = filename;
-          anchor.style.display = "none";
-          document.body.append(anchor);
-          anchor.click();
-          anchor.remove();
-          window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-        }
+        // Use the browser's normal download flow: save directly to Downloads
+        // without opening a Save As dialog. The browser may still honor the
+        // user's "ask where to save" preference.
+        const blob = await response.blob();
+        if (!blob.size) throw new Error("The ZIP archive was empty.");
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.style.display = "none";
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         window.clearTimeout(downloadTimeout);
         downloadTimeout = null;
         setShopActionState(download, "complete", downloadSvg, label);
