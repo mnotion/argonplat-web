@@ -622,7 +622,11 @@ function renderShopCatalog() {
           transport:"browser-download", accessToken:session.access_token
         });
         const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-          method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:fields
+          method:"POST", headers:{
+            "Content-Type":"application/x-www-form-urlencoded",
+            "apikey":SUPABASE_PUBLISHABLE_KEY,
+            "Authorization":"Bearer " + session.access_token
+          }, body:fields
         });
         if (!response.ok) {
           let detail = "";
