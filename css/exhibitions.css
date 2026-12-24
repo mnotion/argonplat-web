@@ -4490,6 +4490,13 @@ html.dark-mode .publish-feedback { color:#ff8b82; }
   transition:background .15s ease,border-color .15s ease,transform .15s ease;
 }
 .shop-listing-action svg { width:22px;height:22px; }
+.shop-listing-action.is-loading { opacity:1 !important;cursor:wait; }
+.shop-listing-action.is-loading svg { animation:shop-action-spin .8s linear infinite; }
+.shop-listing-action.is-complete { color:#187a50 !important;border-color:rgba(24,122,80,.42) !important;opacity:1 !important; }
+@keyframes shop-action-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) {
+  .shop-listing-action.is-loading svg { animation-duration:2s; }
+}
 .shop-listing-action:hover:not(:disabled) {
   border-color:rgba(40,48,56,.34);
   background:rgba(125,135,145,.12);
