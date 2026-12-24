@@ -614,6 +614,7 @@ function renderShopCatalog() {
       const label = "Download " + (listing.bucketName || "bucket");
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
+      let downloadTimeout = null;
       try {
         const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
@@ -622,7 +623,7 @@ function renderShopCatalog() {
           transport:"browser-download", accessToken:session.access_token
         });
         const downloadController = new AbortController();
-        const downloadTimeout = window.setTimeout(() => downloadController.abort(), 8 * 60 * 1000);
+        downloadTimeout = window.setTimeout(() => downloadController.abort(), 8 * 60 * 1000);
         let response;
         try {
           response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
@@ -665,6 +666,7 @@ function renderShopCatalog() {
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         setShopActionState(download, "complete", downloadSvg, label);
       } catch (error) {
+        if (downloadTimeout) window.clearTimeout(downloadTimeout);
         setShopActionState(download, "idle", downloadSvg, label);
         showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
