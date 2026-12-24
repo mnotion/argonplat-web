@@ -621,13 +621,23 @@ function renderShopCatalog() {
           action:"download_zip", publicationId:listing.id,
           transport:"browser-download", accessToken:session.access_token
         });
-        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-          method:"POST", headers:{
-            "Content-Type":"application/x-www-form-urlencoded",
-            "apikey":SUPABASE_PUBLISHABLE_KEY,
-            "Authorization":"Bearer " + session.access_token
-          }, body:fields
-        });
+        const downloadController = new AbortController();
+        const downloadTimeout = window.setTimeout(() => downloadController.abort(), 8 * 60 * 1000);
+        let response;
+        try {
+          response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+            method:"POST", headers:{
+              "Content-Type":"application/x-www-form-urlencoded",
+              "apikey":SUPABASE_PUBLISHABLE_KEY,
+              "Authorization":"Bearer " + session.access_token
+            }, body:fields, signal:downloadController.signal
+          });
+        } catch (fetchError) {
+          if (fetchError?.name === "AbortError") throw new Error("Download timed out after 8 minutes. Check your connection and try again.");
+          throw fetchError;
+        } finally {
+          window.clearTimeout(downloadTimeout);
+        }
         if (!response.ok) {
           let detail = "";
           try { const payload = await response.clone().json(); detail = payload?.error || payload?.details || ""; } catch {}
