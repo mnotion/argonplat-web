@@ -612,60 +612,75 @@ function renderShopCatalog() {
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
-      let session;
-      try {
-        const result = await supabase.auth.getSession();
-        session = result?.data?.session;
-        if (result?.error || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-      } catch (error) {
-        showShopPasswordHint(error.message || "Could not verify your session.");
-        return;
-      }
-
-      // Use a real browser form navigation for the attachment. Fetch + File System
-      // Access kept the UI waiting on the streamed ZIP response and could leave a
-      // selected destination with no browser-managed download.
+      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
-      const frameName = "bucket-download-" + listing.id.replace(/[^a-z0-9]/gi, "");
-      let frame = document.querySelector('iframe[name="' + frameName + '"]');
-      if (!frame) {
-        frame = document.createElement("iframe");
-        frame.name = frameName;
-        frame.hidden = true;
-        document.body.appendChild(frame);
-      }
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.target = frameName;
-      form.enctype = "application/x-www-form-urlencoded";
-      form.action = SUPABASE_URL + "/functions/v1/" + shopFunction + "?apikey=" + encodeURIComponent(SUPABASE_PUBLISHABLE_KEY);
-      const fields = {
-        action: "download_zip",
-        publicationId: listing.id,
-        transport: "browser-download",
-        accessToken: session.access_token
-      };
-      if (unlockedPassword) fields.accessPassword = unlockedPassword;
-      for (const [name, value] of Object.entries(fields)) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = value;
-        form.appendChild(input);
-      }
-      document.body.appendChild(form);
+      download.disabled = true;
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 10 * 60 * 1000);
       try {
-        form.submit();
+        const {data:{session}, error:sessionError} = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+        const fields = new URLSearchParams({
+          action:"download_zip",
+          publicationId:listing.id
+        });
+        if (unlockedPassword) fields.set("accessPassword", unlockedPassword);
+        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+          method:"POST",
+          headers:{
+            "Content-Type":"application/x-www-form-urlencoded",
+            "apikey":SUPABASE_PUBLISHABLE_KEY,
+            "Authorization":"Bearer " + session.access_token
+          },
+          body:fields,
+          signal:controller.signal
+        });
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const payload = await response.clone().json();
+            detail = payload?.error || payload?.details || "";
+          } catch {}
+          throw new Error(detail || "Download request failed (HTTP " + response.status + ").");
+        }
+        const contentType = response.headers.get("content-type") || "";
+        if (!/application\\/(zip|octet-stream)/i.test(contentType)) {
+          let detail = "The server returned an error instead of a ZIP file.";
+          try {
+            const payload = await response.clone().json();
+            detail = payload?.error || detail;
+          } catch {}
+          throw new Error(detail);
+        }
+        const blob = await response.blob();
+        if (blob.size < 22) throw new Error("The server returned an empty or incomplete ZIP archive.");
+        const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (signature[0] !== 0x50 || signature[1] !== 0x4b ||
+            !([0x03,0x05,0x07].includes(signature[2])) ||
+            !([0x04,0x06,0x08].includes(signature[3]))) {
+          throw new Error("The downloaded data is not a valid ZIP archive. The server response was rejected.");
+        }
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.style.display = "none";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 120000);
         setShopActionState(download, "complete", downloadSvg, label);
       } catch (error) {
         setShopActionState(download, "idle", downloadSvg, label);
-        showShopPasswordHint(error.message || "Could not start the ZIP download.");
+        const message = error?.name === "AbortError"
+          ? "The ZIP download timed out. Try again."
+          : (error.message || "Could not download bucket.");
+        showShopPasswordHint(message);
       } finally {
-        window.setTimeout(() => {
-          form.remove();
-          card.classList.remove("is-processing");
-        }, 1500);
+        window.clearTimeout(timeoutId);
+        download.disabled = false;
+        card.classList.remove("is-processing");
       }
     });
 
