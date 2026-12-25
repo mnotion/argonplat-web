@@ -679,7 +679,7 @@ function renderShopCatalog() {
         }
 
         const contentType = response.headers.get("content-type") || "";
-        if (!/application\\/(zip|octet-stream)/i.test(contentType))
+        if (!/application\/(zip|octet-stream)/i.test(contentType))
           throw new Error("The server did not return a ZIP archive.");
         if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
 
