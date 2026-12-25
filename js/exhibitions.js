@@ -612,7 +612,7 @@ function renderShopCatalog() {
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
-      const filename = (listing.bucketName || "bucket").replace(/[\\\\/:*?"<>|]+/g, "_") + ".zip";
+      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
       if (typeof window.showSaveFilePicker !== "function") {
         showShopPasswordHint("This browser does not support choosing a download folder. Use Chrome or Edge.");
         return;
