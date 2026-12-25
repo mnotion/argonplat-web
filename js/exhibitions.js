@@ -645,7 +645,7 @@ function renderShopCatalog() {
           throw new Error(detail || "Download request failed (HTTP " + response.status + ").");
         }
         const contentType = response.headers.get("content-type") || "";
-        if (!/application\\/(zip|octet-stream)/i.test(contentType)) {
+        if (!/application\/(zip|octet-stream)/i.test(contentType)) {
           let detail = "The server returned an error instead of a ZIP file.";
           try {
             const payload = await response.clone().json();
