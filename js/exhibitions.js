@@ -2897,22 +2897,42 @@ async function downloadContextItem(item) {
       link.remove();
       return;
     }
-    const result = await filesAction("download_archive_manifest", {id:item.id});
-    const files = Array.isArray(result?.files) ? result.files : [];
-    if (!files.length) { alert("This folder contains no downloadable files."); return; }
-    for (const file of files) {
-      if (!file?.downloadUrl) continue;
-      const link = document.createElement("a");
-      link.href = file.downloadUrl;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.download = String(file.name || "").split("/").pop() || "download";
-      document.body.append(link);
-      link.click();
-      link.remove();
-      await new Promise(resolve => setTimeout(resolve, 180));
+
+    const manifest = await filesAction("download_archive_manifest", {id:item.id});
+    const entries = Array.isArray(manifest?.files) ? manifest.files : [];
+    if (!entries.length) throw new Error("This folder contains no downloadable files.");
+
+    const imported = await import("https://esm.sh/jszip@3.10.1");
+    const ZipConstructor = imported.default || imported;
+    if (typeof ZipConstructor !== "function") throw new Error("ZIP library failed to load.");
+    const archive = new ZipConstructor();
+
+    for (const entry of entries) {
+      if (!entry?.downloadUrl) continue;
+      const response = await fetch(entry.downloadUrl);
+      if (!response.ok) throw new Error("Could not download " + (entry.name || "a file") + " (" + response.status + ").");
+      archive.file(String(entry.name || "download"), await response.blob());
     }
-  } catch (error) { alert(error.message || "Download failed."); }
+
+    const archiveBlob = await archive.generateAsync({
+      type:"blob",
+      compression:"DEFLATE",
+      compressionOptions:{level:5}
+    });
+    if (!archiveBlob || archiveBlob.size < 22) throw new Error("The ZIP archive was empty or incomplete.");
+
+    const objectUrl = URL.createObjectURL(archiveBlob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = (item.name || "Coolanas download") + ".zip";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 120000);
+  } catch (error) {
+    alert(error?.message || "Download failed.");
+  }
 }
 function openItemContextMenu(item, anchor, point) {
   closeItemContextMenu();
