@@ -612,12 +612,9 @@ function renderShopCatalog() {
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
-      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
       download.disabled = true;
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 10 * 60 * 1000);
       try {
         const {data:{session}, error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
@@ -668,7 +665,6 @@ function renderShopCatalog() {
           : (error.message || "Could not download bucket.");
         showShopPasswordHint(message);
       } finally {
-        window.clearTimeout(timeoutId);
         download.disabled = false;
         card.classList.remove("is-processing");
       }
