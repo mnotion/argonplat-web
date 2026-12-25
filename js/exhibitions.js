@@ -612,136 +612,60 @@ function renderShopCatalog() {
     download.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Download " + (listing.bucketName || "bucket");
-      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
-      if (typeof window.showSaveFilePicker !== "function") {
-        showShopPasswordHint("This browser does not support choosing a download folder. Use Chrome or Edge.");
-        return;
-      }
-
-      let saveHandlePromise;
+      let session;
       try {
-        // Must be opened synchronously from the click before any network work.
-        saveHandlePromise = window.showSaveFilePicker({
-          suggestedName: filename,
-          types: [{description:"ZIP archive", accept:{"application/zip":[".zip"]}}]
-        });
-      } catch (pickerError) {
-        if (pickerError?.name !== "AbortError")
-          showShopPasswordHint(pickerError.message || "Could not open the save dialog.");
+        const result = await supabase.auth.getSession();
+        session = result?.data?.session;
+        if (result?.error || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+      } catch (error) {
+        showShopPasswordHint(error.message || "Could not verify your session.");
         return;
       }
 
+      // Use a real browser form navigation for the attachment. Fetch + File System
+      // Access kept the UI waiting on the streamed ZIP response and could leave a
+      // selected destination with no browser-managed download.
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
-      let writer = null;
-      let timeoutId = null;
-      let timedOut = false;
-      const controller = new AbortController();
-      const armInactivityTimeout = () => {
-        window.clearTimeout(timeoutId);
-        timeoutId = window.setTimeout(() => {
-          timedOut = true;
-          controller.abort();
-        }, 120000);
+      const frameName = "bucket-download-" + listing.id.replace(/[^a-z0-9]/gi, "");
+      let frame = document.querySelector('iframe[name="' + frameName + '"]');
+      if (!frame) {
+        frame = document.createElement("iframe");
+        frame.name = frameName;
+        frame.hidden = true;
+        document.body.appendChild(frame);
+      }
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.target = frameName;
+      form.enctype = "application/x-www-form-urlencoded";
+      form.action = SUPABASE_URL + "/functions/v1/" + shopFunction + "?apikey=" + encodeURIComponent(SUPABASE_PUBLISHABLE_KEY);
+      const fields = {
+        action: "download_zip",
+        publicationId: listing.id,
+        transport: "browser-download",
+        accessToken: session.access_token
       };
-
+      if (unlockedPassword) fields.accessPassword = unlockedPassword;
+      for (const [name, value] of Object.entries(fields)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
       try {
-        armInactivityTimeout();
-        const saveHandle = await Promise.race([
-          saveHandlePromise,
-          new Promise((_, reject) => window.setTimeout(() => reject(new Error("Save dialog did not finish. Please try again.")), 120000))
-        ]);
-        armInactivityTimeout();
-        const sessionResult = await Promise.race([
-          supabase.auth.getSession(),
-          new Promise((_, reject) => window.setTimeout(() => reject(new Error("Sign-in check timed out. Reload the page and try again.")), 15000))
-        ]);
-        const {data:{session}, error:sessionError} = sessionResult;
-        if (sessionError || !session?.access_token)
-          throw new Error("Your session has expired. Sign in again.");
-
-        const fields = new URLSearchParams({
-          action:"download_zip",
-          publicationId:listing.id,
-          transport:"browser-download",
-          accessToken:session.access_token
-        });
-        if (unlockedPassword) fields.set("accessPassword", unlockedPassword);
-
-        armInactivityTimeout();
-        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-          method:"POST",
-          headers:{
-            "Content-Type":"application/x-www-form-urlencoded",
-            "apikey":SUPABASE_PUBLISHABLE_KEY,
-            "Authorization":"Bearer " + session.access_token
-          },
-          body:fields,
-          signal:controller.signal
-        });
-        window.clearTimeout(timeoutId);
-        timeoutId = null;
-        if (!response.ok) {
-          let detail = "";
-          try {
-            const payload = await response.clone().json();
-            detail = payload?.error || payload?.details || "";
-          } catch {}
-          throw new Error(detail || "Could not download bucket (HTTP " + response.status + ").");
-        }
-
-        const contentType = response.headers.get("content-type") || "";
-        if (!/application\/(zip|octet-stream)/i.test(contentType))
-          throw new Error("The server did not return a ZIP archive.");
-        if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
-
-        const totalBytes = Number(response.headers.get("content-length")) || 0;
-        armInactivityTimeout();
-        const reader = response.body.getReader();
-        writer = await saveHandle.createWritable();
-        let receivedBytes = 0;
-        armInactivityTimeout();
-
-        while (true) {
-          const {done, value} = await reader.read();
-          if (done) break;
-          if (!value?.byteLength) continue;
-          armInactivityTimeout();
-          await writer.write(value);
-          receivedBytes += value.byteLength;
-          if (totalBytes > 0) {
-            const percent = Math.min(99, Math.floor(receivedBytes / totalBytes * 100));
-            download.title = "Downloading " + percent + "%";
-            download.setAttribute("aria-label", label + " · " + percent + "%");
-          } else {
-            download.title = "Downloaded " + formatStorage(receivedBytes);
-          }
-        }
-
-        window.clearTimeout(timeoutId);
-        timeoutId = null;
-        if (!receivedBytes) throw new Error("The ZIP archive was empty.");
-        if (totalBytes > 0 && receivedBytes !== totalBytes)
-          throw new Error("The download ended early (" + formatStorage(receivedBytes) + " of " + formatStorage(totalBytes) + ").");
-        await writer.close();
-        writer = null;
+        form.submit();
         setShopActionState(download, "complete", downloadSvg, label);
       } catch (error) {
-        window.clearTimeout(timeoutId);
-        if (writer) {
-          try { await writer.abort(); } catch {}
-          writer = null;
-        }
         setShopActionState(download, "idle", downloadSvg, label);
-        const message = timedOut
-          ? "Download stalled for 2 minutes. Try again; no incomplete file was kept."
-          : error?.name === "AbortError"
-            ? "Download was cancelled."
-            : (error.message || "Could not download bucket.");
-        if (error?.name !== "AbortError" || timedOut) showShopPasswordHint(message);
+        showShopPasswordHint(error.message || "Could not start the ZIP download.");
       } finally {
-        window.clearTimeout(timeoutId);
-        card.classList.remove("is-processing");
+        window.setTimeout(() => {
+          form.remove();
+          card.classList.remove("is-processing");
+        }, 1500);
       }
     });
 
