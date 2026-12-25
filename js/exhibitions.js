@@ -621,56 +621,46 @@ function renderShopCatalog() {
       try {
         const {data:{session}, error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-        const fields = new URLSearchParams({
-          action:"download_zip",
-          publicationId:listing.id
-        });
-        if (unlockedPassword) fields.set("accessPassword", unlockedPassword);
-        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
-          method:"POST",
-          headers:{
-            "Content-Type":"application/x-www-form-urlencoded",
-            "apikey":SUPABASE_PUBLISHABLE_KEY,
-            "Authorization":"Bearer " + session.access_token
-          },
-          body:fields,
-          signal:controller.signal
-        });
-        if (!response.ok) {
-          let detail = "";
-          try {
-            const payload = await response.clone().json();
-            detail = payload?.error || payload?.details || "";
-          } catch {}
-          throw new Error(detail || "Download request failed (HTTP " + response.status + ").");
+        // Submit as a native browser download. Do not buffer a large ZIP in
+        // response.blob(): the Edge Function streams the archive, and waiting
+        // for the entire stream here leaves the button spinning for huge buckets.
+        const frameName = "bucket-zip-download-" + crypto.randomUUID();
+        const frame = document.createElement("iframe");
+        frame.name = frameName;
+        frame.hidden = true;
+        frame.setAttribute("aria-hidden", "true");
+        document.body.appendChild(frame);
+
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction;
+        form.target = frameName;
+        form.style.display = "none";
+        const fields = {
+          action: "download_zip",
+          publicationId: listing.id,
+          transport: "browser-download",
+          accessToken: session.access_token
+        };
+        for (const [name, value] of Object.entries(fields)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = String(value);
+          form.appendChild(input);
         }
-        const contentType = response.headers.get("content-type") || "";
-        if (!/application\/(zip|octet-stream)/i.test(contentType)) {
-          let detail = "The server returned an error instead of a ZIP file.";
-          try {
-            const payload = await response.clone().json();
-            detail = payload?.error || detail;
-          } catch {}
-          throw new Error(detail);
-        }
-        const blob = await response.blob();
-        if (blob.size < 22) throw new Error("The server returned an empty or incomplete ZIP archive.");
-        const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-        if (signature[0] !== 0x50 || signature[1] !== 0x4b ||
-            !([0x03,0x05,0x07].includes(signature[2])) ||
-            !([0x04,0x06,0x08].includes(signature[3]))) {
-          throw new Error("The downloaded data is not a valid ZIP archive. The server response was rejected.");
-        }
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = filename;
-        anchor.style.display = "none";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 120000);
-        setShopActionState(download, "complete", downloadSvg, label);
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+
+        // Native attachment downloads have no fetch completion event. Release
+        // the UI state promptly; the browser handles the actual file transfer.
+        window.setTimeout(() => {
+          setShopActionState(download, "idle", downloadSvg, label);
+          card.classList.remove("is-processing");
+          download.disabled = false;
+        }, 1800);
+        window.setTimeout(() => frame.remove(), 10 * 60 * 1000);
       } catch (error) {
         setShopActionState(download, "idle", downloadSvg, label);
         const message = error?.name === "AbortError"
