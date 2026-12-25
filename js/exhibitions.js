@@ -646,8 +646,17 @@ function renderShopCatalog() {
       };
 
       try {
-        const saveHandle = await saveHandlePromise;
-        const {data:{session}, error:sessionError} = await supabase.auth.getSession();
+        armInactivityTimeout();
+        const saveHandle = await Promise.race([
+          saveHandlePromise,
+          new Promise((_, reject) => window.setTimeout(() => reject(new Error("Save dialog did not finish. Please try again.")), 120000))
+        ]);
+        armInactivityTimeout();
+        const sessionResult = await Promise.race([
+          supabase.auth.getSession(),
+          new Promise((_, reject) => window.setTimeout(() => reject(new Error("Sign-in check timed out. Reload the page and try again.")), 15000))
+        ]);
+        const {data:{session}, error:sessionError} = sessionResult;
         if (sessionError || !session?.access_token)
           throw new Error("Your session has expired. Sign in again.");
 
@@ -659,6 +668,7 @@ function renderShopCatalog() {
         });
         if (unlockedPassword) fields.set("accessPassword", unlockedPassword);
 
+        armInactivityTimeout();
         const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
           method:"POST",
           headers:{
@@ -669,6 +679,8 @@ function renderShopCatalog() {
           body:fields,
           signal:controller.signal
         });
+        window.clearTimeout(timeoutId);
+        timeoutId = null;
         if (!response.ok) {
           let detail = "";
           try {
@@ -684,6 +696,7 @@ function renderShopCatalog() {
         if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
 
         const totalBytes = Number(response.headers.get("content-length")) || 0;
+        armInactivityTimeout();
         const reader = response.body.getReader();
         writer = await saveHandle.createWritable();
         let receivedBytes = 0;
