@@ -2647,6 +2647,17 @@ function renderItems() {
         event.stopPropagation();
         openBucketSharePanel(item);
       });
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "share-dot";
+      download.title = "Download bucket as ZIP";
+      download.setAttribute("aria-label", "Download bucket " + item.name + " as ZIP");
+      download.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>';
+      download.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        void downloadContextItem(item);
+      });
       const details = document.createElement("div");
       details.className = "bucket-details";
       const meta = document.createElement("div");
@@ -2660,7 +2671,7 @@ function renderItems() {
       const actions = document.createElement("div");
       actions.className = "bucket-actions";
       actions.setAttribute("aria-label", "Bucket actions");
-      actions.append(share);
+      actions.append(download, share);
       details.append(meta, actions);
       card.append(details);
     } else {
