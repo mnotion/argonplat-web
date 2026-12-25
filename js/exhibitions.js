@@ -1,5 +1,6 @@
 const SUPABASE_URL = "https://nacwftrsdpglzrhasmit.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4OLO5cw2lr_l90MECEAG0A_MJY1NQQF";
+let bucketsLoadingToken = window.CoolanasLoading?.begin("buckets") ?? null;
 const {createClient} = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
 const supabase = createClient(
     SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -7,12 +8,41 @@ const supabase = createClient(
 
 const {data: {session}, error: sessionError} = await supabase.auth.getSession();
 if (sessionError || !session) {
-  location.replace("index.html");
+  location.replace("/");
   throw new Error("Sign-in required");
 }
-await window.CoolanasTheme?.loadForSession(session);
+void window.CoolanasTheme?.loadForSession(session).catch(error => console.warn("Remote appearance settings deferred:", error));
 const user = session.user;
+
+// Keep the Buckets page's global navigation explicit. The authenticated
+// Supabase session is persisted by the client above, so same-site navigation
+// to these routes retains the active account session.
+document.querySelector('.bucket-global-navigation a[data-nav="home"]')
+    ?.addEventListener("click", event => {
+      event.preventDefault();
+      location.assign("https://argonplat.com/dashboard/");
+    });
+document.querySelector('.bucket-global-navigation a[data-nav="analytics"]')
+    ?.addEventListener("click", event => {
+      event.preventDefault();
+      location.assign("https://argonplat.com/analytics/");
+    });
+
+function startCoolanasPresence(session){
+  if(!session?.user)return;
+  const send=async()=>{
+    if(document.visibilityState!=="visible")return;
+    const {error}=await supabase.rpc("coolanas_set_user_presence");
+    if(error)console.warn("Could not update Coolanas presence:",error.message);
+  };
+  send().catch(console.warn);
+  setInterval(()=>send().catch(console.warn),30000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")send().catch(console.warn);});
+}
+
+startCoolanasPresence(session);
 const filesFunction = "coolanas-files-b2";
+const lockSvg = "<svg class=\"folder-icon bucket-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"10\" width=\"16\" height=\"11\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"/></svg>";
 const bucketSvg =
     "<svg class=\"folder-icon bucket-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5.1 8.2C3.3 5.1 5.7 2.5 12 2.5s8.7 2.6 6.9 5.7\"/><path d=\"M3.2 8.2h17.6l-2 12.1c-4.4 1.6-9.2 1.6-13.6 0L3.2 8.2Z\"/><path d=\"M3.2 8.2c4.9 1.1 12.7 1.1 17.6 0\"/><path d=\"M6.1 17.5c3.8 1 8 1 11.8 0\"/></svg>";
 
@@ -28,25 +58,22 @@ const currentFolder = document.getElementById("current-folder");
 const viewer = document.getElementById("file-viewer");
 const viewerTitle = document.getElementById("viewer-title");
 const viewerContent = document.getElementById("viewer-content");
-const filesThemeToggle = document.getElementById("files-theme-toggle");
+
 function applyFilesTheme(mode) {
-  window.CoolanasTheme?.apply(mode);
-  document.documentElement.classList.toggle("dark-mode", mode === "dark");
-  document.documentElement.dataset.theme = mode;
-  filesThemeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  // This page listens to coolanas:themechange. Calling CoolanasTheme.apply()
+  // here redispatches that same event and creates an infinite recursion loop.
+  const resolvedMode = mode === "dark" ? "dark" : "light";
+  document.documentElement.classList.toggle("dark-mode", resolvedMode === "dark");
+  document.documentElement.dataset.theme = resolvedMode;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = resolvedMode === "dark" ? "#17191d" : "#ffffff";
+
 }
 applyFilesTheme(window.CoolanasTheme?.get() || "light");
 window.addEventListener("coolanas:themechange", event => applyFilesTheme(event.detail?.mode || "light"));
-filesThemeToggle.addEventListener("click", () => {
-  const mode = document.documentElement.classList.contains("dark-mode") ? "light" : "dark";
-  window.CoolanasTheme?.set(mode);
-  applyFilesTheme(mode);
-});
 window.addEventListener("storage", event => {
   if (event.key === "coolanas-theme") {
     applyFilesTheme(event.newValue === "dark" ? "dark" : "light");
-    const accountToggle = document.getElementById("theme-toggle");
-    if (accountToggle) accountToggle.textContent = event.newValue === "dark" ? "Switch to light mode" : "Switch to dark mode";
   }
 });
 const uploadOverlay = document.getElementById("upload-overlay");
@@ -119,6 +146,1079 @@ let internalDragIds = [];
 let externalDragDepth = 0;
 let objectUrl = null;
 const main = document.querySelector("main");
+const bucketViewNodes = {
+  "my-stuff": document.getElementById("my-stuff-view"),
+  pairs: document.getElementById("pairs-view"),
+  shop: document.getElementById("shop-view"),
+};
+let activeBucketView = "my-stuff";
+let sharedReturnView = "pairs";
+function setBucketView(view) {
+  if (!bucketViewNodes[view]) return;
+  if (view !== "my-stuff" && activeSharedBucket) {
+    activeSharedBucket = null;
+    items = ownedItems;
+    currentFolderId = exhibitionRootId;
+    renderItems();
+  }
+  const previousView = activeBucketView;
+  activeBucketView = view;
+  if (previousView === "shop" && view !== "shop") void flushPendingMutations({force:true});
+  for (const [key, node] of Object.entries(bucketViewNodes)) {
+    if (node) node.hidden = key !== view;
+  }
+  document.querySelectorAll("[data-bucket-view]").forEach(button => {
+    const active = button.dataset.bucketView === view;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  document.body.dataset.bucketView = view;
+  if (view === "pairs") void refreshSharedBuckets({force:false, silent:false});
+  if (view === "my-stuff") window.setTimeout(() => void refreshForkedShopBuckets(), 0);
+  // Mart is loaded once when the page initializes. Switching views must not refetch it.
+}
+document.addEventListener("click", event => {
+  const trigger = event.target.closest("[data-bucket-view]");
+  if (!trigger) return;
+  event.preventDefault();
+  setBucketView(trigger.dataset.bucketView);
+  if (trigger.closest(".profile-drawer")) closeProfileDrawer();
+});
+setBucketView("my-stuff");
+
+
+const shopFunction = "coolanas-bucket-shop";
+
+async function invokeShopAction(body) {
+  const {data: sessionData} = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) throw new Error("Sign in again to manage this listing.");
+  const {data,error} = await supabase.functions.invoke(shopFunction,{
+    body,
+    headers:{Authorization:"Bearer " + accessToken}
+  });
+  if (error) {
+    let detail = "";
+    const response = error.context;
+    if (response && typeof response.clone === "function") {
+      try {
+        const payload = await response.clone().json();
+        detail = payload?.error || payload?.details || "";
+      } catch {}
+    }
+    throw new Error(detail || data?.error || error.message || "Bucket Shop request failed.");
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+let shopBucketRegistry = [];
+let shopRefreshInFlight = null;
+let shopLastLoadedAt = 0;
+
+function renderShopBucketRegistry(buckets) {
+  shopBucketRegistry = Array.isArray(buckets) ? buckets : [];
+  const list = document.getElementById("shop-bucket-list");
+  list.replaceChildren();
+
+  if (!buckets.length) {
+    const empty = document.createElement("p");
+    empty.className = "shop-bucket-empty";
+    empty.textContent = "No buckets yet. Create one in My Stuff and its bID will appear here.";
+    list.append(empty);
+    return;
+  }
+
+  for (const bucket of shopBucketRegistry) {
+    const card = document.createElement("article");
+    card.className = "shop-bucket-row";
+    card.setAttribute("role", "listitem");
+
+    const details = document.createElement("div");
+    details.className = "shop-bucket-details";
+    const name = document.createElement("strong");
+    name.textContent = bucket.name || "Untitled bucket";
+    const state = document.createElement("span");
+    const publications = Array.isArray(bucket.publications) ? bucket.publications : [];
+    const live = publications.some(item => item.type === "live" && item.status === "published");
+    state.textContent = live ? "Live listing active" : "Not published";
+    details.append(name, state);
+
+    const identifier = document.createElement("code");
+    identifier.className = "shop-bucket-id";
+    identifier.textContent = bucket.bID || "ID pending";
+
+    const status = document.createElement("span");
+    status.className = "shop-bucket-status";
+    status.textContent = live ? "Public" : "Private";
+
+    card.append(details, identifier, status);
+    list.append(card);
+  }
+}
+
+async function refreshShopBackend({force = false} = {}) {
+  if (shopRefreshInFlight) {
+    if (!force) return shopRefreshInFlight;
+    await shopRefreshInFlight;
+  }
+  if (!force && shopLastLoadedAt && Date.now() - shopLastLoadedAt < 15000) return;
+
+  const status = document.getElementById("shop-backend-status");
+  const feedback = document.getElementById("shop-backend-feedback");
+  status.textContent = "Connecting…";
+  status.dataset.state = "loading";
+  feedback.textContent = "";
+
+  shopRefreshInFlight = (async () => {
+    try {
+      const {data, error} = await supabase.functions.invoke(shopFunction, {
+        body: {action: "bootstrap"}
+      });
+      if (error) throw new Error(error.message || "Could not connect to Bucket Shop.");
+      if (data?.error) throw new Error(data.error);
+
+      document.getElementById("shop-username").textContent =
+        data.profile?.username || "Username not set";
+      document.getElementById("shop-uit").textContent = data.profile?.uit || "Unavailable";
+      let buckets = Array.isArray(data.buckets) ? data.buckets : [];
+      // My Stuff is the source of truth for the visible bucket list. If the
+      // registry response omits buckets, resolve each owned folder directly
+      // through an authenticated, ownership-checked backend action.
+      if (!buckets.length && Array.isArray(exhibitionRecords) && exhibitionRecords.length) {
+        const recovered = await Promise.all(exhibitionRecords.map(async item => {
+          const {data:identity,error:identityError}=await supabase.functions.invoke(shopFunction,{
+            body:{action:"ensure_bucket_identity",bucketId:item.id}
+          });
+          if(identityError||identityError.data?.error||identity?.error)
+            throw new Error(identity?.error||identityError?.message||"Could not connect bucket "+item.name+".");
+          return {...identity,publications:[]};
+        }));
+        buckets = recovered;
+      }
+      renderShopBucketRegistry(buckets);
+
+      status.textContent = "Backend connected";
+      status.dataset.state = "ready";
+      shopLastLoadedAt = Date.now();
+    } catch (error) {
+      status.textContent = "Connection unavailable";
+      status.dataset.state = "error";
+      feedback.textContent = error.message || "Could not load the Bucket Shop registry.";
+      document.getElementById("shop-bucket-list").replaceChildren();
+      const failed = document.createElement("p");
+      failed.className = "shop-bucket-empty";
+      failed.textContent = "The bucket registry could not be loaded.";
+      document.getElementById("shop-bucket-list").append(failed);
+    } finally {
+      shopRefreshInFlight = null;
+    }
+  })();
+
+  return shopRefreshInFlight;
+}
+
+
+/* Restored Shop catalogue and connected publishing flow. */
+let shopCatalogListings = [];
+let activeShopFilter = null;
+// The public catalogue is fetched as an authoritative snapshot. Do not
+// hydrate it from browser storage: cached entries can outlive a deleted or
+// newly-private publication and can be shared by different signed-in accounts.
+try { localStorage.removeItem("coolanas:mart:public-catalog:v1"); } catch {}
+
+const shopSearchInput = document.getElementById("shop-search");
+const shopListings = document.getElementById("shop-listings");
+
+function shopEmptyState(title, description) {
+  const empty = document.createElement("div");
+  empty.className = "shop-empty-state";
+  const icon = document.createElement("div");
+  icon.className = "shop-empty-icon";
+  const image = document.createElement("img");
+  image.src = "/assets/images/bucket-photo.svg?v=1";
+  image.alt = "";
+  icon.append(image);
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  const copy = document.createElement("p");
+  copy.textContent = description;
+  empty.append(icon, heading, copy);
+  return empty;
+}
+
+const FORK_LIST_CACHE_KEY = "coolanas-fork-list:v1:" + user.id;
+let forkListRefreshInFlight = null;
+function readForkListCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(FORK_LIST_CACHE_KEY) || "null");
+    return cached && Array.isArray(cached.forks) ? cached.forks : null;
+  } catch { return null; }
+}
+function writeForkListCache(forks) {
+  try {
+    localStorage.setItem(FORK_LIST_CACHE_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      forks: (Array.isArray(forks) ? forks : []).map(fork => ({
+        id: fork.id,
+        bucketName: fork.bucketName,
+        ownerUsername: fork.ownerUsername,
+        folderColor: fork.folderColor,
+        sizeBytes: Number(fork.sizeBytes) || 0
+      }))
+    }));
+  } catch (error) {
+    console.warn("Could not cache forked buckets:", error?.message || error);
+  }
+}
+function renderForkedShopBuckets(forks) {
+  const grid = document.getElementById("shop-forked-list");
+  const title = document.getElementById("shop-forked-title");
+  if (!grid || !title) return;
+  const safeForks = Array.isArray(forks) ? forks : [];
+  const totalBytes = safeForks.reduce((sum, fork) => sum + Math.max(0, Number(fork.sizeBytes) || 0), 0);
+  grid.replaceChildren();
+  title.hidden = !safeForks.length;
+  title.textContent = "Forked · " + formatStorage(totalBytes);
+  if (!safeForks.length) {
+    const empty = document.createElement("p");
+    empty.className = "shared-bucket-empty";
+    empty.textContent = "You haven't forked any buckets yet";
+    grid.append(empty);
+    return;
+  }
+  for (const fork of safeForks) {
+    const card = document.createElement("article");
+    card.className = "shared-bucket-card-owner forked-bucket-card";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "shared-bucket-card-open forked-bucket-card-open";
+    const artwork = document.createElement("div");
+    artwork.className = "forked-bucket-artwork";
+    const icon = document.createElement("div");
+    icon.className = "shop-listing-bucket-icon";
+    icon.innerHTML = bucketSvg;
+    const forkColor = typeof fork.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(fork.folderColor)
+      ? fork.folderColor : "#4b9b76";
+    icon.style.color = forkColor;
+    icon.querySelector("svg")?.style.setProperty("stroke", forkColor, "important");
+    artwork.append(icon);
+    const name = document.createElement("span");
+    name.className = "shared-bucket-name";
+    name.textContent = fork.bucketName || "Untitled bucket";
+    const owner = document.createElement("span");
+    owner.className = "forked-bucket-owner";
+    owner.textContent = (fork.ownerUsername || "Unknown creator") +
+      (Number.isFinite(Number(fork.sizeBytes)) && Number(fork.sizeBytes) >= 0
+        ? " · " + formatStorage(Number(fork.sizeBytes)) : "");
+    open.append(artwork, name, owner);
+    card.append(open);
+    open.addEventListener("click", () => openForkedBucket(fork, open));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "shared-bucket-manage forked-bucket-remove";
+    remove.setAttribute("aria-label", "Remove fork");
+    remove.title = "Remove fork";
+    remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+    remove.addEventListener("click", async () => {
+      const confirmed = window.confirm("Nullify access to “" + (fork.bucketName || "this bucket") + "”?");
+      if (!confirmed) return;
+      remove.disabled = true;
+      try {
+        const result = await supabase.functions.invoke(shopFunction, {body:{action:"unfork",forkId:fork.id}});
+        if (result.error || result.data?.error)
+          throw new Error(result.data?.error || result.error?.message || "Could not remove fork.");
+        const nextForks = safeForks.filter(item => item.id !== fork.id);
+        writeForkListCache(nextForks);
+        renderForkedShopBuckets(nextForks);
+      } catch (error) {
+        remove.disabled = false;
+        alert(error.message || "Could not remove fork.");
+      }
+    });
+    card.append(remove);
+    grid.append(card);
+  }
+}
+async function refreshForkedShopBuckets({force = false} = {}) {
+  const grid = document.getElementById("shop-forked-list");
+  if (!grid) return;
+  if (forkListRefreshInFlight) return forkListRefreshInFlight;
+  const cachedForks = readForkListCache();
+  if (cachedForks) renderForkedShopBuckets(cachedForks);
+  forkListRefreshInFlight = (async () => {
+    try {
+      const {data, error} = await supabase.functions.invoke(shopFunction, {body:{action:"my_forks"}});
+      if (error || data?.error)
+        throw new Error(data?.error || error?.message || "Could not load forks.");
+      const forks = Array.isArray(data?.forks) ? data.forks : [];
+      writeForkListCache(forks);
+      renderForkedShopBuckets(forks);
+    } catch (error) {
+      // Keep the last rendered/cache snapshot visible when the network is unavailable.
+      if (!cachedForks) {
+        const p = document.createElement("p");
+        p.className = "shared-bucket-empty";
+        p.textContent = error.message || "Could not load forks.";
+        grid.replaceChildren(p);
+      }
+      console.warn("Fork list background sync failed:", error.message);
+    } finally {
+      forkListRefreshInFlight = null;
+    }
+  })();
+  return forkListRefreshInFlight;
+}
+function showShopPasswordHint(message) {
+  let hint = document.getElementById("shop-password-global-hint");
+  if (!hint) {
+    hint = document.createElement("div");
+    hint.id = "shop-password-global-hint";
+    hint.className = "shop-password-global-hint";
+    hint.setAttribute("role", "alert");
+    document.body.append(hint);
+  }
+  hint.textContent = message;
+  hint.classList.add("is-visible");
+  window.clearTimeout(hint._hideTimer);
+  hint._hideTimer = window.setTimeout(() => hint.classList.remove("is-visible"), 1900);
+}
+function renderShopCatalog() {
+  if (!shopListings) return;
+  const query = (shopSearchInput?.value || "").trim().toLocaleLowerCase();
+  let listings = [...shopCatalogListings];
+  if (activeShopFilter === "mine") listings = listings.filter(item => item.isOwner === true);
+  else if (activeShopFilter === "free") listings = listings.filter(item => item.passwordProtected !== true);
+  else if (activeShopFilter === "protected") listings = listings.filter(item => item.passwordProtected === true);
+  if (query) listings = listings.filter(item => [item.bucketName,item.ownerUsername,item.ownerUit,item.bID].some(value => String(value || "").toLocaleLowerCase().includes(query)));
+  shopListings.replaceChildren();
+  if (!listings.length) {
+    const title = activeShopFilter === "mine" ? "No posts by you" : activeShopFilter === "protected" ? "No password-protected posts" : query ? "No matching buckets" : "Nothing listed yet";
+    const description = activeShopFilter === "mine" ? "Your published buckets will appear here." : activeShopFilter === "protected" ? "Password-protected buckets will appear here." : query ? "There are no published buckets matching “" + query + "”." : "Buckets will appear here when they are published to the Shop.";
+    shopListings.append(shopEmptyState(title,description)); return;
+  }
+
+  const downloadSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>';
+  const forkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 7v5a4 4 0 0 0 4 4h6"/><path d="M14 13l2 3-2 3"/></svg>';
+
+  for (const listing of listings) {
+    const card = document.createElement("article");
+    card.className = "shop-bucket-row";
+    // De-emphasize the current user's own publications in the public catalog.
+    // Other users' listings retain the normal appearance and fork action.
+    if (listing.isOwner === true) {
+      card.classList.add("is-owner-publication");
+      card.style.opacity = "0.45";
+    }
+
+    const descriptionText = typeof listing.description === "string" ? listing.description.trim() : "";
+    if (descriptionText) {
+      const description = document.createElement("div");
+      description.className = "shop-listing-description-tooltip";
+      description.textContent = descriptionText;
+      description.setAttribute("role", "tooltip");
+      card.append(description);
+      card.setAttribute("aria-label", (listing.bucketName || "Bucket") + ": " + descriptionText);
+    }
+
+    const title = document.createElement("h2");
+    title.className = "shop-listing-title";
+    title.textContent = listing.bucketName || "Untitled bucket";
+
+    const artwork = document.createElement("div");
+    artwork.className = "shop-listing-artwork";
+    const bucketColor = typeof listing.folderColor === "string" && /^#[0-9a-f]{6}$/i.test(listing.folderColor)
+      ? listing.folderColor
+      : null;
+    if (bucketColor) {
+      artwork.style.setProperty("--bucket-color", bucketColor);
+      artwork.style.backgroundColor = bucketColor + "18";
+    }
+    if (listing.accessRequired) {
+      const icon = document.createElement("div");
+      icon.className = "shop-listing-bucket-icon shop-listing-lock-icon";
+      icon.innerHTML = lockSvg;
+      if (bucketColor) {
+        icon.style.setProperty("color", bucketColor, "important");
+        icon.querySelector("svg")?.style.setProperty("stroke", bucketColor, "important");
+      }
+      artwork.append(icon);
+    } else if (listing.thumbnailUrl) {
+      const thumb = document.createElement("img");
+      thumb.className = "shop-listing-thumbnail";
+      thumb.src = listing.thumbnailUrl;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+      artwork.append(thumb);
+    } else {
+      const icon = document.createElement("div");
+      icon.className = "shop-listing-bucket-icon";
+      icon.innerHTML = bucketSvg;
+      if (bucketColor) {
+        icon.style.setProperty("color", bucketColor, "important");
+        const svg = icon.querySelector("svg");
+        if (svg) {
+          svg.style.setProperty("color", bucketColor, "important");
+          svg.style.setProperty("stroke", bucketColor, "important");
+        }
+      }
+      artwork.append(icon);
+    }
+
+    let unlockedPassword = "";
+    const actions = document.createElement("div");
+    actions.className = "shop-listing-actions";
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "shop-listing-action";
+    download.innerHTML = downloadSvg;
+    download.setAttribute("aria-label", "Download " + (listing.bucketName || "bucket"));
+    download.title = "Download the current bucket";
+    const fork = document.createElement("button");
+    fork.type = "button";
+    fork.className = "shop-listing-action";
+    fork.innerHTML = forkSvg;
+    fork.setAttribute("aria-label", "Fork " + (listing.bucketName || "bucket"));
+    fork.title = "Fork bucket";
+
+    function setShopActionState(button, state, originalSvg, label) {
+      if (button._shopActionReset) { clearTimeout(button._shopActionReset); button._shopActionReset = null; }
+      button.classList.remove("is-loading", "is-complete");
+      button.removeAttribute("aria-busy");
+      if (state === "loading") {
+        button.disabled = true;
+        button.classList.add("is-loading");
+        button.setAttribute("aria-busy", "true");
+        button.setAttribute("aria-label", label + " in progress");
+        button.innerHTML = '<svg class="shop-action-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".22" stroke-width="2.5"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
+      } else if (state === "complete") {
+        button.disabled = true;
+        button.classList.add("is-complete");
+        button.setAttribute("aria-label", label + " successful");
+        button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+        button._shopActionReset = window.setTimeout(() => {
+          button.innerHTML = originalSvg;
+          button.disabled = false;
+          button.setAttribute("aria-label", label);
+          button.classList.remove("is-complete");
+          button._shopActionReset = null;
+        }, 1100);
+      } else {
+        button.innerHTML = originalSvg;
+        button.disabled = false;
+        button.setAttribute("aria-label", label);
+      }
+    }
+
+    download.addEventListener("click", async () => {
+      if (listing.accessRequired && !unlockedPassword) return;
+      const label = "Download " + (listing.bucketName || "bucket");
+      const filename = (listing.bucketName || "bucket").replace(/[\\/:*?"<>|]+/g, "_") + ".zip";
+      setShopActionState(download, "loading", downloadSvg, label);
+      card.classList.add("is-processing");
+      download.disabled = true;
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 10 * 60 * 1000);
+      try {
+        const {data:{session}, error:sessionError} = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
+        const fields = new URLSearchParams({
+          action:"download_zip",
+          publicationId:listing.id
+        });
+        if (unlockedPassword) fields.set("accessPassword", unlockedPassword);
+        const response = await fetch(SUPABASE_URL + "/functions/v1/" + shopFunction, {
+          method:"POST",
+          headers:{
+            "Content-Type":"application/x-www-form-urlencoded",
+            "apikey":SUPABASE_PUBLISHABLE_KEY,
+            "Authorization":"Bearer " + session.access_token
+          },
+          body:fields,
+          signal:controller.signal
+        });
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const payload = await response.clone().json();
+            detail = payload?.error || payload?.details || "";
+          } catch {}
+          throw new Error(detail || "Download request failed (HTTP " + response.status + ").");
+        }
+        const contentType = response.headers.get("content-type") || "";
+        if (!/application\\/(zip|octet-stream)/i.test(contentType)) {
+          let detail = "The server returned an error instead of a ZIP file.";
+          try {
+            const payload = await response.clone().json();
+            detail = payload?.error || detail;
+          } catch {}
+          throw new Error(detail);
+        }
+        const blob = await response.blob();
+        if (blob.size < 22) throw new Error("The server returned an empty or incomplete ZIP archive.");
+        const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (signature[0] !== 0x50 || signature[1] !== 0x4b ||
+            !([0x03,0x05,0x07].includes(signature[2])) ||
+            !([0x04,0x06,0x08].includes(signature[3]))) {
+          throw new Error("The downloaded data is not a valid ZIP archive. The server response was rejected.");
+        }
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.style.display = "none";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+        setShopActionState(download, "complete", downloadSvg, label);
+      } catch (error) {
+        setShopActionState(download, "idle", downloadSvg, label);
+        const message = error?.name === "AbortError"
+          ? "The ZIP download timed out. Try again."
+          : (error.message || "Could not download bucket.");
+        showShopPasswordHint(message);
+      } finally {
+        window.clearTimeout(timeoutId);
+        download.disabled = false;
+        card.classList.remove("is-processing");
+      }
+    });
+
+    fork.addEventListener("click", async () => {
+      if (listing.accessRequired && !unlockedPassword) return;
+      const label = "Fork " + (listing.bucketName || "bucket");
+      setShopActionState(fork, "loading", forkSvg, label);
+      card.classList.add("is-processing");
+      try {
+        await invokeShopAction({action:"fork",publicationId:listing.id});
+        await refreshForkedShopBuckets();
+        setShopActionState(fork, "complete", forkSvg, label);
+      } catch (error) {
+        setShopActionState(fork, "idle", forkSvg, label);
+        showShopPasswordHint(error.message || "Could not fork bucket.");
+      } finally {
+        card.classList.remove("is-processing");
+      }
+    });
+
+    actions.append(download);
+    if (listing.type === "live" && listing.isOwner !== true) actions.append(fork);
+
+    if (listing.accessRequired && listing.type === "live") {
+      card.classList.add("is-password-locked");
+      artwork.classList.add("is-password-locked-artwork");
+      const unlockButton = document.createElement("button");
+      unlockButton.type = "button";
+      unlockButton.className = "shop-listing-unlock-primary";
+      unlockButton.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
+      unlockButton.setAttribute("aria-label","Unlock password-protected bucket");
+      actions.replaceChildren(unlockButton);
+      card.append(artwork,title,actions);
+      const openPasswordForm = event => {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
+        if (card.querySelector(".shop-password-unlock")) return;
+        const form = document.createElement("form");
+        form.className = "shop-password-unlock";
+        form.noValidate = true;
+        const input = document.createElement("input");
+        input.type = "password";
+        input.minLength = 4;
+        input.maxLength = 128;
+        input.autocomplete = "off";
+        input.placeholder = "Password";
+        input.setAttribute("aria-label","Bucket password");
+        const submit = document.createElement("button");
+        submit.type = "button";
+        submit.className = "shop-listing-unlock-inline";
+        submit.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+        submit.setAttribute("aria-label","Submit password");
+        form.append(input,submit);
+        unlockButton.replaceWith(form);
+
+        let verifying = false;
+        const closePasswordForm = () => {
+          if (!form.isConnected || verifying) return;
+          form.replaceWith(unlockButton);
+          document.removeEventListener("pointerdown", onOutsidePointerDown, true);
+        };
+        const onOutsidePointerDown = e => {
+          if (!form.contains(e.target)) closePasswordForm();
+        };
+        document.addEventListener("pointerdown", onOutsidePointerDown, true);
+
+        const attemptUnlock = async e => {
+          e?.preventDefault?.();
+          e?.stopPropagation?.();
+          if (verifying) return;
+          const password = input.value.trim();
+          if (password.length < 4) {
+            showShopPasswordHint("Password must be at least 4 characters.");
+            input.focus();
+            return;
+          }
+          verifying = true;
+          submit.disabled = true;
+          try {
+            const {data:sessionData,error:sessionError} = await supabase.auth.getSession();
+            const activeSession = sessionData?.session;
+            if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
+            const {data:result,error} = await supabase.functions.invoke(shopFunction,{
+              body:{action:"verify_access",publicationId:listing.id,password},
+              headers:{Authorization:"Bearer " + activeSession.access_token}
+            });
+            if (error) {
+              let detail = "";
+              if (error.context && typeof error.context.clone === "function") {
+                try { detail = (await error.context.clone().json())?.error || ""; } catch {}
+              }
+              throw new Error(detail || result?.error || error.message || "Could not verify password.");
+            }
+            if (result?.success !== true) throw new Error(result?.error || "Password verification failed.");
+
+            unlockedPassword = true;
+            card.classList.remove("is-password-locked");
+            card.classList.add("is-password-unlocked");
+            artwork.classList.remove("is-password-locked-artwork");
+            artwork.classList.add("is-password-unlocked-artwork");
+            const icon = artwork.querySelector(".shop-listing-lock-icon");
+            if (icon) {
+              icon.classList.add("shop-lock-transforming");
+              window.setTimeout(() => {
+                icon.innerHTML = bucketSvg;
+                icon.classList.remove("shop-listing-lock-icon");
+                icon.classList.add("shop-listing-bucket-icon","shop-bucket-revealed");
+                if (bucketColor) {
+                  icon.style.setProperty("color",bucketColor,"important");
+                  icon.querySelector("svg")?.style.setProperty("stroke",bucketColor,"important");
+                }
+              },180);
+            }
+            const burst = document.createElement("div");
+            burst.className = "shop-unlock-confetti";
+            for(let i=0;i<18;i++){
+              const bit=document.createElement("i");
+              bit.style.setProperty("--confetti-angle",(i*20)+"deg");
+              bit.style.setProperty("--confetti-distance",(34+(i%4)*12)+"px");
+              burst.append(bit);
+            }
+            card.append(burst);
+            window.setTimeout(()=>burst.remove(),850);
+            card.classList.add("shop-unlock-pop");
+            window.setTimeout(()=>card.classList.remove("shop-unlock-pop"),520);
+            showShopPasswordHint("Bucket unlocked.");
+            document.removeEventListener("pointerdown",onOutsidePointerDown,true);
+            form.remove();
+            actions.replaceChildren(download);
+            if (listing.type === "live" && listing.isOwner !== true) actions.append(fork);
+            unlockButton.remove();
+          } catch(error) {
+            card.classList.remove("shop-password-rejected");
+            void card.offsetWidth;
+            card.classList.add("shop-password-rejected");
+            showShopPasswordHint(error?.message || "Could not verify password.");
+            input.classList.remove("is-rejected");
+            void input.offsetWidth;
+            input.classList.add("is-rejected");
+            input.value = "";
+            input.focus();
+            window.setTimeout(()=>{
+              card.classList.remove("shop-password-rejected");
+              input.classList.remove("is-rejected");
+            },1000);
+          } finally {
+            verifying = false;
+            submit.disabled = false;
+          }
+        };
+        submit.addEventListener("click",attemptUnlock);
+        input.addEventListener("keydown",e=>{
+          if (e.key === "Enter") attemptUnlock(e);
+          else e.stopPropagation();
+        });
+        input.addEventListener("click",e=>e.stopPropagation());
+        input.addEventListener("pointerdown",e=>e.stopPropagation());
+        form.addEventListener("submit",attemptUnlock);
+        input.focus();
+      };
+      unlockButton.addEventListener("click",openPasswordForm);
+      unlockButton.addEventListener("pointerdown",e=>e.stopPropagation());
+    } else {
+      card.append(artwork,title,actions);
+    }
+
+    if (listing.isOwner) {
+      const revokeButton = document.createElement("button");
+      revokeButton.type = "button";
+      revokeButton.className = "shop-listing-revoke";
+      revokeButton.setAttribute("aria-label", "Delete your post?");
+      revokeButton.title = "Delete your post?";
+      revokeButton.textContent = "×";
+      revokeButton.addEventListener("click", async () => {
+        const confirmed = window.confirm("Are you sure you want to revoke public access?");
+        if (!confirmed) return;
+        revokeButton.disabled = true;
+        try {
+          await invokeShopAction({action:"revoke",publicationId:listing.id});
+          shopCatalogListings = shopCatalogListings.filter(item => item.id !== listing.id);
+          renderShopCatalog();
+        } catch (error) {
+          alert(error.message || "Could not revoke public access.");
+          revokeButton.disabled = false;
+        }
+      });
+      card.append(revokeButton);
+    }
+
+    const owner = document.createElement("div");
+    owner.className = "shop-listing-publisher";
+    const publisherName = String(listing.ownerUsername || "Coolanas user").trim();
+    const avatar = document.createElement("img");
+    avatar.className = "shop-listing-publisher-avatar";
+    avatar.alt = "";
+    avatar.loading = "lazy";
+    const avatarFallback = document.createElement("span");
+    avatarFallback.className = "shop-listing-publisher-fallback";
+    avatarFallback.textContent = publisherName.charAt(0).toUpperCase() || "?";
+    const avatarUrl = listing.ownerAvatarUrl || "";
+    if (avatarUrl) {
+      avatar.src = avatarUrl;
+      avatar.onerror = () => {
+        avatar.remove();
+        avatarFallback.hidden = false;
+      };
+      avatarFallback.hidden = true;
+    } else {
+      avatar.hidden = true;
+    }
+    const publisherLabel = document.createElement("span");
+    publisherLabel.className = "shop-listing-publisher-name";
+    publisherLabel.textContent = publisherName;
+    owner.append(avatar, avatarFallback, publisherLabel);
+    card.append(owner);
+    shopListings.append(card);
+  }
+}
+async function loadListingFiles(listing,container,feedback,accessCode){
+  feedback.textContent="Loading bucket contents…";
+  const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"resolve",publicationId:listing.id,accessCode}});
+  if(error||data?.error){feedback.textContent=data?.error||error?.message||"Could not open this bucket.";return;}
+  const heading=document.createElement("p");heading.className="shop-listing-detail-feedback";
+  heading.textContent="Live directory · latest files from the owner's bucket.";
+  const list=document.createElement("ul");list.className="shop-listing-file-list";
+  for(const file of (Array.isArray(data.files)?data.files:[])){const li=document.createElement("li");const link=document.createElement("a");link.href=file.url;link.target="_blank";link.rel="noopener";link.download="";link.textContent=file.path;li.append(link);list.append(li);}
+  container.replaceChildren(heading);
+  if(!list.children.length){const empty=document.createElement("p");empty.textContent="This bucket contains no files.";container.append(empty);}else container.append(list);
+}
+
+async function refreshShopCatalog() {
+  if (!shopListings) return;
+  shopListings.setAttribute("aria-busy", "true");
+  shopListings.replaceChildren(shopEmptyState("Loading Mart", "Fetching published bucket listings…"));
+  try {
+    const {data: sessionData} = await supabase.auth.getSession();
+    const catalogHeaders = sessionData?.session?.access_token
+      ? {Authorization: "Bearer " + sessionData.session.access_token}
+      : {};
+    const [{data, error}, {data: directoryData}] = await Promise.all([
+      supabase.functions.invoke(shopFunction, {
+        body: {action: "catalog"},
+        headers: catalogHeaders
+      }),
+      supabase.functions.invoke(filesFunction, {
+        body: {action: "profile_picture_directory"},
+        headers: catalogHeaders
+      }).catch(() => ({data:null}))
+    ]);
+    if (error) throw new Error(error.message || "Could not load new Mart listings.");
+    if (data?.error) throw new Error(data.error);
+    const publisherProfiles = new Map(
+      (Array.isArray(directoryData?.users) ? directoryData.users : []).map(profile => [
+        String(profile.username || "").toLocaleLowerCase(),
+        profile.pictureUrl || profile.googleAvatar || ""
+      ])
+    );
+    const incoming = (Array.isArray(data?.listings) ? data.listings : []).map(listing => ({
+      ...listing,
+      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
+    }));
+    // Replace the previous catalogue rather than merging it. Publications
+    // deleted or made private since the last visit must disappear immediately.
+    const ownedIds = new Set(Array.isArray(data?.ownedPublicationIds) ? data.ownedPublicationIds : []);
+    shopCatalogListings = incoming.map(listing => ({
+      ...listing,
+      // The catalog endpoint resolves ownership against the authenticated
+      // viewer and the original bucket owner. Keep that authoritative result;
+      // ownedPublicationIds is a compatibility fallback for older records.
+      isOwner: listing.isOwner === true || ownedIds.has(listing.id),
+      ownerAvatarUrl: publisherProfiles.get(String(listing.ownerUsername || "").trim().toLocaleLowerCase()) || listing.ownerAvatarUrl || ""
+    })).sort((a,b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+    renderShopCatalog();
+  } catch (error) {
+    // Never keep potentially stale catalogue entries visible after a failed
+    // authoritative refresh.
+    shopCatalogListings = [];
+    shopListings.replaceChildren(shopEmptyState("Mart couldn't load", error.message || "Try again in a moment."));
+  } finally {
+    shopListings.setAttribute("aria-busy", "false");
+  }
+}
+
+shopSearchInput?.addEventListener("input", renderShopCatalog);
+document.querySelectorAll("[data-shop-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    const next = button.dataset.shopFilter;
+    activeShopFilter = activeShopFilter === next ? null : next;
+    document.querySelectorAll("[data-shop-filter]").forEach(option => {
+      const active = option.dataset.shopFilter === activeShopFilter;
+      option.classList.toggle("is-active", active);
+      option.setAttribute("aria-pressed", String(active));
+    });
+    renderShopCatalog();
+  });
+});
+
+const publishOverlay = document.getElementById("publish-overlay");
+const publishBucketGrid = document.getElementById("publish-bucket-grid");
+const publishTitle = document.getElementById("publish-title");
+const publishStepsViewport = document.getElementById("publish-steps-viewport");
+const publishNext = document.getElementById("publish-next");
+const publishBack = document.getElementById("publish-back");
+const publishFinish = document.getElementById("publish-finish");
+const publishFeedback = document.getElementById("publish-feedback");
+let publishStep = 0;
+let selectedPublishBucket = null;
+const publishStepTitles = ["Select a bucket to publish", "Set up access and discovery", "Customise your bucket"];
+
+function renderPublishBuckets() {
+  publishBucketGrid.replaceChildren();
+  // Fetch the actual My Stuff records. Do not filter them through the Shop
+  // publication registry: a bucket must be selectable before it is published.
+  const buckets = [...(Array.isArray(exhibitionRecords) ? exhibitionRecords : [])]
+    .filter(item => item && item.id && item.item_type === "folder")
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  if (!buckets.length) {
+    const empty = document.createElement("div");
+    empty.className = "publish-bucket-empty";
+    const heading = document.createElement("strong");
+    heading.textContent = "You haven't created a bucket yet";
+    const copy = document.createElement("p");
+    copy.textContent = "Create a bucket in My Stuff first. It will appear here automatically once it has been saved.";
+    const create = document.createElement("button");
+    create.type = "button";
+    create.className = "publish-empty-create";
+    create.textContent = "Create a bucket";
+    create.addEventListener("click", () => {
+      closePublishWizard();
+      const input = document.getElementById("exhibition-name");
+      input?.focus();
+      input?.scrollIntoView({behavior:"smooth",block:"center"});
+    });
+    empty.append(heading, copy, create);
+    publishBucketGrid.append(empty);
+    publishNext.disabled = true;
+    return;
+  }
+  for (const bucket of buckets) {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "publish-bucket-tile";
+    tile.dataset.bucketId = bucket.id;
+    tile.setAttribute("aria-pressed", "false");
+    tile.append(document.createRange().createContextualFragment(bucketSvg));
+    const rawBucketColor = bucket.folder_color || bucket.folderColor || bucket.color || "";
+    const bucketColor = typeof rawBucketColor === "string" && /^#[0-9a-f]{6}$/i.test(rawBucketColor)
+      ? rawBucketColor
+      : null;
+    if (bucketColor) {
+      tile.style.setProperty("--bucket-color", bucketColor);
+      const bucketIcon = tile.querySelector(".bucket-icon");
+      if (bucketIcon) bucketIcon.style.setProperty("color", bucketColor, "important");
+    }
+    const label = document.createElement("span");
+    label.textContent = bucket.name || "Untitled bucket";
+    tile.append(label);
+    tile.addEventListener("click", () => {
+      selectedPublishBucket = bucket.id;
+      publishBucketGrid.querySelectorAll(".publish-bucket-tile").forEach(option => {
+        const active = option.dataset.bucketId === selectedPublishBucket;
+        option.classList.toggle("is-selected", active);
+        option.setAttribute("aria-pressed", String(active));
+      });
+      publishNext.disabled = false;
+    });
+    publishBucketGrid.append(tile);
+  }
+  publishNext.disabled = !selectedPublishBucket;
+}
+
+function renderPublishWizard() {
+  publishStepsViewport.querySelectorAll("[data-publish-step]").forEach(section => {
+    const active = Number(section.dataset.publishStep) === publishStep;
+    section.hidden = !active;
+    section.classList.toggle("is-active", active);
+  });
+  publishTitle.textContent = publishStepTitles[publishStep];
+  publishBack.hidden = publishStep === 0;
+  publishNext.hidden = publishStep === 2;
+  publishFinish.hidden = publishStep !== 2;
+  publishNext.disabled = publishStep === 0 && !selectedPublishBucket;
+}
+
+let publishCloseTimer = null;
+
+function openPublishWizard() {
+  if (publishCloseTimer) {
+    window.clearTimeout(publishCloseTimer);
+    publishCloseTimer = null;
+  }
+  publishOverlay.hidden = false;
+  publishOverlay.classList.remove("is-open");
+  publishFeedback.textContent = "";
+  publishFinish.disabled = false;
+  publishFinish.textContent = "Publish";
+  publishStep = 0;
+  selectedPublishBucket = null;
+  document.querySelector('input[name="publish-visibility"][value="public"]').checked = true;
+  document.getElementById("publish-private-options").hidden = true;
+  document.getElementById("publish-access-password").value = "";
+  document.getElementById("publish-description").value = "";
+
+  renderPublishBuckets();
+  renderPublishWizard();
+  publishOverlay.hidden = false;
+  document.body.classList.add("publish-modal-open");
+  requestAnimationFrame(() => publishOverlay.classList.add("is-open"));
+  document.getElementById("publish-close").focus();
+
+  // Load My Stuff directly. The selector must not wait for Shop registry data.
+  (async () => {
+    try {
+      await refreshExhibitions({force:true, silent:true});
+      if (!publishOverlay.hidden && publishStep === 0 && !selectedPublishBucket) {
+        renderPublishBuckets();
+        renderPublishWizard();
+      }
+    } catch (error) {
+      publishFeedback.textContent = error.message || "Could not load your buckets.";
+    }
+  })();
+}
+
+function closePublishWizard() {
+  publishOverlay.classList.remove("is-open");
+  document.body.classList.remove("publish-modal-open");
+  if (publishCloseTimer) window.clearTimeout(publishCloseTimer);
+  publishCloseTimer = window.setTimeout(() => {
+    publishOverlay.hidden = true;
+    publishCloseTimer = null;
+  }, 180);
+}
+
+document.getElementById("shop-publish-button")?.addEventListener("click", () => {
+  try {
+    openPublishWizard();
+  } catch (error) {
+    publishFeedback.textContent = error?.message || "Could not open the publishing wizard.";
+  }
+});
+document.getElementById("publish-close")?.addEventListener("click", closePublishWizard);
+publishOverlay?.addEventListener("click", event => { if (event.target === publishOverlay) closePublishWizard(); });
+publishBack?.addEventListener("click", () => { if (publishStep > 0) { publishStep--; renderPublishWizard(); } });
+publishNext?.addEventListener("click", () => {
+  if (publishStep === 0 && !selectedPublishBucket) return;
+  if (publishStep < 2) { publishStep++; renderPublishWizard(); }
+});
+
+publishFinish?.addEventListener("click", async () => {
+  const sourceBucket = (Array.isArray(exhibitionRecords) ? exhibitionRecords : [])
+    .find(item => item.id === selectedPublishBucket);
+  if (!sourceBucket) {
+    publishFeedback.textContent = "That bucket is no longer in My Stuff. Reopen Publish and select it again.";
+    return;
+  }
+  const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
+  const password = document.getElementById("publish-access-password")?.value || "";
+  if (visibility === "private" && password.trim().length < 4) {
+    publishFeedback.textContent = "Password must be at least 4 characters.";
+    publishFeedback.hidden = false;
+    document.getElementById("publish-access-password")?.focus();
+    return;
+  }
+  publishFinish.disabled = true;
+  publishFinish.textContent = "Publishing…";
+  publishFeedback.textContent = "";
+  publishFeedback.hidden = true;
+  try {
+    const {data: {session: activeSession}, error: sessionError} = await supabase.auth.getSession();
+    if (sessionError || !activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
+    const {data:identity, error:identityError} = await supabase.functions.invoke(shopFunction, {
+      body: {action:"ensure_bucket_identity", bucketId:sourceBucket.id},
+      headers: {Authorization: "Bearer " + activeSession.access_token}
+    });
+    if (identityError || identity?.error || !identity?.bID) throw new Error(identity?.error || identityError?.message || "Could not prepare this bucket for publishing.");
+    const {data, error} = await supabase.functions.invoke(shopFunction, {
+      body: {action: "publish", bID: identity.bID, visibility, password, description: document.getElementById("publish-description")?.value.trim() || ""},
+      headers: {Authorization: "Bearer " + activeSession.access_token}
+    });
+    if (error) {
+      let message = error.message || "Publishing failed.";
+      try {
+        const response = error.context;
+        if (response && typeof response.clone === "function") {
+          const detail = await response.clone().json();
+          message = [detail.error, detail.details].filter(Boolean).join(" — ") || message;
+        }
+      } catch {}
+      throw new Error(message);
+    }
+    if (data?.error) throw new Error(data.error);
+    publishFeedback.textContent = visibility === "private"
+      ? "Password-protected live listing published."
+      : "Public live listing published. It resolves the latest source bucket contents whenever opened.";
+    closePublishWizard();
+    // Keep the current Mart snapshot stable until the user reloads the page.
+  } catch (error) {
+    publishFeedback.textContent = "Publishing failed: " + (error.message || "Unknown error. Please try again.");
+    publishFeedback.hidden = false;
+    publishFinish.disabled = false;
+    publishFinish.textContent = "Retry";
+  }
+});
+
+function syncPublishChoiceCards() {
+  document.querySelectorAll('.publish-step[data-publish-step="1"] .publish-choice').forEach(card => {
+    const input = card.querySelector('input[type="radio"]');
+    card.classList.toggle("is-selected", Boolean(input?.checked));
+    card.setAttribute("aria-checked", String(Boolean(input?.checked)));
+  });
+  const visibility = document.querySelector('input[name="publish-visibility"]:checked')?.value || "public";
+  document.getElementById("publish-private-options").hidden = visibility !== "private";
+}
+document.querySelectorAll('.publish-step[data-publish-step="1"] input[type="radio"]').forEach(input => {
+  input.addEventListener("change", syncPublishChoiceCards);
+});
+document.getElementById("publish-access-password")?.addEventListener("input", () => {
+  const input = document.getElementById("publish-access-password");
+  input.setCustomValidity(input.value.trim().length >= 4 ? "" : "Use at least 4 characters.");
+});
+document.querySelectorAll('.publish-step[data-publish-step="1"] .publish-choice').forEach(card => {
+  card.addEventListener("click", event => {
+    const input = card.querySelector('input[type="radio"]');
+    if (!input || event.target === input) return;
+    input.checked = true;
+    input.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+});
+syncPublishChoiceCards();
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && publishOverlay && !publishOverlay.hidden) closePublishWizard();
+});
+renderShopCatalog();
+void refreshShopCatalog(); // The only automatic Mart fetch: page initialization.
+
+
+
 const DOUBLE_TAP_WINDOW = 450;
 const DOUBLE_TAP_DISTANCE = 36;
 const GESTURE_MOVE_THRESHOLD = 7;
@@ -129,14 +1229,40 @@ let previousTouchTap = null;
 let touchTapCandidate = null;
 let activeTouchMarqueeId = null;
 let marqueeStart = null;
+// The previous uploader depended on background service-worker support and IndexedDB File cloning.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then(registrations => {
+    for (const registration of registrations) {
+      const workers = [registration.active,registration.waiting,registration.installing].filter(Boolean);
+      if (workers.some(worker => {
+        try { return new URL(worker.scriptURL).pathname === "/upload-sw.js"; }
+        catch { return false; }
+      })) {
+        registration.unregister().catch(error =>
+          console.warn("Could not retire the old upload worker:",error.message));
+      }
+    }
+  }).catch(error => console.warn("Could not inspect upload workers:",error.message));
+}
 // Authenticated requests to the Coolanas backend.
 async function filesAction(action, payload = {}) {
   const retryableStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
   const maxAttempts = 5;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
+      let {data:{session:activeSession},error:sessionError} = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!activeSession?.access_token) {
+        const refreshed = await supabase.auth.refreshSession();
+        if (refreshed.error) throw refreshed.error;
+        activeSession = refreshed.data.session;
+      }
+      if (!activeSession?.access_token) throw new Error("Your session has expired. Sign in again.");
       const {data, error} =
-          await supabase.functions.invoke(filesFunction, {body: {action, ...payload}});
+          await supabase.functions.invoke(filesFunction, {
+            body: {action, ...payload},
+            headers: {Authorization: "Bearer " + activeSession.access_token}
+          });
       if (error) {
         let detail = "";
         let status = Number(error.context?.status) || 0;
@@ -321,25 +1447,20 @@ const profileAvatar = document.getElementById("profile-avatar"),
       drawerAvatarFallback = document.getElementById("drawer-avatar-fallback");
 
 const removePfpButton = document.getElementById("remove-pfp"),
-      themeToggle = document.getElementById("theme-toggle"),
       profilePictureInput = document.getElementById("profile-picture-input");
 
 const displayName =
-    user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Account";
+    user.user_metadata?.username || user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Account";
 document.getElementById("profile-name").textContent = displayName;
-document.getElementById("profile-email").textContent = user.email || "";
+document.getElementById("profile-email").textContent = user.email?.endsWith("@auth.coolanas.com") ? "Coolanas account" : (user.email || "");
 let googleAvatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || "",
     customProfilePicture = false;
 function applyTheme(mode) {
   window.CoolanasTheme?.set(mode);
   document.documentElement.classList.toggle("dark-mode", mode === "dark");
   document.documentElement.dataset.theme = mode;
-  themeToggle.textContent = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
 }
 applyTheme(window.CoolanasTheme?.get() || "light");
-themeToggle.addEventListener(
-    "click",
-    () => applyTheme(document.documentElement.classList.contains("dark-mode") ? "light" : "dark"));
 function setAvatar(url) {
   for (const img of [profileAvatar, drawerAvatar]) {
     img.onerror = null;
@@ -446,13 +1567,11 @@ removePfpButton.addEventListener("click", async () => {
 async function leaveAccount() {
   const {error} = await supabase.auth.signOut({scope: "local"});
   if (error) throw error;
-  location.assign("/index.html");
+  location.replace("/");
 }
 document.getElementById("profile-settings")
-    .addEventListener("click", () => location.assign("/settings.html"));
+    .addEventListener("click", () => location.assign("/settings/"));
 document.getElementById("profile-signout")
-    .addEventListener("click", () => leaveAccount().catch(error => alert(error.message)));
-document.getElementById("change-account")
     .addEventListener("click", () => leaveAccount().catch(error => alert(error.message)));
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeProfileDrawer();
@@ -616,7 +1735,11 @@ async function queueFileMutation(type, itemId, changes) {
   }
   renderItems();
 }
-async function flushPendingMutations() {
+async function flushPendingMutations({force = false} = {}) {
+  // Mart is deliberately isolated from every workspace mutation flush path,
+  // including startup reconciliation and lifecycle callbacks. Only an
+  // explicit transition out of Mart may force a flush.
+  if (!force && (activeBucketView === "shop" || document.body.dataset.bucketView === "shop")) return;
   if (pendingFlushPromise) return pendingFlushPromise;
   pendingFlushPromise =
       (async () => {
@@ -670,10 +1793,11 @@ async function flushPendingMutations() {
         for (const item of updatedItems) upsertItem(item);
         for (const entry of queuedMetadataAndDeletes)
           if (entry.type === "delete") removeCachedItems([entry.itemId]);
-        // Do not rebuild a shared folder's DOM during the background sync.
-        // Its contents are read-only here and should remain stable while open.
-        if (!activeSharedBucket) renderItems();
-        if (exhibitionRootId)
+        // Keep the five-second background sync away from Mart and other
+        // non-workspace views. Updating the in-memory cache is safe; rebuilding
+        // My Stuff's DOM while another view is active is not.
+        if (activeBucketView === "my-stuff" && !activeSharedBucket) renderItems();
+        if (activeBucketView === "my-stuff" && exhibitionRootId)
           refreshExhibitions().catch(
               error => console.warn("Storage usage refresh failed:", error.message));
       })()
@@ -686,13 +1810,14 @@ async function flushPendingMutations() {
   return pendingFlushPromise;
 }
 setInterval(() => {
-  flushPendingMutations();
+  if (activeBucketView === "shop" || document.body.dataset.bucketView === "shop") return;
+  void flushPendingMutations();
 }, 5000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") flushPendingMutations();
+  if (document.visibilityState === "hidden" && activeBucketView !== "shop") flushPendingMutations();
 });
 window.addEventListener("pagehide", () => {
-  flushPendingMutations();
+  if (activeBucketView !== "shop") flushPendingMutations();
 });
 // Workspace navigation and file-card settings.
 const searchPanel = document.getElementById("search-panel");
@@ -700,14 +1825,16 @@ const menuPanel = document.getElementById("menu-panel");
 const searchToggle = document.getElementById("search-toggle");
 const menuToggle = document.getElementById("menu-toggle");
 const settingsOverlay = document.getElementById("card-settings-overlay");
+let settingsCloseTimer = null;
+let settingsReturnFocus = null;
 const tagInput = document.getElementById("card-tag-input");
 const colorSection = document.getElementById("folder-color-section");
 const tagSection = document.getElementById("tag-section");
 function closeNavPanels() {
-  searchPanel.hidden = true;
-  menuPanel.hidden = true;
-  searchToggle.setAttribute("aria-expanded", "false");
-  menuToggle.setAttribute("aria-expanded", "false");
+  if (searchPanel) searchPanel.hidden = true;
+  if (menuPanel) menuPanel.hidden = true;
+  searchToggle?.setAttribute("aria-expanded", "false");
+  menuToggle?.setAttribute("aria-expanded", "false");
 }
 function toggleNavPanel(panel, toggle) {
   const shouldOpen = panel.hidden;
@@ -723,7 +1850,7 @@ if (menuToggle) menuToggle.addEventListener("click", () => toggleNavPanel(menuPa
 document.querySelectorAll(".panel [data-close]")
     .forEach(button => button.addEventListener("click", closeNavPanels));
 document.getElementById("menu-home")
-    .addEventListener("click", () => location.assign("/dashboard.html"));
+    .addEventListener("click", () => location.assign("/dashboard/"));
 document.getElementById("signout").addEventListener("click", async () => {
   const button = document.getElementById("signout");
   button.disabled = true;
@@ -743,7 +1870,7 @@ document.getElementById("signout").addEventListener("click", async () => {
           "Some changes have not been saved yet. Stay signed in and retry before signing out.");
     const {error} = await supabase.auth.signOut({scope: "local"});
     if (error) throw error;
-    location.replace("index.html");
+    location.replace("/");
   } catch (error) {
     button.disabled = false;
     button.textContent = "Sign out";
@@ -751,16 +1878,60 @@ document.getElementById("signout").addEventListener("click", async () => {
   }
 });
 function closeCardSettings() {
-  settingsOverlay.hidden = true;
-  activeSettingsItem = null;
+  if (settingsOverlay.hidden || settingsOverlay.classList.contains("is-closing")) return;
+  settingsOverlay.classList.remove("is-opening");
+  settingsOverlay.classList.add("is-closing");
+  window.clearTimeout(settingsCloseTimer);
+  settingsCloseTimer = window.setTimeout(() => {
+    settingsOverlay.hidden = true;
+    settingsOverlay.classList.remove("is-closing", "is-opening");
+    activeSettingsItem = null;
+    settingsReturnFocus?.focus?.();
+    settingsReturnFocus = null;
+  }, 190);
 }
 function openCardSettings(item) {
+  window.clearTimeout(settingsCloseTimer);
+  settingsReturnFocus = document.activeElement;
   activeSettingsItem = item;
   tagInput.value = item.tag || "";
   colorSection.hidden = item.item_type !== "folder";
   settingsOverlay.hidden = false;
+  settingsOverlay.classList.remove("is-closing");
+  settingsOverlay.classList.add("is-opening");
   closeNavPanels();
+  requestAnimationFrame(() => document.getElementById("card-settings-close")?.focus());
 }
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !settingsOverlay.hidden) closeCardSettings();
+});
+document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
+    .forEach(toggle => {
+      toggle.addEventListener("click", () => {
+        const content = document.getElementById(toggle.dataset.settingsToggle);
+        if (!content) return;
+        const opening = content.hidden;
+        // Keep the panel compact: only one section is expanded at a time.
+        document.querySelectorAll("#card-settings-accordion .settings-section-content")
+            .forEach(section => { section.hidden = true; });
+        document.querySelectorAll("#card-settings-accordion [data-settings-toggle]")
+            .forEach(button => button.setAttribute("aria-expanded", "false"));
+        content.hidden = !opening;
+        content.style.setProperty("display", opening ? "block" : "none", "important");
+        toggle.setAttribute("aria-expanded", String(opening));
+      });
+    });
+
+main.addEventListener("click", event => {
+  const settingsButton = event.target.closest?.(".settings-dot");
+  if (!settingsButton || !main.contains(settingsButton)) return;
+  const card = settingsButton.closest(".file-card");
+  const item = items.find(value => value.id === card?.dataset.id);
+  if (!item || activeSharedBucket) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openCardSettings(item);
+}, true);
 document.getElementById("card-settings-close").addEventListener("click", closeCardSettings);
 document.getElementById("card-settings-cancel").addEventListener("click", closeCardSettings);
 settingsOverlay.addEventListener("click", event => {
@@ -786,22 +1957,6 @@ tagInput.addEventListener("change", async () => {
     alert("Could not save tag: " + error.message);
   }
 });
-document.getElementById("card-settings-download").addEventListener("click", async () => {
-  if (!activeSettingsItem) return;
-  const item = activeSettingsItem;
-  const button = document.getElementById("card-settings-download");
-  button.disabled = true;
-  button.textContent = "Preparing download…";
-  try {
-    closeCardSettings();
-    await downloadItem(item);
-  } catch (error) {
-    alert("Could not download " + item.name + ": " + error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Download";
-  }
-});
 document.getElementById("card-settings-delete").addEventListener("click", async () => {
   if (!activeSettingsItem) return;
   const item = activeSettingsItem;
@@ -820,7 +1975,7 @@ document.getElementById("files-search-input").addEventListener("input", event =>
   searchQuery = event.target.value.trim().toLocaleLowerCase();
   renderItems();
 });
-document.getElementById("files-toggle").addEventListener("click", () => {
+document.getElementById("files-toggle")?.addEventListener("click", () => {
   closeNavPanels();
   if (activeSharedBucket) {
     activeSharedBucket = null;
@@ -850,6 +2005,9 @@ function hideUploadProgress() {
   uploadCancelled = false;
 }
 async function loadItems({force = false} = {}) {
+  // A live fork is rendered from its signed, read-only virtual tree. Do not
+  // replace it with the owner's workspace cache during background refreshes.
+  if (activeSharedBucket?.isFork) return;
   const cached = !force ? readWorkspaceCache() : null;
   const cacheIsFresh = cached && cached.rootId === exhibitionRootId;
   if (cacheIsFresh) {
@@ -1094,15 +2252,11 @@ main.addEventListener("pointerdown", event => {
     return;
   }
   if (isDoubleTap(previousPointerTap, event.clientX, event.clientY, event.pointerType)) {
-    event.preventDefault();
     previousPointerTap = null;
     pointerTapCandidate = null;
-    activePointerMarquee = {pointerId: event.pointerId};
+    activePointerMarquee = {pointerId:event.pointerId};
     beginMarquee(event.clientX, event.clientY);
-    try {
-      main.setPointerCapture(event.pointerId);
-    } catch {
-    }
+    event.preventDefault();
     return;
   }
   pointerTapCandidate = {
@@ -1136,7 +2290,7 @@ document.addEventListener("pointerup", event => {
     pointerTapCandidate = null;
     if (!tap.moved) {
       if (selectedIds.size) clearSelection();
-      previousPointerTap = {x: tap.x, y: tap.y, time: Date.now(), pointerType: tap.pointerType};
+      previousPointerTap = {pointerType:tap.pointerType,time:Date.now(),x:tap.x,y:tap.y};
     } else
       previousPointerTap = null;
   }
@@ -1149,23 +2303,14 @@ document.addEventListener("pointercancel", event => {
   if (pointerTapCandidate?.pointerId === event.pointerId) pointerTapCandidate = null;
   previousPointerTap = null;
 });
-// Touch: single taps still scroll normally. Only the second tap arms marquee dragging.
+// Touch: taps never activate multi-selection. Selection remains available through
+// the explicit selection controls, not by double-tapping empty space.
 main.addEventListener("touchstart", event => {
   if (event.touches.length !== 1) return;
   const touch = event.changedTouches[0];
   if (!isEmptyCanvasTarget(event.target)) {
     previousTouchTap = null;
     touchTapCandidate = null;
-    return;
-  }
-  if (previousTouchTap && Date.now() - previousTouchTap.time <= DOUBLE_TAP_WINDOW &&
-      Math.hypot(previousTouchTap.x - touch.clientX, previousTouchTap.y - touch.clientY) <=
-          DOUBLE_TAP_DISTANCE) {
-    event.preventDefault();
-    previousTouchTap = null;
-    touchTapCandidate = null;
-    activeTouchMarqueeId = touch.identifier;
-    beginMarquee(touch.clientX, touch.clientY);
     return;
   }
   touchTapCandidate =
@@ -1204,7 +2349,7 @@ main.addEventListener("touchend", event => {
     touchTapCandidate = null;
     if (!tap.moved) {
       if (selectedIds.size) clearSelection();
-      previousTouchTap = {x: tap.x, y: tap.y, time: Date.now()};
+      previousTouchTap = null;
     } else
       previousTouchTap = null;
   }
@@ -1445,7 +2590,10 @@ function renderItems() {
   const folder = items.find(item => item.id === currentFolderId);
   const isExhibitionsHome = !!exhibitionRootId && currentFolderId === exhibitionRootId;
   document.getElementById("exhibitions-header").hidden = !isExhibitionsHome;
-  document.getElementById("shared-buckets").hidden = !isExhibitionsHome;
+  // The Forked collection belongs only on the My Stuff bucket overview,
+  // never inside an individual bucket's contents.
+  const forkedSection = document.querySelector(".bucket-forked-section");
+  if (forkedSection) forkedSection.hidden = !isExhibitionsHome || activeBucketView !== "my-stuff";
   toolbar.hidden = !currentFolderId || isExhibitionsHome;
   currentFolder.textContent = activeSharedBucket ?
       ((folder?.name || activeSharedBucket.name) + " · Shared by " +
@@ -1484,18 +2632,6 @@ function renderItems() {
       card.append(thumbnail);
       queuePdfThumbnail(item, thumbnail);
     }
-    let settings = null;
-    if (!isReadOnlyShared) {
-      settings = document.createElement("button");
-      settings.type = "button";
-      settings.className = "settings-dot";
-      settings.title = "Item settings";
-      settings.setAttribute("aria-label", "Settings for " + item.name);
-      settings.addEventListener("click", event => {
-        event.stopPropagation();
-        openCardSettings(item);
-      });
-    }
     const name = document.createElement("span");
     name.className = "file-name";
     name.textContent = item.name;
@@ -1524,12 +2660,10 @@ function renderItems() {
       const actions = document.createElement("div");
       actions.className = "bucket-actions";
       actions.setAttribute("aria-label", "Bucket actions");
-      if (settings) actions.append(settings);
       actions.append(share);
       details.append(meta, actions);
       card.append(details);
     } else {
-      if (settings) card.append(settings);
       if (isExhibitionsHome) {
         const exhibition = exhibitionRecords.find(entry => entry.id === item.id);
         const size = document.createElement("span");
@@ -1544,6 +2678,13 @@ function renderItems() {
       tag.className = "file-tag";
       tag.textContent = item.tag;
       card.append(tag);
+    }
+    if (!isExhibitionsHome) {
+      card.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openItemContextMenu(item, card, {x:event.clientX, y:event.clientY});
+      });
     }
     card.addEventListener("click", event => {
       if (card.dataset.dragged === "true") {
@@ -1573,10 +2714,47 @@ function renderItems() {
         internalDragIds =
             selectedIds.has(item.id) && selectedIds.size ? [...selectedIds] : [item.id];
         if (!selectedIds.has(item.id) && selectedIds.size) clearSelection();
+        const dragCards = internalDragIds.length > 1
+          ? internalDragIds.map(id => list.querySelector(`.file-card[data-id="${CSS.escape(String(id))}"]`)).filter(Boolean)
+          : [];
+        if (dragCards.length > 1) {
+          document.body.classList.add("selection-stack-dragging");
+          const sourceRect = card.getBoundingClientRect();
+          dragCards.forEach((node, index) => {
+            node.classList.add("is-selection-stack-member");
+            if (node === card) return;
+            const depth = index + 1;
+            // Keep the real cards in place. The movable stacked representation
+            // is the native drag image; translating DOM cards leaves a frozen
+            // pile behind at the drag origin.
+            node.animate([
+              { transform: "scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" },
+              { transform: `scale(${Math.max(.975, 1 - depth * .003)})`, opacity: .38, filter: "grayscale(1) brightness(.72)" }
+            ], {
+              duration: 135,
+              delay: Math.min(65, depth * 9),
+              easing: "cubic-bezier(.2,.8,.2,1)",
+              fill: "forwards"
+            });
+          });
+        }
         card.dataset.dragged = "true";
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("application/x-coolanas-items", JSON.stringify(internalDragIds));
         event.dataTransfer.setData("text/plain", internalDragIds.join(","));
+        if (internalDragIds.length > 1) {
+          const dragImage = createSelectionDragImage(internalDragIds);
+          // Chromium needs the custom drag image to be attached to the document
+          // when setDragImage is called; a detached canvas falls back to the card.
+          dragImage.style.position = "fixed";
+          dragImage.style.left = "0";
+          dragImage.style.top = "0";
+          dragImage.style.zIndex = "2147483647";
+          dragImage.style.pointerEvents = "none";
+          document.body.append(dragImage);
+          event.dataTransfer.setDragImage(dragImage, 36, 28);
+          window.setTimeout(() => dragImage.remove(), 0);
+        }
         requestAnimationFrame(() => {
           card.classList.add("is-being-dragged");
           list.classList.add("is-rearranging");
@@ -1584,7 +2762,23 @@ function renderItems() {
       });
       card.addEventListener("dragend", () => {
         internalDragIds = [];
+        document.body.classList.remove("selection-stack-dragging");
         list.classList.remove("is-rearranging");
+        list.querySelectorAll(".is-selection-stack-member").forEach((node, index) => {
+          const currentTransform = getComputedStyle(node).transform;
+          const currentOpacity = getComputedStyle(node).opacity;
+          const currentFilter = getComputedStyle(node).filter;
+          node.getAnimations().forEach(animation => animation.cancel());
+          node.animate([
+            { transform: currentTransform === "none" ? "scale(1)" : currentTransform, opacity: currentOpacity, filter: currentFilter },
+            { transform: "scale(1)", opacity: 1, filter: "grayscale(0) brightness(1)" }
+          ], { duration: 120, delay: Math.min(55, index * 7), easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => {
+            node.style.removeProperty("transform");
+            node.style.removeProperty("opacity");
+            node.style.removeProperty("filter");
+            node.classList.remove("is-selection-stack-member");
+          };
+        });
         list.querySelectorAll(".is-being-dragged,.is-drop-target")
             .forEach(node => node.classList.remove("is-being-dragged", "is-drop-target"));
       });
@@ -1594,7 +2788,8 @@ function renderItems() {
           event.preventDefault();
           event.dataTransfer.dropEffect = "move";
           card.classList.add("is-drop-target");
-        } else if (event.dataTransfer.types.includes("Files")) {
+        } else if (event.dataTransfer.types.includes("Files") &&
+                   !(exhibitionRootId && currentFolderId === exhibitionRootId)) {
           event.preventDefault();
           event.dataTransfer.dropEffect = "copy";
           if (item.item_type === "folder") card.classList.add("is-drop-target");
@@ -1612,7 +2807,8 @@ function renderItems() {
             await reorderBefore(ids, item.id);
           return;
         }
-        if (event.dataTransfer.files?.length) {
+        if (event.dataTransfer.files?.length &&
+            !(exhibitionRootId && currentFolderId === exhibitionRootId)) {
           const target = item.item_type === "folder" ? item.id : currentFolderId;
           await handleExternalDrop(event.dataTransfer, target);
         }
@@ -1620,24 +2816,285 @@ function renderItems() {
     }
     list.append(card);
   }
+  // The My Stuff overview is only for managing buckets. Files and folders
+  // can be added after opening a bucket, never at the workspace root.
   addWrap.hidden = isExhibitionsHome || Boolean(activeSharedBucket);
   if (!isExhibitionsHome) list.append(addWrap);
   updateSelectionUi();
   resetCardMotion();
 }
+function createSelectionDragImage(ids) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 184;
+  canvas.height = 132;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const selected = ids.map(id => items.find(entry => entry.id === id)).filter(Boolean);
+  const visible = selected.slice(0, 3).reverse();
+  const rounded = (x,y,w,h,r) => {
+    ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  };
+  visible.forEach((entry,index) => {
+    const x = 10 + index * 7, y = 8 + index * 7;
+    ctx.save();
+    ctx.shadowColor = "rgba(20,30,45,.18)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    rounded(x,y,150,106,13); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#e5e9ef"; ctx.lineWidth = 1; rounded(x,y,150,106,13); ctx.stroke();
+    if (entry.item_type === "folder") {
+      ctx.strokeStyle = "#d6ad19"; ctx.lineWidth = 6; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(x+38,y+48); ctx.lineTo(x+38,y+39); ctx.quadraticCurveTo(x+38,y+34,x+44,y+34);
+      ctx.lineTo(x+66,y+34); ctx.lineTo(x+74,y+42); ctx.lineTo(x+111,y+42); ctx.quadraticCurveTo(x+116,y+42,x+116,y+48);
+      ctx.lineTo(x+116,y+73); ctx.quadraticCurveTo(x+116,y+79,x+110,y+79); ctx.lineTo(x+44,y+79);
+      ctx.quadraticCurveTo(x+38,y+79,x+38,y+73); ctx.closePath(); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#f4f5f7"; rounded(x+57,y+22,38,48,5); ctx.fill();
+      ctx.strokeStyle = "#cbd2dc"; ctx.lineWidth = 1; rounded(x+57,y+22,38,48,5); ctx.stroke();
+      ctx.fillStyle = "#b34a4a"; ctx.font = "bold 11px Arial"; ctx.textAlign = "center";
+      ctx.fillText((entry.name || "FILE").split(".").pop().slice(0,5).toUpperCase(),x+76,y+49);
+    }
+    ctx.fillStyle = "#333b45"; ctx.font = "12px Arial"; ctx.textAlign = "center";
+    const label = String(entry.name || "Untitled");
+    ctx.fillText(label.length > 19 ? label.slice(0,18) + "…" : label,x+75,y+96);
+  });
+  if (selected.length > 1) {
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.2)"; ctx.shadowBlur = 5;
+    ctx.fillStyle = "#2878df"; ctx.beginPath(); ctx.arc(151,22,17,0,Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+    ctx.fillText(String(selected.length),151,26);
+  }
+  return canvas;
+}
 // Navigate folders and open shared buckets.
 function openFolder(id) {
+  closeItemContextMenu();
   clearSelection();
   currentFolderId = id;
   renderItems();
 }
+
+// Context menu for files and folders inside a bucket. Actions that are not
+// implemented yet are deliberately disabled and marked as coming soon.
+let itemContextMenu = null;
+function closeItemContextMenu() {
+  if (itemContextMenu) itemContextMenu.remove();
+  itemContextMenu = null;
+}
+async function downloadContextItem(item) {
+  try {
+    if (item.item_type === "file") {
+      const result = await filesAction("download", {id:item.id});
+      if (!result?.downloadUrl) throw new Error("The download link could not be created.");
+      const link = document.createElement("a");
+      link.href = result.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.download = item.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    const result = await filesAction("download_archive_manifest", {id:item.id});
+    const files = Array.isArray(result?.files) ? result.files : [];
+    if (!files.length) { alert("This folder contains no downloadable files."); return; }
+    for (const file of files) {
+      if (!file?.downloadUrl) continue;
+      const link = document.createElement("a");
+      link.href = file.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.download = String(file.name || "").split("/").pop() || "download";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      await new Promise(resolve => setTimeout(resolve, 180));
+    }
+  } catch (error) { alert(error.message || "Download failed."); }
+}
+function openItemContextMenu(item, anchor, point) {
+  closeItemContextMenu();
+  const menu = document.createElement("div");
+  menu.className = "item-context-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", (item.item_type === "folder" ? "Folder" : "File") + " options");
+  const addAction = (label, options = {}) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "item-context-option" + (options.separator ? " has-separator" : "");
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    if (options.disabled) {
+      button.disabled = true;
+      button.title = "Coming soon";
+      const note = document.createElement("span");
+      note.className = "item-context-soon";
+      note.textContent = "Soon";
+      button.append(note);
+    } else {
+      button.addEventListener("click", event => {
+        event.stopPropagation();
+        closeItemContextMenu();
+        if (options.action === "open") {
+          if (item.item_type === "folder") openFolder(item.id);
+          else openFile(item);
+        } else if (options.action === "settings") openCardSettings(item);
+        else if (options.action === "download") void downloadContextItem(item);
+      });
+    }
+    menu.append(button);
+    return button;
+  };
+  const addSubmenu = (label, entries, separator = false) => {
+    const wrap = document.createElement("div");
+    wrap.className = "item-context-submenu-wrap" + (separator ? " has-separator" : "");
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "item-context-option item-context-submenu-trigger";
+    trigger.setAttribute("role", "menuitem");
+    trigger.setAttribute("aria-haspopup", "true");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML = "<span></span><span class='item-context-chevron'>›</span>";
+    trigger.firstElementChild.textContent = label;
+    const panel = document.createElement("div");
+    panel.className = "item-context-menu item-context-submenu";
+    panel.setAttribute("role", "menu");
+    for (const entry of entries) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "item-context-option";
+      option.setAttribute("role", "menuitem");
+      option.textContent = entry;
+      option.disabled = true;
+      option.title = "Coming soon";
+      const note = document.createElement("span");
+      note.className = "item-context-soon";
+      note.textContent = "Soon";
+      option.append(note);
+      panel.append(option);
+    }
+    wrap.append(trigger, panel);
+    menu.append(wrap);
+    const show = () => {
+      panel.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+      const r = wrap.getBoundingClientRect();
+      const width = 238;
+      const rightFits = r.right + width <= window.innerWidth - 8;
+      panel.style.left = rightFits ? "100%" : "auto";
+      panel.style.right = rightFits ? "auto" : "100%";
+      panel.style.top = "0";
+      const pr = panel.getBoundingClientRect();
+      if (pr.bottom > window.innerHeight - 8) panel.style.top = Math.max(8 - r.top, window.innerHeight - 8 - pr.bottom) + "px";
+    };
+    const hide = () => {
+      panel.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+    };
+    wrap.addEventListener("mouseenter", show);
+    wrap.addEventListener("mouseleave", hide);
+    trigger.addEventListener("focus", show);
+    trigger.addEventListener("click", event => {
+      event.stopPropagation();
+      panel.classList.contains("is-open") ? hide() : show();
+    });
+  };
+  const isFolder = item.item_type === "folder";
+  const canDownload = !activeSharedBucket || activeSharedBucket.permission !== "view";
+  addAction(isFolder ? "Open folder" : "Open file", {action:"open"});
+  if (canDownload) addAction(isFolder ? "Download folder contents" : "Download file", {action:"download",separator:true});
+  if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings",separator:true});
+  if (isFolder) {
+    addSubmenu("Organize folder", ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Sort contents","Compress folder"]);
+    addSubmenu("Share & publish folder", ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing","Stop sharing"]);
+    addSubmenu("Folder insights", ["Folder overview","Total size","Number of files","Number of subfolders","Activity history","Last modified","Storage breakdown"]);
+    addSubmenu("Folder permissions", ["View folder permissions","Edit folder permissions","Manage collaborators","Restrict downloads","Set expiration","Password protection","Audit activity"]);
+    addSubmenu("Folder management", ["Select folder contents","Refresh contents","Move to trash","Restore folder","Delete folder","Folder properties"]);
+    addSubmenu("Advanced folder options", ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"]);
+  } else {
+    addSubmenu("File actions", ["Rename file","Move file","Copy file","Duplicate file","Replace file","Add to favourites","Add tag","Version history"]);
+    addSubmenu("Share this file", ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Stop sharing"]);
+    addSubmenu("File information", ["File details","File size & type","Created date","Last modified","Version history","Download statistics","Activity history"]);
+    addSubmenu("File access & security", ["View file permissions","Edit file permissions","Manage access","Restrict downloads","Set expiration","Password protection","Audit activity"]);
+    addSubmenu("File management", ["Open preview","Move to trash","Restore file","Delete file","File properties"]);
+    addSubmenu("Advanced file options", ["Copy file path","Copy file ID","Export metadata","Create file shortcut","Automations","Integrations"]);
+  }
+  document.body.append(menu);
+  itemContextMenu = menu;
+  const rect = anchor?.getBoundingClientRect();
+  const x = Number.isFinite(point?.x) ? point.x : (rect?.left || 0);
+  const y = Number.isFinite(point?.y) ? point.y : (rect?.bottom || 0);
+  const bounds = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8)) + "px";
+  menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+}
+document.addEventListener("pointerdown", event => {
+  if (itemContextMenu && !itemContextMenu.contains(event.target)) closeItemContextMenu();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeItemContextMenu();
+});
+window.addEventListener("resize", closeItemContextMenu);
+window.addEventListener("scroll", closeItemContextMenu, true);
+function buildForkWorkspace(fork,data) {
+  const rootId="fork-root-"+fork.id;
+  const virtualItems=[{id:rootId,parent_id:null,name:data.bucketName||fork.bucketName||"Forked bucket",item_type:"folder",folder_color:fork.folderColor||"#4b9b76"}];
+  const entries=Array.isArray(data.entries)?data.entries:[];
+  const folderIds=new Map([[data.sourceBucketId||"",rootId]]);
+  const folders=entries.filter(value=>value.type==="folder").sort((a,b)=>a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path));
+  for(const entry of folders) {
+    const parentId=folderIds.get(entry.parentSourceId);
+    if(!parentId)continue;
+    const id=rootId+"/folder/"+(entry.sourceId||encodeURIComponent(entry.path));
+    folderIds.set(entry.sourceId,id);
+    virtualItems.push({id,parent_id:parentId,name:entry.path.split("/").pop(),item_type:"folder",folder_color:fork.folderColor||"#4b9b76"});
+  }
+  for(const entry of entries.filter(value=>value.type==="file")) {
+    const parentId=folderIds.get(entry.parentSourceId);
+    if(parentId)virtualItems.push({id:rootId+"/file/"+(entry.sourceId||encodeURIComponent(entry.path)),parent_id:parentId,name:entry.path.split("/").pop(),item_type:"file",forkedUrl:entry.url||"",forkedPath:entry.path});
+  }
+  return {rootId,virtualItems,name:data.bucketName||fork.bucketName||"Forked bucket"};
+}
+function saveForkWorkspace(fork,data) {
+  try{localStorage.setItem("coolanas-fork-cache:"+user.id+":"+fork.id,JSON.stringify({savedAt:Date.now(),data}));}catch{}
+}
+async function syncForkWorkspace(fork,rootId) {
+  try {
+    const {data,error}=await supabase.functions.invoke(shopFunction,{body:{action:"fork_open",forkId:fork.id}});
+    if(error||data?.error)throw new Error(data?.error||error?.message||"Could not sync fork.");
+    saveForkWorkspace(fork,data);
+    const built=buildForkWorkspace(fork,data);
+    if(activeSharedBucket?.isFork&&activeSharedBucket.id===rootId) {
+      const folder=currentFolderId;items=built.virtualItems;
+      currentFolderId=items.some(item=>item.id===folder)?folder:rootId;renderItems();
+    }
+  }catch(error){console.warn("Fork background sync failed:",error.message);}
+}
+function openForkedBucket(fork,trigger) {
+  const key="coolanas-fork-cache:"+user.id+":"+fork.id;let cached=null;
+  try{cached=JSON.parse(localStorage.getItem(key)||"null");}catch{}
+  const cachedData=cached?.data&&Array.isArray(cached.data.entries)?cached.data:null;
+  const built=buildForkWorkspace(fork,cachedData||{bucketName:fork.bucketName,entries:[]});
+  activeSharedBucket={id:built.rootId,name:built.name,ownerUsername:fork.ownerUsername||"Unknown creator",permission:"view_download",isFork:true,forkId:fork.id};
+  sharedReturnView="my-stuff";setBucketView("my-stuff");items=built.virtualItems;
+  currentFolderId=built.rootId;searchQuery="";clearSelection();renderItems();
+  if(trigger)trigger.blur();
+  // Network sync is deliberately passive: the workspace opens from cache (or
+  // an immediate shell on first open), then fresh folder metadata and URLs land.
+  void syncForkWorkspace(fork,built.rootId);
+}
 async function openSharedBucket(bucket) {
+  sharedReturnView = activeBucketView === "pairs" ? "pairs" : activeBucketView;
   activeSharedBucket = {
     id: bucket.id,
     name: bucket.name,
     ownerUsername: bucket.ownerUsername || "Coolanas user",
     permission: bucket.permission || "view_download"
   };
+  setBucketView("my-stuff");
   currentFolderId = bucket.id;
   searchQuery = "";
   clearSelection();
@@ -1662,20 +3119,19 @@ async function openSharedBucket(bucket) {
 }
 document.getElementById("back-folder").addEventListener("click", () => {
   if (activeSharedBucket && currentFolderId === activeSharedBucket.id) {
-    activeSharedBucket = null;
-    items = ownedItems;
-    currentFolderId = exhibitionRootId;
+    const returnView=activeSharedBucket.isFork?"my-stuff":(sharedReturnView||"pairs");
+    activeSharedBucket=null;items=ownedItems;currentFolderId=exhibitionRootId;
+    setBucketView(returnView);
+    if(returnView==="my-stuff")void refreshForkedShopBuckets();
   } else {
-    currentFolderId = items.find(item => item.id === currentFolderId)?.parent_id ||
-        activeSharedBucket?.id || null;
+    currentFolderId=items.find(item=>item.id===currentFolderId)?.parent_id||activeSharedBucket?.id||null;
   }
-  clearSelection();
-  renderItems();
+  clearSelection();renderItems();
 });
 const addWrap = document.createElement("div");
 addWrap.className = "add-wrap";
 addWrap.innerHTML =
-    "<button class=\"add-button\" id=\"add-toggle\" type=\"button\" aria-label=\"Add files or folders\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><div class=\"add-menu\" id=\"add-menu\" hidden><button class=\"add-option\" type=\"button\" id=\"upload-option\">Upload files</button><button class=\"add-option\" type=\"button\" id=\"upload-folder-option\">Upload folder</button><button class=\"add-option\" type=\"button\" id=\"new-folder-option\">New folder</button></div>";
+    "<button class=\"add-button\" id=\"add-toggle\" type=\"button\" aria-label=\"Add files or folders\" aria-expanded=\"false\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button><div class=\"add-menu\" id=\"add-menu\" hidden><button class=\"add-option\" id=\"upload-option\" type=\"button\">Upload files</button><button class=\"add-option\" id=\"upload-folder-option\" type=\"button\">Upload folder</button><button class=\"add-option\" type=\"button\" id=\"new-folder-option\">New folder</button></div>";
 
 function formatStorage(bytes) {
   if (!bytes) return "0 MB";
@@ -1760,7 +3216,7 @@ async function refreshSharedBuckets({force = false, cacheOnly = false, silent = 
       status.className = "shared-bucket-owner-status";
       status.textContent = "You shared this";
       open.append(svg, name, status);
-      open.addEventListener("click", () => openFolder(bucket.id));
+      open.addEventListener("click", () => { setBucketView("my-stuff"); openFolder(bucket.id); });
       const wrap = document.createElement("div");
       wrap.className = "shared-bucket-manage-wrap";
       const manage = document.createElement("button");
@@ -2061,9 +3517,7 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
     sharedBucketRecords = Array.isArray(cached.sharedBuckets) ? cached.sharedBuckets : [];
     sharedByYouRecords = Array.isArray(cached.sharedByYou) ? cached.sharedByYou : [];
     metadataCacheTimestamp = Number(cached.metadataSavedAt) || 0;
-    // Shared access can change independently of the owner's bucket contents.
-    // Always refresh it from the server so newly accepted invitations appear.
-    await refreshSharedBuckets({force: true, silent});
+    await refreshSharedBuckets({cacheOnly: true, silent});
   } else {
     const data = await filesAction("exhibitions_list");
     exhibitionRecords = data.exhibitions || [];
@@ -2077,32 +3531,59 @@ async function refreshExhibitions({force = false, silent = false} = {}) {
     shared: sharedBucketRecords, sharedByYou: sharedByYouRecords
   });
   writeWorkspaceCache();
-  if (previousSignature !== nextSignature || !silent) {
-    document.getElementById("bucket-title").textContent =
-        "Bucket • " + formatStorage(exhibitionTotalBytes);
-    document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
-    if (!activeSharedBucket && previousSignature !== nextSignature) renderItems();
-  }
+  // Always resolve the storage heading, even when a silent refresh returns
+  // the same empty result as the initial state.
+  document.getElementById("bucket-title").textContent =
+      "My Stuff • " + formatStorage(exhibitionTotalBytes);
+  const atBucketLimit = exhibitionRecords.length >= 20;
+  document.getElementById("exhibition-create-form").hidden = false;
+  document.getElementById("exhibition-name").disabled = atBucketLimit;
+  document.getElementById("exhibition-create-button").disabled = atBucketLimit;
+  document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
+  if (previousSignature !== nextSignature && !activeSharedBucket) renderItems();
 }
-document.getElementById("exhibition-create-form").addEventListener("submit", async (event) => {
+let creatingBucket = false;
+async function createBucketFromForm(event) {
   event.preventDefault();
-  const input = document.getElementById("exhibition-name"),
-        error = document.getElementById("exhibition-error");
-  const name = input.value.trim();
-  if (!name) return;
-  error.textContent = "";
+  if (creatingBucket) return;
+  const input = document.getElementById("exhibition-name");
+  const error = document.getElementById("exhibition-error");
   const button = document.getElementById("exhibition-create-button");
+  const name = input.value.trim();
+
+  if (!name) {
+    error.textContent = "Enter a name for this bucket.";
+    input.focus();
+    return;
+  }
+  error.textContent = "";
+  creatingBucket = true;
   button.disabled = true;
+
   try {
     const result = await filesAction("create_exhibition", {name});
+    if (!result?.item) throw new Error("The server did not return the new bucket.");
     upsertItem(result.item);
     input.value = "";
     await refreshExhibitions({force: true});
   } catch (err) {
     error.textContent = err.message || "Could not create bucket.";
   } finally {
-    button.disabled = exhibitionRecords.length >= 3;
+    creatingBucket = false;
+    const atBucketLimit = exhibitionRecords.length >= 20;
+    input.disabled = atBucketLimit;
+    button.disabled = atBucketLimit;
+    document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   }
+}
+const createBucketForm = document.getElementById("exhibition-create-form");
+const createBucketButton = document.getElementById("exhibition-create-button");
+createBucketForm.addEventListener("submit", createBucketFromForm);
+createBucketButton.addEventListener("click", event => {
+  // Handle the button's activation directly. Keyboard submission still uses
+  // the form submit handler above.
+  event.preventDefault();
+  void createBucketFromForm(event);
 });
 const addToggle = addWrap.querySelector("#add-toggle");
 const addMenu = addWrap.querySelector("#add-menu");
@@ -2118,17 +3599,14 @@ document.addEventListener("click", event => {
   }
 });
 addMenu.addEventListener("click", event => {
-  const button = event.target.closest("#upload-option,#upload-folder-option,#new-folder-option");
+  const button = event.target.closest("#new-folder-option");
   if (!button) return;
   addMenu.hidden = true;
   addToggle.setAttribute("aria-expanded", "false");
-  if (button.id === "new-folder-option") {
-    createFolderPrompt();
-    return;
-  }
-  document.getElementById(button.id === "upload-option" ? "file-picker" : "folder-picker").click();
+  createFolderPrompt();
 });
 async function createFolderPrompt() {
+  if (!currentFolderId || currentFolderId === exhibitionRootId || activeSharedBucket) return;
   const name = prompt("New folder name");
   if (!name || !name.trim()) return;
   try {
@@ -2226,33 +3704,26 @@ async function saveFile(file, parentId, name = file.name, signal) {
     throw error;
   }
 }
-let observedCompletedUploadIds = new Set();
-window.addEventListener("coolanas-upload-updated", event => {
-  const tasks = event.detail || [];
-  const completedNow = tasks.filter(task => task.status === "complete");
-  const newlyCompleted = completedNow.some(task => !observedCompletedUploadIds.has(task.id));
-  observedCompletedUploadIds = new Set(completedNow.map(task => task.id));
-  if (newlyCompleted) loadItems({force:true}).catch(
-      error => console.warn("Could not refresh files after background upload:", error.message));
-});
 async function uploadEntries(entries, parentId = currentFolderId) {
+  if (!parentId || parentId === exhibitionRootId) {
+    alert("Open a bucket before adding files or folders.");
+    return;
+  }
   if (activeSharedBucket) {
     alert("Shared buckets are read-only.");
     return;
   }
   if (!entries.length) return;
-  if (!window.CoolanasUploads?.enqueue) {
-    alert("Background uploads are unavailable in this browser. Please reload and try again.");
-    return;
-  }
   clearSelection();
-  uploadTitle.textContent = "Preparing uploads";
+  uploadTitle.textContent = "Uploading files";
   activeUploadController = new AbortController();
   uploadMinimised = false;
   uploadCancelled = false;
   uploadMini.hidden = true;
+  let processed = 0, skipped = 0, completed = 0;
+  const failed = [];
   const signal = activeUploadController.signal;
-  let skipped = 0;
+  setUploadProgress(0, entries.length, "Preparing " + entries.length + " item(s)…");
   const folderIds = new Map();
   try {
     const prepared = [];
@@ -2260,16 +3731,18 @@ async function uploadEntries(entries, parentId = currentFolderId) {
     for (const entry of entries) {
       if (signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
       const displayName = entry.path || entry.file.name;
-      const parts = displayName.split("/").filter(Boolean);
+      const parts = (entry.path || entry.file.name).split("/").filter(Boolean);
       if (!parts.length) continue;
       let parent = parentId;
       for (let index = 0; index < parts.length - 1; index++) {
         const key = (parent || "root") + ":" + parts.slice(0, index + 1).join("/");
         if (!folderIds.has(key)) {
-          let folder = items.find(item => item.item_type === "folder" &&
-              item.parent_id === parent && item.name === parts[index]);
+          let folder = items.find(
+              item => item.item_type === "folder" && item.parent_id === parent &&
+                  item.name === parts[index]);
           if (!folder) {
-            const response = await filesAction("create_folder", {parentId:parent,name:parts[index]});
+            const response = await filesAction(
+                "create_folder", {parentId:parent,name:parts[index]});
             folder = response.item;
             upsertItem(folder);
           }
@@ -2277,41 +3750,106 @@ async function uploadEntries(entries, parentId = currentFolderId) {
         }
         parent = folderIds.get(key);
       }
-      const fileName = parts[parts.length - 1];
-      const isFolderImport = displayName.includes("/");
+      const fileName = parts[parts.length - 1], isFolderImport = displayName.includes("/");
       const plannedKey = (parent || "root") + ":" + fileName;
       if (isFolderImport &&
           (items.some(item => item.item_type === "file" && item.parent_id === parent &&
               item.name === fileName) || plannedFolderFiles.has(plannedKey))) {
         skipped++;
+        processed++;
+        setUploadProgress(processed, entries.length, "Skipped existing file " + fileName);
         continue;
       }
       if (isFolderImport) plannedFolderFiles.add(plannedKey);
       prepared.push({file:entry.file,fileName,parentId:parent});
     }
-    if (signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
     if (!prepared.length) {
+      hideUploadProgress();
       if (skipped) alert(skipped + " existing file(s) skipped.");
       return;
     }
-    await window.CoolanasUploads.enqueue(
-        prepared, {userId:user.id, accessToken:session.access_token});
-    if (skipped) alert(skipped + " existing file(s) skipped. The remaining files were added to the background upload queue.");
-    if (exhibitionRootId)
-      refreshExhibitions().catch(error =>
-          console.warn("Storage usage refresh failed:", error.message));
+
+    let uploadCursor = 0;
+    async function uploadWorker() {
+      while (!signal.aborted) {
+        const index = uploadCursor++;
+        if (index >= prepared.length) return;
+        const task = prepared[index];
+        setUploadProgress(
+            processed, entries.length,
+            "Uploading " + (index + 1) + " of " + prepared.length + " · " + task.fileName);
+        try {
+          await saveFile(task.file, task.parentId, task.fileName, signal);
+          completed++;
+        } catch (error) {
+          if (signal.aborted || error?.name === "AbortError") return;
+          failed.push({name:task.fileName,error:error?.message || "Upload failed."});
+        }
+        processed++;
+        setUploadProgress(
+            processed, entries.length,
+            failed.length ? completed + " uploaded · " + failed.length + " failed" :
+              completed + " of " + prepared.length + " uploaded");
+      }
+    }
+    await Promise.all(
+        Array.from({length:Math.min(3,prepared.length)},()=>uploadWorker()));
+
+    renderItems();
+    if (currentFolderId !== exhibitionRootId) {
+      refreshExhibitions().catch(
+          error => console.warn("Storage usage refresh failed:", error.message));
+    }
+    if (signal.aborted) {
+      alert(completed + " file(s) uploaded. The remaining files were cancelled.");
+    } else if (failed.length) {
+      const examples = failed.slice(0, 4)
+          .map(item => item.name + ": " + item.error).join("\n");
+      alert(completed + " of " + prepared.length + " file(s) uploaded. " + failed.length +
+          " failed.\n\n" + examples +
+          (failed.length > 4 ? "\nAnd " + (failed.length - 4) + " more." : "") +
+          "\n\nSelect the failed files and retry.");
+    } else {
+      alert(completed + " file(s) uploaded successfully." +
+          (skipped ? " " + skipped + " existing file(s) were skipped." : ""));
+    }
   } catch (error) {
-    if (error?.name === "AbortError" || signal.aborted)
-      alert("Upload preparation was cancelled. Files already queued will continue uploading.");
-    else
-      alert("Could not queue the files: " + (error?.message || error?.name || "Unknown upload error"));
+    if (error?.name === "AbortError" || signal.aborted) {
+      alert(completed + " file(s) uploaded. The remaining files were cancelled.");
+    } else {
+      alert("Could not upload the files: " + (error?.message || error?.name || "Unknown upload error"));
+    }
   } finally {
     hideUploadProgress();
   }
 }
 const picker = document.getElementById("file-picker");
 const folderPicker = document.getElementById("folder-picker");
+const uploadFilesOption = addWrap.querySelector("#upload-option");
+const uploadFolderOption = addWrap.querySelector("#upload-folder-option");
+uploadFilesOption?.addEventListener("click", event => {
+  event.stopPropagation();
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
+  if (!picker) {
+    alert("The file picker is unavailable. Reload the page and try again.");
+    return;
+  }
+  picker.click();
+});
+uploadFolderOption?.addEventListener("click", event => {
+  event.stopPropagation();
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
+  if (!folderPicker) {
+    alert("The folder picker is unavailable. Reload the page and try again.");
+    return;
+  }
+  folderPicker.click();
+});
 picker.addEventListener("change", async () => {
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
   if (activeSharedBucket) {
     picker.value = "";
     alert("Shared buckets are read-only.");
@@ -2322,6 +3860,8 @@ picker.addEventListener("change", async () => {
   picker.value = "";
 });
 folderPicker.addEventListener("change", async () => {
+  addMenu.hidden = true;
+  addToggle.setAttribute("aria-expanded", "false");
   if (activeSharedBucket) {
     folderPicker.value = "";
     alert("Shared buckets are read-only.");
@@ -2371,12 +3911,26 @@ document.addEventListener("dragenter", event => {
   if (internalDragIds.length) return;
   if (event.dataTransfer?.types?.includes("Files")) {
     externalDragDepth++;
-    dropHint.hidden = false;
+    // The My Stuff overview is not a drop target. Keep the hint hidden so
+    // the browser displays its native prohibited (X) cursor instead.
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) {
+      dropHint.hidden = true;
+      event.dataTransfer.dropEffect = "none";
+    }
   }
 });
 document.addEventListener("dragover", event => {
   if (internalDragIds.length) return;
-  if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+  if (event.dataTransfer?.types?.includes("Files")) {
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) {
+      event.dataTransfer.dropEffect = "none";
+      dropHint.hidden = true;
+      event.preventDefault();
+      return;
+    }
+    // File drops are accepted only while viewing a bucket's contents.
+    event.preventDefault();
+  }
 });
 document.addEventListener("dragleave", event => {
   if (internalDragIds.length) return;
@@ -2391,6 +3945,10 @@ document.addEventListener("drop", async (event) => {
     event.preventDefault();
     externalDragDepth = 0;
     dropHint.hidden = true;
+    if (exhibitionRootId && currentFolderId === exhibitionRootId) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
     if (event.target.closest(".file-card")) return;
     await handleExternalDrop(event.dataTransfer, currentFolderId);
   }
@@ -2485,41 +4043,6 @@ async function reorderBefore(ids, targetId) {
     alert(error.message);
   }
 }
-async function downloadItem(item) {
-  if (item.item_type === "file") {
-    const result = await filesAction("download", {id: item.id});
-    const response = await fetch(result.downloadUrl);
-    if (!response.ok) throw new Error("File download failed (" + response.status + ").");
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = item.name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return;
-  }
-  const manifest = await filesAction("download_archive_manifest", {id: item.id});
-  if (!Array.isArray(manifest.files)) throw new Error("The folder contents could not be loaded.");
-  const {default: JSZip} = await import("https://esm.sh/jszip@3.10.1");
-  const zip = new JSZip();
-  for (const entry of manifest.files) {
-    const response = await fetch(entry.downloadUrl);
-    if (!response.ok) throw new Error("Could not download " + entry.name + " (" + response.status + ").");
-    zip.file(entry.name, await response.blob());
-  }
-  const blob = await zip.generateAsync({type: "blob", compression: "DEFLATE", compressionOptions: {level: 5}});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = (item.name || "Coolanas download") + ".zip";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
 async function openFile(item) {
   viewer.hidden = false;
   viewerTitle.textContent = item.name;
@@ -2527,47 +4050,52 @@ async function openFile(item) {
   const viewerDownload = document.getElementById("viewer-download");
   viewerDownload.hidden = true;
   viewerDownload.removeAttribute("href");
+  viewerDownload.removeAttribute("download");
+  if (item.forkedUrl) {
+    viewerContent.replaceChildren();
+    if (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
+      const img=document.createElement("img");img.alt=item.name;img.src=item.forkedUrl;viewerContent.append(img);
+    } else {
+      const frame=document.createElement("iframe");frame.title=item.name;frame.src=item.forkedUrl;frame.referrerPolicy="no-referrer";viewerContent.append(frame);
+    }
+    viewerDownload.href=item.forkedUrl;viewerDownload.target="_blank";viewerDownload.rel="noopener";viewerDownload.hidden=false;
+    return;
+  }
   const downloadAllowed = !activeSharedBucket || activeSharedBucket.permission !== "view";
   try {
-    const result = await filesAction(downloadAllowed ? "download" : "file_preview", {id: item.id});
-    const response = await fetch(result.downloadUrl);
-    if (!response.ok) throw new Error("Backblaze download failed (" + response.status + ").");
-    const data = await response.blob();
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(data);
-    if (downloadAllowed) {
-      viewerDownload.href = objectUrl;
-      viewerDownload.download = item.name;
+    // Keep file bytes on Backblaze. Fetching a signed URL as a Blob requires
+    // B2 CORS to be configured for every browser origin; rendering the signed
+    // inline URL directly avoids that cross-origin fetch entirely.
+    const [previewResult, downloadResult] = await Promise.all([
+      filesAction("file_preview", {id: item.id}),
+      downloadAllowed ? filesAction("download", {id: item.id}) : Promise.resolve(null)
+    ]);
+    const previewUrl = previewResult?.downloadUrl;
+    if (!previewUrl) throw new Error("Backblaze did not return a preview URL.");
+    if (downloadResult?.downloadUrl) {
+      viewerDownload.href = downloadResult.downloadUrl;
+      viewerDownload.target = "_blank";
+      viewerDownload.rel = "noopener";
+      viewerDownload.removeAttribute("download");
       viewerDownload.hidden = false;
     }
     viewerContent.replaceChildren();
-    if (data.type.startsWith("image/")) {
+    if (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
       const img = document.createElement("img");
-      img.src = objectUrl;
+      img.alt = item.name;
+      img.src = previewUrl;
       viewerContent.append(img);
-    } else if (data.type === "application/pdf") {
-      const frame = document.createElement("iframe");
-      frame.src = objectUrl;
-      viewerContent.append(frame);
-    } else if (
-        data.type.startsWith("text/") ||
-        /\.(txt|md|json|js|css|html|xml|csv|log)$/i.test(item.name)) {
-      viewerContent.textContent = await data.text();
     } else {
-      const message = document.createElement("p");
-      message.textContent = "Preview is unavailable for this file type.";
-      if (downloadAllowed) {
-        const download = document.createElement("a");
-        download.href = objectUrl;
-        download.download = item.name;
-        download.textContent = "Download file";
-        viewerContent.replaceChildren(message, download);
-      } else {
-        viewerContent.replaceChildren(message);
-      }
+      const frame = document.createElement("iframe");
+      frame.title = item.name;
+      frame.src = /\.pdf(?:$|[?#])/i.test(item.name)
+          ? previewUrl + (previewUrl.includes("#") ? "&" : "#") + "toolbar=0&navpanes=0"
+          : previewUrl;
+      frame.referrerPolicy = "no-referrer";
+      viewerContent.append(frame);
     }
   } catch (error) {
-    viewerContent.textContent = error.message;
+    viewerContent.textContent = error.message || "Could not load this file from Backblaze.";
   }
 }
 function closeViewer() {
@@ -2614,37 +4142,76 @@ if (hasWorkspaceCache) {
   workspaceCacheTimestamp = Number(startupCache.savedAt) || Date.now();
   metadataCacheTimestamp = Number(startupCache.metadataSavedAt) || 0;
   document.getElementById("bucket-title").textContent =
-      "Bucket • " + formatStorage(exhibitionTotalBytes);
-  document.getElementById("exhibition-create-form").hidden = exhibitionRecords.length >= 3;
+      "My Stuff • " + formatStorage(exhibitionTotalBytes);
+  const atBucketLimit = exhibitionRecords.length >= 20;
+  document.getElementById("exhibition-create-form").hidden = false;
+  document.getElementById("exhibition-name").disabled = atBucketLimit;
+  document.getElementById("exhibition-create-button").disabled = atBucketLimit;
+  document.getElementById("exhibition-limit-note").hidden = !atBucketLimit;
   renderItems();
   void refreshSharedBuckets({cacheOnly: true, silent: true});
 }
 const migrationKey = "coolanas-prefix-migrated:" + user.id;
-if (localStorage.getItem(migrationKey) !== "1") {
-  try {
-    await filesAction("migrate_prefix");
-    localStorage.setItem(migrationKey, "1");
-  } catch (error) {
-    console.warn("Existing file prefix migration could not finish:", error.message);
+async function reconcileBucketWorkspace() {
+  if (localStorage.getItem(migrationKey) !== "1") {
+    try {
+      await filesAction("migrate_prefix");
+      localStorage.setItem(migrationKey, "1");
+    } catch (error) {
+      console.warn("Existing file prefix migration could not finish:", error.message);
+    }
   }
-}
-if (!exhibitionRootId) {
-  try {
-    const accountStructure = await filesAction("ensure_structure");
-    exhibitionRootId = accountStructure?.exhibitionsId || null;
-    currentFolderId = exhibitionRootId;
-  } catch (error) {
-    console.warn("Your account folders could not be prepared:", error.message);
+  // With a startup cache, loadItems only applies queued local mutations and
+  // paints the cached tree. The authoritative list check remains background.
+  if (!hasWorkspaceCache) {
+    try {
+      const accountStructure = await filesAction("ensure_structure");
+      if (accountStructure?.exhibitionsId) {
+        exhibitionRootId = accountStructure.exhibitionsId;
+        currentFolderId = exhibitionRootId;
+      }
+    } catch (error) {
+      console.warn("Your account folders could not be prepared:", error.message);
+    }
   }
+  try {
+    await loadItems({force: !hasWorkspaceCache});
+    document.getElementById("exhibition-error").textContent = "";
+  } catch (error) {
+    console.error("Could not load the current bucket list:", error);
+    document.getElementById("exhibition-error").textContent =
+        "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
+  }
+  if (hasWorkspaceCache) {
+    await checkForWorkspaceChanges();
+  } else if (exhibitionRootId) {
+    try {
+      await refreshExhibitions({force: true});
+    } catch (error) {
+      console.warn("Bucket storage total could not be refreshed:", error.message);
+      document.getElementById("bucket-title").textContent =
+          "My Stuff • " + formatStorage(exhibitionTotalBytes);
+    }
+  } else {
+    document.getElementById("bucket-title").textContent = "Bucket • Storage unavailable";
+  }
+  await flushPendingMutations().catch(error =>
+    console.warn("Pending bucket changes could not be synced during startup:", error.message));
 }
-if (!hasWorkspaceCache) {
-  await loadItems();
-  if (exhibitionRootId) await refreshExhibitions({force: true});
+if (hasWorkspaceCache) {
+  // A verified, account-scoped cache is already on screen. Never keep the
+  // navigation overlay up while migrations or background freshness checks run.
+  window.CoolanasLoading?.end(bucketsLoadingToken);
+  void reconcileBucketWorkspace();
+} else {
+  await reconcileBucketWorkspace();
+  window.CoolanasLoading?.end(bucketsLoadingToken);
 }
-flushPendingMutations();
 
 async function checkForWorkspaceChanges() {
-  if (document.visibilityState !== "visible" || !exhibitionRootId) return;
+  // Mart must remain fully interactive: workspace polling must never rebuild
+  // the file workspace while a Mart search/password field is being used.
+  if (activeBucketView === "shop" || document.visibilityState !== "visible" || !exhibitionRootId) return;
   try {
     if (activeSharedBucket) {
       const result = await filesAction("shared_bucket_open", {bucketId: activeSharedBucket.id});
@@ -2670,4 +4237,35 @@ async function checkForWorkspaceChanges() {
     console.warn("Background bucket check failed:", error.message);
   }
 }
-setInterval(checkForWorkspaceChanges, 30000);
+setInterval(() => {
+  if (activeBucketView === "shop" || document.body.dataset.bucketView === "shop") return;
+  void checkForWorkspaceChanges();
+}, 30000);
+supabase.channel("coolanas-bucket-workspace-" + user.id)
+  .on("postgres_changes", {
+    event:"*",schema:"public",table:"coolanas_files",
+    filter:"owner_id=eq." + user.id
+  }, () => {
+    if (activeBucketView !== "shop" && document.body.dataset.bucketView !== "shop")
+      void checkForWorkspaceChanges();
+  })
+  .subscribe(status => {
+    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")
+      console.warn("Bucket Realtime status:",status);
+  });
+
+
+// On desktop, consolidate navigation and account controls into a fixed
+// top bar only after scrolling past the opening section.
+const exhibitionsTopbar = document.querySelector(".site-topbar");
+if (exhibitionsTopbar) {
+  const updateExhibitionsTopbar = () => {
+    const active = window.innerWidth >= 641 && window.scrollY > 80;
+    exhibitionsTopbar.classList.toggle("is-scrolled", active);
+    document.body.classList.toggle("site-nav-scrolled", active);
+  };
+  window.addEventListener("scroll", updateExhibitionsTopbar, {passive: true});
+  window.addEventListener("resize", updateExhibitionsTopbar);
+  updateExhibitionsTopbar();
+}
+
