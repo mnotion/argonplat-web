@@ -3030,7 +3030,10 @@ function openItemContextMenu(item, anchor, point) {
           if (item.item_type === "folder") openFolder(item.id);
           else openFile(item);
         } else if (options.action === "settings") openCardSettings(item);
-        else if (options.action === "download") void downloadContextItem(item);
+        else if (options.action === "download") {
+          if (item.item_type === "file" && !window.confirm("Sure?")) return;
+          void downloadContextItem(item);
+        }
       });
     }
     menu.append(button);
@@ -3092,7 +3095,7 @@ function openItemContextMenu(item, anchor, point) {
   };
   const isFolder = item.item_type === "folder";
   const canDownload = !activeSharedBucket || activeSharedBucket.permission !== "view";
-  addAction(isFolder ? "Open folder" : "Open file", {action:"open"});
+  if (isFolder) addAction("Open folder", {action:"open"});
   if (canDownload) addAction(isFolder ? "Download folder contents" : "Download file", {action:"download",separator:true});
   if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings",separator:true});
   if (isFolder) {
