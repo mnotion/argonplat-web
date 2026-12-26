@@ -5962,3 +5962,7 @@ html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:focus-within
 html.dark-mode .item-context-option.is-danger { color:#ff7884; }
 html.dark-mode .item-context-option.is-danger:not(:disabled):hover,
 html.dark-mode .item-context-option.is-danger:not(:disabled):focus-visible { background:rgba(255,120,132,.12); }
+
+/* Allow nested File actions menus to extend beyond their parent submenu. */
+.item-context-submenu:has(> .item-context-submenu-wrap) { overflow:visible!important; max-height:none; }
+.item-context-submenu .item-context-submenu { z-index:2; }
