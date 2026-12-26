@@ -1749,21 +1749,34 @@ Deno.serve(async (req) => {
         cursor = folder.parent_id;
       }
       const siblings = rows.filter((row: any) => row.parent_id === targetParent);
-      if (siblings.some((row: any) => row.name === source.name)) {
-        return json(409, { error: "A file named \"" + source.name + "\" already exists in that folder." });
+      // Copies always receive the next available numbered suffix, preserving
+      // the original extension: report.pdf -> report (2).pdf -> report (3).pdf.
+      const extensionIndex = source.name.lastIndexOf(".");
+      const hasExtension = extensionIndex > 0;
+      const baseName = hasExtension ? source.name.slice(0, extensionIndex) : source.name;
+      const extension = hasExtension ? source.name.slice(extensionIndex) : "";
+      const existingNames = new Set(siblings.map((row: any) => String(row.name).toLocaleLowerCase()));
+      let copyName = "";
+      for (let suffix = 2; suffix < 100000; suffix++) {
+        const candidate = baseName + " (" + suffix + ")" + extension;
+        if (!existingNames.has(candidate.toLocaleLowerCase())) {
+          copyName = candidate;
+          break;
+        }
       }
+      if (!copyName) return json(409, { error: "Could not generate a unique copy name." });
       if (!belongsToUserPath(source.storage_path)) {
         return json(403, { error: "The source file is outside this account." });
       }
       const newId = crypto.randomUUID();
       const relativePath = targetParts.length ? targetParts.join("/") + "/" : "";
-      const newKey = prefix + "/" + relativePath + newId + "-" + source.name;
+      const newKey = prefix + "/" + relativePath + newId + "-" + copyName;
       await s3.send(new CopyObjectCommand({
         Bucket: bucket, CopySource: copySource(bucket, source.storage_path), Key: newKey,
       }));
       const { data: copied, error: insertError } = await supabase.from("coolanas_files")
         .insert({
-          owner_id: userId, parent_id: targetParent, name: source.name, item_type: "file",
+          owner_id: userId, parent_id: targetParent, name: copyName, item_type: "file",
           storage_path: newKey, folder_color: source.folder_color ?? null,
           tag: source.tag ?? null,
           sort_order: Math.max(0, ...siblings.map((row: any) => Number(row.sort_order) || 0)) + 10,
