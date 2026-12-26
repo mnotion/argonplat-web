@@ -3030,25 +3030,44 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
   const makeNode = (folder, depth) => {
     const li = document.createElement("li");
     li.style.cssText = "display:block;list-style:none;padding:0;margin:1px 0;width:100%;";
-    const line = document.createElement("button");
-    line.type = "button";
-    line.style.cssText = "appearance:none;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:32px;height:auto;margin:0;padding:5px 8px 5px "+(8+depth*22)+"px;border:0;border-radius:6px;background:transparent;color:#6b7280;font-family:inherit;font-size:16px;font-weight:400;line-height:22px;text-align:left;white-space:normal;cursor:pointer;box-shadow:none;";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:34px;padding:4px 8px 4px "+(8+depth*22)+"px;border-radius:6px;color:#6b7280;";
+    const children = items.filter(entry => entry.item_type === "folder" && entry.parent_id === folder.id)
+      .sort((a,b)=>a.name.localeCompare(b.name));
+    const nested = document.createElement("ul");
+    nested.style.cssText = "display:none;list-style:none;padding:0;margin:0;";
+    const disclosure = document.createElement("button");
+    disclosure.type = "button";
+    disclosure.textContent = children.length ? "›" : "";
+    disclosure.disabled = !children.length;
+    disclosure.setAttribute("aria-label",children.length ? "Expand " + folder.name : folder.name + " has no subfolders");
+    disclosure.style.cssText = "appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:24px;padding:0;border:0;background:transparent;color:#9ca3af;font:22px/1 inherit;cursor:"+(children.length?"pointer":"default")+";box-shadow:none;";
     const icon = document.createElement("span");
     icon.setAttribute("aria-hidden","true");
     icon.style.cssText = "display:inline-flex;flex:0 0 20px;width:20px;height:16px;align-items:center;";
     icon.innerHTML = '<svg width="20" height="16" viewBox="0 0 18 14" fill="none"><path d="M16.2 1.75H8.1L6.3 0H1.8C.81 0 0 .7875 0 1.75V12.25C0 13.2125.81 14 1.8 14H15.165L18 9.1875V3.5C18 2.5375 17.19 1.75 16.2 1.75Z" fill="#FFA000"/><path d="M16.2 2H1.8C.81 2 0 2.77143 0 3.71429V12.2857C0 13.2286.81 14 1.8 14H16.2C17.19 14 18 13.2286 18 12.2857V3.71429C18 2.77143 17.19 2 16.2 2Z" fill="#FFCA28"/></svg>';
     const label = document.createElement("span");
     label.textContent = folder.name;
-    label.style.cssText = "display:block;min-width:0;flex:1;font:inherit;line-height:22px;overflow-wrap:anywhere;";
-    line.append(icon,label);
-    line.addEventListener("mouseenter",()=>{line.style.background="#f3f4f6";line.style.color="#b7791f";});
-    line.addEventListener("mouseleave",()=>{line.style.background="transparent";line.style.color="#6b7280";});
-    line.addEventListener("click", event => {
+    label.style.cssText = "display:block;min-width:0;flex:1;font:inherit;font-size:16px;line-height:22px;overflow-wrap:anywhere;";
+    row.append(disclosure,icon,label);
+    row.addEventListener("mouseenter",()=>{row.style.background="#f3f4f6";row.style.color="#b7791f";});
+    row.addEventListener("mouseleave",()=>{row.style.background="transparent";row.style.color="#6b7280";});
+    disclosure.addEventListener("click", event => {
+      event.stopPropagation();
+      if (!children.length) return;
+      const open = nested.style.display !== "none";
+      nested.style.display = open ? "none" : "block";
+      disclosure.textContent = open ? "›" : "⌄";
+      disclosure.setAttribute("aria-label",(open ? "Expand " : "Collapse ") + folder.name);
+      disclosure.setAttribute("aria-expanded",String(!open));
+    });
+    row.addEventListener("contextmenu", event => {
+      event.preventDefault();
       event.stopPropagation();
       panel.querySelector(".file-move-choice")?.remove();
       const choices = document.createElement("div");
       choices.className = "file-move-choice";
-      choices.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;box-sizing:border-box;margin:4px 8px 8px "+(30+depth*22)+"px;padding:8px;border:1px solid #e5e7eb;border-radius:7px;background:#fafafa;";
+      choices.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;box-sizing:border-box;margin:4px 8px 8px "+(38+depth*22)+"px;padding:8px;border:1px solid #e5e7eb;border-radius:7px;background:#fafafa;";
       const copy = document.createElement("button");
       copy.type = "button";
       copy.textContent = "Move a copy";
@@ -3084,31 +3103,9 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
       choices.append(copy,move);
       li.append(choices);
     });
-    li.append(line);
-    const children = items.filter(entry => entry.item_type === "folder" && entry.parent_id === folder.id)
-      .sort((a,b)=>a.name.localeCompare(b.name));
-    if (children.length) {
-      const nested = document.createElement("ul");
-      nested.style.cssText = "display:none;list-style:none;padding:0;margin:0;";
-      line.setAttribute("aria-expanded","false");
-      const disclosure = document.createElement("button");
-      disclosure.type = "button";
-      disclosure.textContent = "›";
-      disclosure.setAttribute("aria-label","Expand " + folder.name);
-      disclosure.style.cssText = "position:absolute;right:10px;border:0;background:transparent;color:#9ca3af;font-size:20px;line-height:20px;padding:0 4px;cursor:pointer;";
-      line.style.position = "relative";
-      line.append(disclosure);
-      disclosure.addEventListener("click", event => {
-        event.stopPropagation();
-        const open = nested.style.display !== "none";
-        nested.style.display = open ? "none" : "block";
-        disclosure.textContent = open ? "›" : "⌄";
-        disclosure.setAttribute("aria-label",(open ? "Expand " : "Collapse ") + folder.name);
-        line.setAttribute("aria-expanded",String(!open));
-      });
-      for (const child of children) nested.append(makeNode(child,depth+1));
-      li.append(nested);
-    }
+    li.append(row);
+    for (const child of children) nested.append(makeNode(child,depth+1));
+    if (children.length) li.append(nested);
     return li;
   };
   tree.append(makeNode(root,0));
