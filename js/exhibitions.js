@@ -2079,6 +2079,7 @@ async function loadItems({force = false} = {}) {
     workspaceCacheTimestamp = Date.now();
     lastItemsLoad = workspaceCacheTimestamp;
   }
+  syncExhibitionRootFromItems(items);
   await applyPendingToCache();
   ownedItems = items;
   if (activeSharedBucket) {
@@ -2138,6 +2139,23 @@ function visibleItems() {
       item => item.parent_id === currentFolderId &&
           item.name.toLocaleLowerCase().includes(searchQuery));
 }
+function syncExhibitionRootFromItems(sourceItems = items) {
+  const root = sourceItems.find(item =>
+    item.item_type === "folder" && item.parent_id === null &&
+    String(item.name || "").toLocaleLowerCase() === "exhibitions");
+  if (!root) return false;
+  const previousRootId = exhibitionRootId;
+  exhibitionRootId = root.id;
+  // A stale browser cache can retain an obsolete root ID. If the current
+  // location no longer exists in the authoritative item list, return to the
+  // real exhibitions root instead of rendering an empty workspace.
+  if (!currentFolderId || currentFolderId === previousRootId ||
+      !sourceItems.some(item => item.id === currentFolderId)) {
+    currentFolderId = root.id;
+  }
+  return true;
+}
+
 function resetCardMotion() {
   list.querySelectorAll(".file-card").forEach(card => {
     card.style.setProperty("--card-scale", "1");
@@ -4330,6 +4348,9 @@ async function checkForWorkspaceChanges() {
     } else {
       const result = await filesAction("list");
       const nextItems = result.items || [];
+      const previousRootId = exhibitionRootId;
+      syncExhibitionRootFromItems(nextItems);
+      if (previousRootId !== exhibitionRootId) currentFolderId = exhibitionRootId;
       if (JSON.stringify(nextItems) !== JSON.stringify(ownedItems)) {
         ownedItems = nextItems;
         items = ownedItems;
