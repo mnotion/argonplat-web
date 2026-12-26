@@ -5952,3 +5952,12 @@ html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:focus-within
   opacity:1 !important;
   color:#187a50 !important;
 }
+
+
+/* Destructive action is visually separated and marked in red. */
+.item-context-option.is-danger { color:#c43d4b; font-weight:600; }
+.item-context-option.is-danger:not(:disabled):hover,
+.item-context-option.is-danger:not(:disabled):focus-visible { background:rgba(196,61,75,.09); }
+html.dark-mode .item-context-option.is-danger { color:#ff7884; }
+html.dark-mode .item-context-option.is-danger:not(:disabled):hover,
+html.dark-mode .item-context-option.is-danger:not(:disabled):focus-visible { background:rgba(255,120,132,.12); }
