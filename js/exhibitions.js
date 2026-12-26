@@ -2953,17 +2953,17 @@ async function downloadContextItem(item) {
     if (item.item_type === "file") {
       const result = await filesAction("download", {id:item.id});
       if (!result?.downloadUrl) throw new Error("The download link could not be created.");
-      const response = await fetch(result.downloadUrl);
-      if (!response.ok) throw new Error("Could not download " + item.name + " (" + response.status + ").");
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
+      // The signed Backblaze URL is cross-origin. Fetching it as a Blob
+      // requires B2 CORS and can fail even when the signed download itself is
+      // valid. Navigate directly; the signed response sets attachment filename.
       const link = document.createElement("a");
-      link.href = url;
-      link.download = item.name || "download";
+      link.href = result.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.style.display = "none";
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
       return;
     }
 
