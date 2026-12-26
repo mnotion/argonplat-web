@@ -1723,6 +1723,59 @@ Deno.serve(async (req) => {
       return json(200, { success: true });
     }
 
+    if (action === "copy_file") {
+      const id = cleanId(body.id);
+      const targetParent = body.targetParentId == null ? null : cleanId(body.targetParentId);
+      if (!id || (body.targetParentId != null && !targetParent)) {
+        return json(400, { error: "Invalid file or destination." });
+      }
+      const rows = await ownedItems();
+      const source = rows.find((row: any) => row.id === id);
+      if (!source || source.item_type !== "file" || !source.storage_path) {
+        return json(404, { error: "File not found." });
+      }
+      const destination = targetParent ? rows.find((row: any) => row.id === targetParent) : null;
+      if (targetParent && (!destination || destination.item_type !== "folder")) {
+        return json(404, { error: "Destination folder not found." });
+      }
+      const targetParts: string[] = [];
+      let cursor = targetParent;
+      let depth = 0;
+      while (cursor) {
+        if (++depth > 40) throw new Error("Folder nesting is too deep.");
+        const folder = rows.find((row: any) => row.id === cursor);
+        if (!folder || folder.item_type !== "folder") throw new Error("Destination path could not be verified.");
+        targetParts.unshift(folder.name);
+        cursor = folder.parent_id;
+      }
+      const siblings = rows.filter((row: any) => row.parent_id === targetParent);
+      if (siblings.some((row: any) => row.name === source.name)) {
+        return json(409, { error: "A file named \"" + source.name + "\" already exists in that folder." });
+      }
+      if (!belongsToUserPath(source.storage_path)) {
+        return json(403, { error: "The source file is outside this account." });
+      }
+      const newId = crypto.randomUUID();
+      const relativePath = targetParts.length ? targetParts.join("/") + "/" : "";
+      const newKey = prefix + "/" + relativePath + newId + "-" + source.name;
+      await s3.send(new CopyObjectCommand({
+        Bucket: bucket, CopySource: copySource(bucket, source.storage_path), Key: newKey,
+      }));
+      const { data: copied, error: insertError } = await supabase.from("coolanas_files")
+        .insert({
+          owner_id: userId, parent_id: targetParent, name: source.name, item_type: "file",
+          storage_path: newKey, folder_color: source.folder_color ?? null,
+          tag: source.tag ?? null,
+          sort_order: Math.max(0, ...siblings.map((row: any) => Number(row.sort_order) || 0)) + 10,
+        }).select("*").single();
+      if (insertError || !copied) {
+        await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: newKey })).catch(() => undefined);
+        if (insertError) throw insertError;
+        throw new Error("Could not save the copied file.");
+      }
+      return json(200, { success: true, item: copied });
+    }
+
     if (action === "move") {
       const ids = Array.isArray(body.ids) ? body.ids.map(cleanId) : [];
       if (!ids.length || ids.some((id: string | null) => !id) || ids.length > 100) return json(400, { error: "Select one or more valid items." });
