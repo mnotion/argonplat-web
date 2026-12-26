@@ -528,19 +528,20 @@ Deno.serve(async (req: Request) => {
       if (publicationError || !publication) return json(404, { error: "This listing is unavailable." }, origin);
       const visibility = publication.metadata?.visibility ?? publication.metadata?.config?.visibility ?? "public";
       const passwordProtected = Boolean(publication.metadata?.passwordHash || publication.metadata?.accessCodeHash);
-      if (visibility === "private") {
+      // The publisher must retain access to their own private listing.
+      // Password verification is for other viewers, not the account that owns it.
+      if (visibility === "private" && publication.owner_id !== userId) {
         if (!passwordProtected) {
-          if (publication.owner_id !== userId) return json(403, { error: "This bucket is private to its owner." }, origin);
-        } else {
-          const suppliedCode = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
-          const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
-          const validPassword = typeof passwordHash === "string" && (
-            publication.metadata?.passwordHash
-              ? await hashPassword(suppliedCode) === passwordHash
-              : /^[A-Z0-9]{12}$/i.test(suppliedCode) && await hashAccessCode(suppliedCode) === passwordHash
-          );
-          if (!validPassword) return json(403, {error:"Incorrect password."}, origin);
+          return json(403, { error: "This bucket is private to its owner." }, origin);
         }
+        const suppliedCode = typeof body.accessCode === "string" ? body.accessCode.trim() : "";
+        const passwordHash = publication.metadata?.passwordHash ?? publication.metadata?.accessCodeHash;
+        const validPassword = typeof passwordHash === "string" && (
+          publication.metadata?.passwordHash
+            ? await hashPassword(suppliedCode) === passwordHash
+            : /^[A-Z0-9]{12}$/i.test(suppliedCode) && await hashAccessCode(suppliedCode) === passwordHash
+        );
+        if (!validPassword) return json(403, {error:"Incorrect password."}, origin);
       }
       let entries: Array<{type:"file"|"folder";relativePath:string;storagePath?:string}> = [];
       if (publication.publication_type === "live") {
