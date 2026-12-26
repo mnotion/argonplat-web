@@ -2652,13 +2652,18 @@ function renderItems() {
   for (const item of ordered) {
     const card = document.createElement("div");
     const isBucketCard = isExhibitionsHome && item.item_type === "folder";
-    card.className = "file-card" + (isBucketCard ? " bucket-card" : "");
+    card.className = "file-card" + (isBucketCard ? " bucket-card" : "") + (item._pendingCopy ? " is-pending-copy" : "");
     card.tabIndex = 0;
     const isReadOnlyShared = Boolean(activeSharedBucket);
     card.draggable = !isReadOnlyShared;
     card.dataset.id = item.id;
     card.dataset.type = item.item_type;
     card.setAttribute("role", "listitem");
+    if (item._pendingCopy) {
+      card.setAttribute("aria-label", "Copying " + item.name);
+      card.style.opacity = "0.65";
+      card.style.pointerEvents = "none";
+    }
     const isPdfFile = item.item_type === "file" && /\.pdf$/i.test(item.name);
     card.innerHTML = item.item_type === "folder" ? (isBucketCard ? bucketSvg : folderSvg) :
                                                    (isPdfFile ? "" : fileSvg);
@@ -4433,16 +4438,42 @@ async function pasteInternalFileClipboard() {
     showFileClipboardNotice("Select a valid destination folder first.");
     return;
   }
+  // Insert a temporary card immediately so paste feels instant while the
+  // backend copies the actual object and creates its permanent record.
+  const extensionIndex = source.name.lastIndexOf(".");
+  const baseName = extensionIndex > 0 ? source.name.slice(0, extensionIndex) : source.name;
+  const extension = extensionIndex > 0 ? source.name.slice(extensionIndex) : "";
+  const siblings = items.filter(entry => entry.parent_id === currentFolderId);
+  const existing = new Set(siblings.map(entry => String(entry.name).toLocaleLowerCase()));
+  let optimisticName = "";
+  for (let suffix = 2; suffix < 100000; suffix++) {
+    const candidate = baseName + " (" + suffix + ")" + extension;
+    if (!existing.has(candidate.toLocaleLowerCase())) { optimisticName = candidate; break; }
+  }
+  const tempId = "pending-copy-" + crypto.randomUUID();
+  const optimisticItem = {
+    id:tempId, parent_id:currentFolderId, name:optimisticName || ("Copying " + source.name),
+    item_type:"file", storage_path:source.storage_path, sort_order:Math.max(
+      0,...siblings.map(entry=>Number(entry.sort_order)||0)
+    )+10, folder_color:source.folder_color ?? null, tag:source.tag ?? null,
+    _pendingCopy:true
+  };
+  upsertItem(optimisticItem);
+  renderItems();
+  showFileClipboardNotice("Pasting “" + source.name + "”…");
   try {
     const response = await filesAction("copy_file", {
       id:source.id,
       targetParentId:currentFolderId
     });
     if (!response?.item) throw new Error("The copied file was not returned.");
+    items = items.filter(entry => entry.id !== tempId);
     upsertItem(response.item);
     renderItems();
     showFileClipboardNotice("Pasted “" + response.item.name + "” into " + destination.name + ".");
   } catch (error) {
+    items = items.filter(entry => entry.id !== tempId);
+    renderItems();
     showFileClipboardNotice("Could not paste file: " + (error.message || "Unknown error."));
   }
 }
