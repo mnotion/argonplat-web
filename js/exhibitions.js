@@ -615,61 +615,54 @@ function renderShopCatalog() {
       setShopActionState(download, "loading", downloadSvg, label);
       card.classList.add("is-processing");
       download.disabled = true;
+      let writable = null;
       try {
-        const {data:{session}, error:sessionError} = await supabase.auth.getSession();
+        if (typeof window.showSaveFilePicker !== "function") throw new Error("Large bucket downloads require Microsoft Edge or Chrome with file-saving access.");
+        const safeName = String(listing.bucketName || "bucket").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "bucket";
+        const fileHandlePromise = window.showSaveFilePicker({suggestedName:safeName+".zip",types:[{description:"ZIP archive",accept:{"application/zip":[".zip"]}}]});
+        const {data:{session},error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
-        // Submit as a native browser download. Do not buffer a large ZIP in
-        // response.blob(): the Edge Function streams the archive, and waiting
-        // for the entire stream here leaves the button spinning for huge buckets.
-        const frameName = "bucket-zip-download-" + crypto.randomUUID();
-        const frame = document.createElement("iframe");
-        frame.name = frameName;
-        frame.hidden = true;
-        frame.setAttribute("aria-hidden", "true");
-        document.body.appendChild(frame);
-
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.action = SUPABASE_URL + "/functions/v1/" + shopFunction;
-        form.target = frameName;
-        form.style.display = "none";
-        const fields = {
-          action: "download_zip",
-          publicationId: listing.id,
-          transport: "browser-download",
-          accessToken: session.access_token
-        };
-        for (const [name, value] of Object.entries(fields)) {
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = name;
-          input.value = String(value);
-          form.appendChild(input);
+        const manifest = await invokeShopAction({action:"resolve",publicationId:listing.id,accessCode:unlockedPassword || ""});
+        if (!Array.isArray(manifest.files) || !manifest.files.length) throw new Error("This bucket contains no downloadable files.");
+        const fileHandle = await fileHandlePromise;
+        writable = await fileHandle.createWritable();
+        const {Zip,ZipPassThrough} = await import("https://esm.sh/fflate@0.8.2");
+        let writeChain = Promise.resolve();
+        let settled = false;
+        let resolveZip, rejectZip;
+        const zipFinished = new Promise((resolve,reject) => {resolveZip=resolve;rejectZip=reject;});
+        const archive = new Zip((error,chunk,final) => {
+          if (error) { if (!settled) {settled=true;rejectZip(error);} return; }
+          if (chunk?.byteLength) writeChain = writeChain.then(() => writable.write(chunk));
+          if (final && !settled) { settled=true; writeChain.then(() => writable.close()).then(resolveZip,rejectZip); }
+        });
+        let completedFiles = 0;
+        for (const file of manifest.files) {
+          if (!file?.url || !file?.path) continue;
+          const response = await fetch(file.url);
+          if (!response.ok || !response.body) throw new Error("Could not download " + file.path + " (HTTP " + response.status + "). The ZIP was not completed.");
+          const entry = new ZipPassThrough(file.path);
+          archive.add(entry);
+          const reader = response.body.getReader();
+          try { while (true) { const {value,done} = await reader.read(); if (done) break; if (value?.byteLength) entry.push(value,false); } }
+          finally { reader.releaseLock(); }
+          entry.push(new Uint8Array(0),true);
+          completedFiles++;
         }
-        document.body.appendChild(form);
-        form.submit();
-        form.remove();
-
-        // Native attachment downloads have no fetch completion event. Release
-        // the UI state promptly; the browser handles the actual file transfer.
-        window.setTimeout(() => {
-          setShopActionState(download, "idle", downloadSvg, label);
-          card.classList.remove("is-processing");
-          download.disabled = false;
-        }, 1800);
-        window.setTimeout(() => frame.remove(), 10 * 60 * 1000);
+        if (!completedFiles) throw new Error("No files could be added to the ZIP.");
+        archive.end();
+        await zipFinished;
+        showShopPasswordHint("Downloaded " + completedFiles.toLocaleString() + " files.");
       } catch (error) {
-        setShopActionState(download, "idle", downloadSvg, label);
-        const message = error?.name === "AbortError"
-          ? "The ZIP download timed out. Try again."
-          : (error.message || "Could not download bucket.");
-        showShopPasswordHint(message);
+        try { if (writable) await writable.abort(error); } catch {}
+        if (error?.name !== "AbortError") showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
+        setShopActionState(download, "idle", downloadSvg, label);
         download.disabled = false;
         card.classList.remove("is-processing");
       }
     });
-
+  
     fork.addEventListener("click", async () => {
       if (listing.accessRequired && !unlockedPassword) return;
       const label = "Fork " + (listing.bucketName || "bucket");
@@ -2442,13 +2435,15 @@ async function createPdfThumbnail(item) {
           pdfPreviewCache.set(item.id, persisted);
           return persisted;
         }
-        const signed = await filesAction("file_preview", {id: item.id});
+        const previewUrl = item.forkedUrl
+          ? item.forkedUrl
+          : (await filesAction("file_preview", {id: item.id})).downloadUrl;
         // Give PDF.js the signed URL and let it request only the byte ranges
         // needed for page 1. Streaming and automatic background fetching are
         // disabled so opening a thumbnail does not download the entire PDF.
         const pdfjs = await loadPdfJs();
         const loading = pdfjs.getDocument({
-          url: signed.downloadUrl,
+          url: previewUrl,
           rangeChunkSize: 32768,
           disableRange: false,
           disableStream: true,
@@ -4233,7 +4228,9 @@ async function checkForWorkspaceChanges() {
   // the file workspace while a Mart search/password field is being used.
   if (activeBucketView === "shop" || document.visibilityState !== "visible" || !exhibitionRootId) return;
   try {
-    if (activeSharedBucket) {
+    if (activeSharedBucket?.isFork) {
+      return;
+    } else if (activeSharedBucket) {
       const result = await filesAction("shared_bucket_open", {bucketId: activeSharedBucket.id});
       const nextItems = result.items || [];
       if (JSON.stringify(nextItems) !== JSON.stringify(items)) {
