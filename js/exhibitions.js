@@ -3052,7 +3052,7 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
     row.append(disclosure,icon,label);
     row.addEventListener("mouseenter",()=>{row.style.background="#f3f4f6";row.style.color="#b7791f";});
     row.addEventListener("mouseleave",()=>{row.style.background="transparent";row.style.color="#6b7280";});
-    disclosure.addEventListener("click", event => {
+    const toggleFolder = event => {
       event.stopPropagation();
       if (!children.length) return;
       const open = nested.style.display !== "none";
@@ -3060,7 +3060,11 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
       disclosure.textContent = open ? "›" : "⌄";
       disclosure.setAttribute("aria-label",(open ? "Expand " : "Collapse ") + folder.name);
       disclosure.setAttribute("aria-expanded",String(!open));
-    });
+    };
+    disclosure.addEventListener("click", toggleFolder);
+    // Clicking the folder row itself also expands/collapses it. Right-click
+    // remains reserved for choosing the move destination.
+    row.addEventListener("click", toggleFolder);
     row.addEventListener("contextmenu", event => {
       event.preventDefault();
       event.stopPropagation();
