@@ -3163,6 +3163,9 @@ function openItemContextMenu(item, anchor, point) {
         else if (options.action === "download") {
           if (item.item_type === "file" && !window.confirm("Sure?")) return;
           void downloadContextItem(item);
+        } else if (options.action === "copy_to_computer") {
+          if (item.item_type !== "file") return;
+          void downloadContextItem(item);
         } else if (options.action === "delete") {
           void deleteContextItem(item);
         }
@@ -3386,7 +3389,7 @@ function openItemContextMenu(item, anchor, point) {
     addSubmenu("File actions", [
       {label:"Rename file", action:"rename"},
       {label:"Move file", action:"move"},
-      "Copy file",
+      {label:"Copy file", action:"copy_to_computer"},
       {label:"Duplicate",entries:["Duplicate in position","Duplicate somewhere else"]},
       "Add to collection",
       {label:"Pin",entries:["Pin to favourites","Pin to top"]},
