@@ -1930,7 +1930,9 @@ function openCardSettings(item) {
   settingsReturnFocus = document.activeElement;
   activeSettingsItem = item;
   tagInput.value = item.tag || "";
-  colorSection.hidden = item.item_type !== "folder";
+  colorSection.hidden = false;
+  const colorHeading = colorSection.querySelector(".settings-section-title");
+  if (colorHeading) colorHeading.textContent = item.item_type === "folder" ? "Folder colour" : "File colour";
   settingsOverlay.hidden = false;
   settingsOverlay.classList.remove("is-closing");
   settingsOverlay.classList.add("is-opening");
@@ -1992,20 +1994,7 @@ tagInput.addEventListener("change", async () => {
     alert("Could not save tag: " + error.message);
   }
 });
-document.getElementById("card-settings-delete").addEventListener("click", async () => {
-  if (!activeSettingsItem) return;
-  const item = activeSettingsItem;
-  const confirmed = confirm(
-      "Delete “" + item.name + "”" +
-      (item.item_type === "folder" ? " and everything inside it" : "") + "?");
-  if (!confirmed) return;
-  try {
-    await queueFileMutation("delete", item.id, {});
-    closeCardSettings();
-  } catch (error) {
-    alert("Could not delete item: " + error.message);
-  }
-});
+
 document.getElementById("files-search-input").addEventListener("input", event => {
   searchQuery = event.target.value.trim().toLocaleLowerCase();
   renderItems();
@@ -2674,7 +2663,7 @@ function renderItems() {
     card.innerHTML = item.item_type === "folder" ? (isBucketCard ? bucketSvg : folderSvg) :
                                                    (isPdfFile ? "" : fileSvg);
     const icon = card.querySelector("svg");
-    if (item.item_type === "folder" && item.folder_color) icon.style.color = item.folder_color;
+    if (item.folder_color && (item.item_type === "folder" || (item.item_type === "file" && !isPdfFile))) icon.style.color = item.folder_color;
     if (isPdfFile) {
       card.classList.add("pdf-file-card");
       const thumbnail = document.createElement("div");
@@ -2998,6 +2987,19 @@ async function downloadContextItem(item) {
     alert(error?.message || "Download failed.");
   }
 }
+async function deleteContextItem(item) {
+  const confirmed = window.confirm(
+    "Delete “" + item.name + "”" +
+    (item.item_type === "folder" ? " and everything inside it" : "") + "?");
+  if (!confirmed) return;
+  try {
+    await queueFileMutation("delete", item.id, {});
+    closeItemContextMenu();
+    renderItems();
+  } catch (error) {
+    alert("Could not delete item: " + error.message);
+  }
+}
 function openItemContextMenu(item, anchor, point) {
   closeItemContextMenu();
   const menu = document.createElement("div");
@@ -3028,6 +3030,8 @@ function openItemContextMenu(item, anchor, point) {
         else if (options.action === "download") {
           if (item.item_type === "file" && !window.confirm("Sure?")) return;
           void downloadContextItem(item);
+        } else if (options.action === "delete") {
+          void deleteContextItem(item);
         }
       });
     }
@@ -3093,19 +3097,20 @@ function openItemContextMenu(item, anchor, point) {
   if (isFolder) addAction("Open folder", {action:"open"});
   if (canDownload) addAction(isFolder ? "Download folder contents" : "Download file", {action:"download",separator:true});
   if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings",separator:true});
+  if (!activeSharedBucket) addAction("Delete item", {action:"delete",separator:true});
   if (isFolder) {
     addSubmenu("Organize folder", ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Sort contents","Compress folder"]);
     addSubmenu("Share & publish folder", ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing","Stop sharing"]);
     addSubmenu("Folder insights", ["Folder overview","Total size","Number of files","Number of subfolders","Activity history","Last modified","Storage breakdown"]);
     addSubmenu("Folder permissions", ["View folder permissions","Edit folder permissions","Manage collaborators","Restrict downloads","Set expiration","Password protection","Audit activity"]);
-    addSubmenu("Folder management", ["Select folder contents","Refresh contents","Move to trash","Restore folder","Delete folder","Folder properties"]);
+    addSubmenu("Folder management", ["Select folder contents","Refresh contents","Move to trash","Restore folder","Folder properties"]);
     addSubmenu("Advanced folder options", ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"]);
   } else {
     addSubmenu("File actions", ["Rename file","Move file","Copy file","Duplicate file","Replace file","Add to favourites","Add tag","Version history"]);
     addSubmenu("Share this file", ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Stop sharing"]);
     addSubmenu("File information", ["File details","File size & type","Created date","Last modified","Version history","Download statistics","Activity history"]);
     addSubmenu("File access & security", ["View file permissions","Edit file permissions","Manage access","Restrict downloads","Set expiration","Password protection","Audit activity"]);
-    addSubmenu("File management", ["Open preview","Move to trash","Restore file","Delete file","File properties"]);
+    addSubmenu("File management", ["Open preview","Move to trash","Restore file","File properties"]);
     addSubmenu("Advanced file options", ["Copy file path","Copy file ID","Export metadata","Create file shortcut","Automations","Integrations"]);
   }
   document.body.append(menu);
