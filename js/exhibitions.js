@@ -1976,13 +1976,13 @@ settingsOverlay.addEventListener("click", event => {
 });
 document.getElementById("folder-color-options").addEventListener("click", async (event) => {
   const choice = event.target.closest("[data-color]");
-  if (!choice || !activeSettingsItem || activeSettingsItem.item_type !== "folder") return;
+  if (!choice || !activeSettingsItem || !["folder","file"].includes(activeSettingsItem.item_type)) return;
   try {
     await queueFileMutation(
         "metadata", activeSettingsItem.id, {folder_color: choice.dataset.color});
     closeCardSettings();
   } catch (error) {
-    alert("Could not update folder colour: " + error.message);
+    alert("Could not update item colour: " + error.message);
   }
 });
 tagInput.addEventListener("change", async () => {
