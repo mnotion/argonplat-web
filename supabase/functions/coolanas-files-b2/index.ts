@@ -2034,10 +2034,9 @@ Deno.serve(async (req) => {
         if (ownedError) throw ownedError;
         const existingIds = (owned ?? []).map((row: { id: string }) => row.id);
         if (!existingIds.length) continue;
-        if (Object.prototype.hasOwnProperty.call(group.patch, "folder_color") &&
-            (owned ?? []).some((row: { item_type: string }) => row.item_type !== "folder")) {
-          return json(400, { error: "Folder colours can only be changed on folders." });
-        }
+        // folder_color is also used to colour ordinary file icons.
+        // Keep batch sync consistent with update_metadata, which accepts it
+        // for both folders and files.
         validatedMetadataGroups.push({ patch: group.patch, ids: existingIds });
       }
 
