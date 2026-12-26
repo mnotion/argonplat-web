@@ -3008,8 +3008,6 @@ async function deleteContextItem(item) {
     alert("Could not delete item: " + error.message);
   }
 }
-// From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/tidy-lizard-37
-// MIT License, Copyright (c) 00Kubi (Kubi)
 function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientRect()) {
   document.getElementById("file-move-picker")?.remove();
   const byId = new Map(items.map(entry => [entry.id, entry]));
