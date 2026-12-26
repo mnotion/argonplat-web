@@ -3086,31 +3086,63 @@ function openItemContextMenu(item, anchor, point) {
         option.className = "item-context-option";
         option.setAttribute("role", "menuitem");
         option.textContent = entry.label || "Rename file";
-        option.addEventListener("click", async event => {
+        option.addEventListener("click", event => {
           event.stopPropagation();
-          const currentName = item.name || "";
-          const nextName = window.prompt("Enter a new file name:", currentName);
-          if (nextName === null) return;
-          const name = nextName.trim();
-          if (!name || name === currentName) return;
-          option.disabled = true;
-          try {
-            const response = await filesAction("rename", {id: item.id, name});
-            if (!response?.item) throw new Error("The file service did not return the renamed file.");
-            upsertItem(response.item);
-            if (Array.isArray(ownedItems) && ownedItems !== items) {
-              const owned = ownedItems.find(value => value.id === item.id);
-              if (owned) Object.assign(owned, response.item);
+          closeItemContextMenu();
+          const card = list.querySelector('.file-card[data-id="' + CSS.escape(item.id) + '"]');
+          const nameNode = card?.querySelector(".file-name");
+          if (!nameNode) return;
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "file-name file-name-edit";
+          input.value = item.name || "";
+          input.setAttribute("aria-label", "New file name");
+          input.autocomplete = "off";
+          input.spellcheck = false;
+          nameNode.replaceWith(input);
+          input.addEventListener("click", e => e.stopPropagation());
+          input.addEventListener("pointerdown", e => e.stopPropagation());
+          input.addEventListener("keydown", async e => {
+            e.stopPropagation();
+            if (e.key === "Escape") {
+              e.preventDefault();
+              input.replaceWith(nameNode);
+              return;
             }
-            closeItemContextMenu();
-            renderItems();
-          } catch (error) {
-            option.disabled = false;
-            alert(error.message || "Could not rename this file.");
-          }
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            const name = input.value.trim();
+            if (!name) {
+              input.focus();
+              return;
+            }
+            if (name === item.name) {
+              input.replaceWith(nameNode);
+              return;
+            }
+            input.disabled = true;
+            try {
+              const response = await filesAction("rename", {id: item.id, name});
+              if (!response?.item) throw new Error("The file service did not return the renamed file.");
+              upsertItem(response.item);
+              if (Array.isArray(ownedItems) && ownedItems !== items) {
+                const owned = ownedItems.find(value => value.id === item.id);
+                if (owned) Object.assign(owned, response.item);
+              }
+              renderItems();
+            } catch (error) {
+              input.disabled = false;
+              input.setCustomValidity(error.message || "Could not rename this file.");
+              input.reportValidity();
+              input.setCustomValidity("");
+              input.focus();
+              input.select();
+            }
+          });
+          input.focus();
+          input.select();
         });
         panel.append(option);
-      }
     }
     wrap.append(trigger);
     parent.append(wrap);
