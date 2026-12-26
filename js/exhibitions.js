@@ -3802,9 +3802,16 @@ async function uploadEntries(entries, parentId = currentFolderId) {
   try {
     const prepared = [];
     const plannedFolderFiles = new Set();
-    for (const entry of entries) {
+    for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+      const entry = entries[entryIndex];
       if (signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
       const displayName = entry.path || entry.file.name;
+      if (entryIndex === 0 || (entryIndex + 1) % 5 === 0 || entryIndex + 1 === entries.length) {
+        setUploadProgress(entryIndex, entries.length,
+          "Preparing " + (entryIndex + 1) + " of " + entries.length + " · " + displayName);
+        // Let the browser paint the updated progress before doing more folder/database work.
+        await new Promise(resolve => requestAnimationFrame(() => resolve()));
+      }
       const parts = (entry.path || entry.file.name).split("/").filter(Boolean);
       if (!parts.length) continue;
       let parent = parentId;
@@ -3815,6 +3822,8 @@ async function uploadEntries(entries, parentId = currentFolderId) {
               item => item.item_type === "folder" && item.parent_id === parent &&
                   item.name === parts[index]);
           if (!folder) {
+            setUploadProgress(entryIndex, entries.length,
+                "Creating folder " + parts[index] + " · item " + (entryIndex + 1) + " of " + entries.length);
             const response = await filesAction(
                 "create_folder", {parentId:parent,name:parts[index]});
             folder = response.item;
