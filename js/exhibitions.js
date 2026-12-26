@@ -3087,15 +3087,17 @@ function openItemContextMenu(item, anchor, point) {
     panel.style.position = 'fixed';
     panel.style.zIndex = '10060';
     document.body.append(panel);
-    const show = () => {
+    const show = (anchorRect = trigger.getBoundingClientRect()) => {
+      // Capture the anchor before closing another pinned submenu. A nested
+      // trigger lives inside that panel, so hiding its parent first collapses
+      // its layout box to (0, 0) and sends the child submenu to the page corner.
       panel.classList.add('is-open');
       trigger.setAttribute('aria-expanded', 'true');
-      const r = trigger.getBoundingClientRect();
       const width = 246;
-      const rightFits = r.right + width <= window.innerWidth - 8;
-      panel.style.left = (rightFits ? r.right : Math.max(8, r.left - width)) + 'px';
+      const rightFits = anchorRect.right + width <= window.innerWidth - 8;
+      panel.style.left = (rightFits ? anchorRect.right : Math.max(8, anchorRect.left - width)) + 'px';
       panel.style.right = 'auto';
-      panel.style.top = Math.max(8, Math.min(r.top, window.innerHeight - 8 - Math.min(panel.offsetHeight, window.innerHeight - 16))) + 'px';
+      panel.style.top = Math.max(8, Math.min(anchorRect.top, window.innerHeight - 8 - Math.min(panel.offsetHeight, window.innerHeight - 16))) + 'px';
     };
     const hide = () => {
       panel.classList.remove('is-open');
@@ -3118,8 +3120,10 @@ function openItemContextMenu(item, anchor, point) {
         closePinnedSubmenu();
         return;
       }
+      // Save the trigger's live position before hiding its parent overlay.
+      const anchorRect = trigger.getBoundingClientRect();
       closePinnedSubmenu();
-      show();
+      show(anchorRect);
       pinnedSubmenu = {panel, trigger, wrap};
     });
   };
