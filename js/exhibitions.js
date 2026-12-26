@@ -3106,9 +3106,16 @@ function openItemContextMenu(item, anchor, point) {
           input.type = "text";
           input.className = "file-name file-name-edit";
           input.value = baseName;
-          input.style.width = Math.max(2, baseName.length) + "ch";
-          input.style.minWidth = "2ch";
-          input.style.maxWidth = "100%";
+          // Keep the editor visually identical to the filename label: no
+          // browser input chrome, background, border, or focus outline.
+          input.style.cssText = [
+            "appearance:none", "-webkit-appearance:none", "box-sizing:content-box",
+            "width:" + Math.max(2, baseName.length) + "ch", "min-width:2ch",
+            "max-width:100%", "padding:0", "margin:0", "border:0",
+            "border-radius:0", "outline:none", "box-shadow:none",
+            "background:transparent", "color:inherit", "font:inherit",
+            "line-height:inherit", "letter-spacing:inherit", "text-align:center"
+          ].join(";");
           input.setAttribute("aria-label", "New file name (extension is fixed)");
           input.autocomplete = "off";
           input.spellcheck = false;
@@ -3119,6 +3126,9 @@ function openItemContextMenu(item, anchor, point) {
             suffix.textContent = extension;
             suffix.style.flex = "none";
             suffix.style.userSelect = "none";
+            suffix.style.font = "inherit";
+            suffix.style.color = "inherit";
+            suffix.style.lineHeight = "inherit";
             editWrap.append(suffix);
           }
           nameNode.replaceWith(editWrap);
