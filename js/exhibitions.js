@@ -616,7 +616,30 @@ function renderShopCatalog() {
       card.classList.add("is-processing");
       download.disabled = true;
       let writable = null;
+      const progressPanel = document.createElement("div");
+      progressPanel.setAttribute("role","status");
+      progressPanel.setAttribute("aria-live","polite");
+      progressPanel.style.cssText = "position:fixed;z-index:99999;right:24px;bottom:24px;width:min(360px,calc(100vw - 32px));padding:16px 18px;background:var(--card-bg,#fff);color:var(--text-color,#222);border:1px solid rgba(128,128,128,.3);border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,.18);font:500 13px/1.4 system-ui,sans-serif;";
+      const progressTitle = document.createElement("div");
+      progressTitle.textContent = "Preparing bucket download…";
+      progressTitle.style.cssText = "font-weight:700;margin-bottom:9px;";
+      const progressTrack = document.createElement("div");
+      progressTrack.style.cssText = "height:7px;border-radius:99px;background:rgba(128,128,128,.2);overflow:hidden;";
+      const progressFill = document.createElement("div");
+      progressFill.style.cssText = "height:100%;width:0%;background:var(--accent-color,#d7ad18);border-radius:99px;transition:width .12s linear;";
+      progressTrack.append(progressFill);
+      const progressDetail = document.createElement("div");
+      progressDetail.style.cssText = "margin-top:8px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+      progressPanel.append(progressTitle,progressTrack,progressDetail);
+      document.body.append(progressPanel);
+      const updateProgress = (done,total,current,fraction=0) => {
+        const percent = total ? Math.min(99,Math.floor(((done + fraction) / total) * 100)) : 0;
+        progressFill.style.width = percent + "%";
+        progressTitle.textContent = "Downloading " + percent + "%";
+        progressDetail.textContent = total ? (done + " of " + total + " files" + (current ? " · " + current : "")) : "Preparing file list…";
+      };
       try {
+        updateProgress(0,0,"");
         if (typeof window.showSaveFilePicker !== "function") throw new Error("Large bucket downloads require Microsoft Edge or Chrome with file-saving access.");
         const safeName = String(listing.bucketName || "bucket").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "bucket";
         const fileHandlePromise = window.showSaveFilePicker({suggestedName:safeName+".zip",types:[{description:"ZIP archive",accept:{"application/zip":[".zip"]}}]});
@@ -637,27 +660,45 @@ function renderShopCatalog() {
           if (final && !settled) { settled=true; writeChain.then(() => writable.close()).then(resolveZip,rejectZip); }
         });
         let completedFiles = 0;
-        for (const file of manifest.files) {
-          if (!file?.url || !file?.path) continue;
+        const downloadableFiles = manifest.files.filter(file => file?.url && file?.path);
+        updateProgress(0,downloadableFiles.length,"");
+        for (const file of downloadableFiles) {
           const response = await fetch(file.url);
           if (!response.ok || !response.body) throw new Error("Could not download " + file.path + " (HTTP " + response.status + "). The ZIP was not completed.");
+          const expectedBytes = Number(response.headers.get("content-length")) || 0;
+          let currentBytes = 0;
+          updateProgress(completedFiles,downloadableFiles.length,file.path,0);
           const entry = new ZipPassThrough(file.path);
           archive.add(entry);
           const reader = response.body.getReader();
-          try { while (true) { const {value,done} = await reader.read(); if (done) break; if (value?.byteLength) { entry.push(value,false); await writeChain; } } }
-          finally { reader.releaseLock(); }
+          try {
+            while (true) {
+              const {value,done} = await reader.read();
+              if (done) break;
+              if (value?.byteLength) {
+                currentBytes += value.byteLength;
+                entry.push(value,false);
+                await writeChain;
+                updateProgress(completedFiles,downloadableFiles.length,file.path,expectedBytes ? Math.min(0.99,currentBytes/expectedBytes) : 0);
+              }
+            }
+          } finally { reader.releaseLock(); }
           entry.push(new Uint8Array(0),true);
           await writeChain;
           completedFiles++;
+          updateProgress(completedFiles,downloadableFiles.length,"");
         }
         if (!completedFiles) throw new Error("No files could be added to the ZIP.");
         archive.end();
         await zipFinished;
-        showShopPasswordHint("Downloaded " + completedFiles.toLocaleString() + " files.");
+        progressFill.style.width = "100%";
+        progressTitle.textContent = "Download complete";
+        progressDetail.textContent = completedFiles.toLocaleString() + " files saved.";
       } catch (error) {
         try { if (writable) await writable.abort(error); } catch {}
         if (error?.name !== "AbortError") showShopPasswordHint(error.message || "Could not download bucket.");
       } finally {
+        window.setTimeout(() => progressPanel.remove(), 3500);
         setShopActionState(download, "idle", downloadSvg, label);
         download.disabled = false;
         card.classList.remove("is-processing");
