@@ -2055,7 +2055,15 @@ async function loadItems({force = false} = {}) {
     lastItemsLoad = workspaceCacheTimestamp;
   } else {
     const data = await filesAction("list");
-    items = data.items || [];
+    const snapshot = Array.isArray(data?.items) ? data.items : null;
+    // The exhibitions root is created by ensure_structure and must be present
+    // in every complete owned-workspace snapshot. Never replace a populated
+    // workspace with an empty/partial response from a transient backend read.
+    if (!snapshot || !exhibitionRootId ||
+        !snapshot.some(item => item.id === exhibitionRootId)) {
+      throw new Error("The files service returned an incomplete bucket list. Your current workspace was kept; retry the refresh.");
+    }
+    items = snapshot;
     ownedItems = items;
     workspaceCacheTimestamp = Date.now();
     lastItemsLoad = workspaceCacheTimestamp;
@@ -4304,7 +4312,12 @@ async function checkForWorkspaceChanges() {
       sharedFolderCache[activeSharedBucket.id] = {items: nextItems, savedAt: Date.now()};
     } else {
       const result = await filesAction("list");
-      const nextItems = result.items || [];
+      const nextItems = Array.isArray(result?.items) ? result.items : null;
+      // A complete list always contains the account's exhibitions root.
+      // Ignore empty or partial snapshots instead of making every bucket vanish.
+      if (!nextItems || !nextItems.some(item => item.id === exhibitionRootId)) {
+        throw new Error("The files service returned an incomplete bucket list; keeping the last known workspace.");
+      }
       if (JSON.stringify(nextItems) !== JSON.stringify(ownedItems)) {
         ownedItems = nextItems;
         items = ownedItems;
