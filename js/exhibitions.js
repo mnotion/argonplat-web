@@ -2745,13 +2745,13 @@ function renderItems() {
       tag.textContent = item.tag;
       card.append(tag);
     }
-    if (!isExhibitionsHome) {
-      card.addEventListener("contextmenu", event => {
-        event.preventDefault();
-        event.stopPropagation();
-        openItemContextMenu(item, card, {x:event.clientX, y:event.clientY});
-      });
-    }
+    // Buckets on the My Stuff overview use the same right-click menu
+    // as folders and files inside a bucket.
+    card.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      openItemContextMenu(item, card, {x:event.clientX, y:event.clientY});
+    });
     card.addEventListener("click", event => {
       if (card.dataset.dragged === "true") {
         card.dataset.dragged = "false";
