@@ -3010,7 +3010,7 @@ async function deleteContextItem(item) {
 }
 // From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/tidy-lizard-37
 // MIT License, Copyright (c) 00Kubi (Kubi)
-function openFileMovePicker(item, anchor) {
+function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientRect()) {
   document.getElementById("file-move-picker")?.remove();
   const byId = new Map(items.map(entry => [entry.id, entry]));
   let root = byId.get(item.id);
@@ -3092,7 +3092,7 @@ function openFileMovePicker(item, anchor) {
   tree.append(makeNode(root,0));
   panel.append(tree);
   document.body.append(panel);
-  const rect = anchor.getBoundingClientRect();
+  const rect = anchorRect;
   const width = 288;
   panel.style.left = Math.max(8,Math.min(rect.right+8,window.innerWidth-width-8))+"px";
   panel.style.top = Math.max(8,Math.min(rect.top,window.innerHeight-340))+"px";
@@ -3201,8 +3201,9 @@ function openItemContextMenu(item, anchor, point) {
         option.addEventListener("click", event => {
           event.stopPropagation();
           const anchor = option;
+          const anchorRect = anchor.getBoundingClientRect();
           closeItemContextMenu();
-          openFileMovePicker(item, anchor);
+          openFileMovePicker(item, anchor, anchorRect);
         });
         panel.append(option);
       } else if (entry && entry.action === "rename") {
