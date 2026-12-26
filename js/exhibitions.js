@@ -3016,6 +3016,26 @@ function openItemContextMenu(item, anchor, point) {
           else openFile(item);
         } else if (options.action === "settings") openCardSettings(item);
         else if (options.action === "download") void downloadContextItem(item);
+        else if (options.action === "delete") {
+          const isFolder = item.item_type === "folder";
+          const message = isFolder
+            ? 'Delete the folder "' + item.name + '" and all files and subfolders inside it? This cannot be undone.'
+            : 'Delete the file "' + item.name + '"? This cannot be undone.';
+          if (!window.confirm(message)) return;
+          void (async () => {
+            button.disabled = true;
+            try {
+              await filesAction("delete", {id:item.id});
+              removeCachedItems([item.id]);
+              renderItems();
+              showShopPasswordHint((isFolder ? "Folder" : "File") + " deleted.");
+            } catch (error) {
+              showShopPasswordHint(error?.message || "Could not delete this item.");
+            } finally {
+              button.disabled = false;
+            }
+          })();
+        }
       });
     }
     menu.append(button);
@@ -3079,7 +3099,10 @@ function openItemContextMenu(item, anchor, point) {
   const canDownload = !activeSharedBucket || activeSharedBucket.permission !== "view";
   addAction(isFolder ? "Open folder" : "Open file", {action:"open"});
   if (canDownload) addAction(isFolder ? "Download folder contents" : "Download file", {action:"download",separator:true});
-  if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings",separator:true});
+  if (!activeSharedBucket) {
+    addAction("Delete " + (isFolder ? "folder" : "file"), {action:"delete",separator:true});
+    addAction("Appearance & tags", {action:"settings",separator:true});
+  }
   if (isFolder) {
     addSubmenu("Organize folder", ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Sort contents","Compress folder"]);
     addSubmenu("Share & publish folder", ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing","Stop sharing"]);
