@@ -3080,6 +3080,36 @@ function openItemContextMenu(item, anchor, point) {
         panel.append(option);
       } else if (entry && Array.isArray(entry.entries)) {
         buildSubmenu(panel, entry.label, entry.entries, entry.separator);
+      } else if (entry && entry.action === "rename") {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "item-context-option";
+        option.setAttribute("role", "menuitem");
+        option.textContent = entry.label || "Rename file";
+        option.addEventListener("click", async event => {
+          event.stopPropagation();
+          const currentName = item.name || "";
+          const nextName = window.prompt("Enter a new file name:", currentName);
+          if (nextName === null) return;
+          const name = nextName.trim();
+          if (!name || name === currentName) return;
+          option.disabled = true;
+          try {
+            const response = await filesAction("rename", {id: item.id, name});
+            if (!response?.item) throw new Error("The file service did not return the renamed file.");
+            upsertItem(response.item);
+            if (Array.isArray(ownedItems) && ownedItems !== items) {
+              const owned = ownedItems.find(value => value.id === item.id);
+              if (owned) Object.assign(owned, response.item);
+            }
+            closeItemContextMenu();
+            renderItems();
+          } catch (error) {
+            option.disabled = false;
+            alert(error.message || "Could not rename this file.");
+          }
+        });
+        panel.append(option);
       }
     }
     wrap.append(trigger);
@@ -3142,7 +3172,7 @@ function openItemContextMenu(item, anchor, point) {
     addSubmenu("Advanced folder options", ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"]);
   } else {
     addSubmenu("File actions", [
-      "Rename file",
+      {label:"Rename file", action:"rename"},
       "Move file",
       "Copy file",
       {label:"Duplicate",entries:["Duplicate in position","Duplicate somewhere else"]},
