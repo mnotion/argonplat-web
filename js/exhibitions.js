@@ -3021,38 +3021,38 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
   panel.id = "file-move-picker";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Choose destination folder");
-  panel.style.cssText = "position:fixed;z-index:10080;width:288px;max-width:calc(100vw - 24px);max-height:min(65vh,520px);overflow:auto;background:#fff;border:1px solid #d1d5db;border-radius:9px;box-shadow:0 12px 30px rgba(0,0,0,.16);padding:12px;color:#4b5563;font:14px/1.45 inherit;opacity:0;transform:scale(.96) translateY(4px);transition:opacity .2s ease,transform .2s ease;";
-  const header = document.createElement("div");
-  header.style.cssText = "display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:7px;background:#fff;box-shadow:0 2px 9px rgba(0,0,0,.10);font-weight:600;color:#374151;margin-bottom:10px;";
-  header.innerHTML = '<svg width="25" height="20" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M16.2 1.75H8.1L6.3 0H1.8C.81 0 0 .7875 0 1.75V12.25C0 13.2125.81 14 1.8 14H15.165L18 9.1875V3.5C18 2.5375 17.19 1.75 16.2 1.75Z" fill="#FFA000"/><path d="M16.2 2H1.8C.81 2 0 2.77143 0 3.71429V12.2857C0 13.2286.81 14 1.8 14H16.2C17.19 14 18 13.2286 18 12.2857V3.71429C18 2.77143 17.19 2 16.2 2Z" fill="#FFCA28"/></svg>';
-  const heading = document.createElement("span");
-  heading.textContent = "Choose a destination";
-  header.append(heading);
-  panel.append(header);
+  panel.style.cssText = "position:fixed;z-index:10080;width:360px;max-width:calc(100vw - 24px);height:min(650px,calc(100vh - 32px));overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#fff;border:1px solid #d1d5db;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.16);padding:16px;color:#6b7280;font-family:inherit;font-size:16px;line-height:1.35;opacity:0;transform:scale(.96) translateY(4px);transition:opacity .2s ease,transform .2s ease;";
   const tree = document.createElement("ul");
-  tree.style.cssText = "list-style:none;padding:4px 2px;margin:0;font-weight:300;";
+  tree.style.cssText = "display:block;list-style:none;padding:0;margin:0;width:100%;font-family:inherit;font-size:16px;line-height:1.35;";
   const makeNode = (folder, depth) => {
     const li = document.createElement("li");
-    li.style.margin = "2px 0";
+    li.style.cssText = "display:block;list-style:none;padding:0;margin:1px 0;width:100%;";
     const line = document.createElement("button");
     line.type = "button";
-    line.textContent = "📁  " + folder.name;
-    line.style.cssText = "display:block;width:100%;text-align:left;padding:7px 8px "+(8+depth*16)+"px;border:0;border-radius:6px;background:transparent;color:#4b5563;font:inherit;cursor:pointer;transition:background .15s ease,color .15s ease;";
+    line.style.cssText = "appearance:none;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:32px;height:auto;margin:0;padding:5px 8px 5px "+(8+depth*22)+"px;border:0;border-radius:6px;background:transparent;color:#6b7280;font-family:inherit;font-size:16px;font-weight:400;line-height:22px;text-align:left;white-space:normal;cursor:pointer;box-shadow:none;";
+    const icon = document.createElement("span");
+    icon.setAttribute("aria-hidden","true");
+    icon.style.cssText = "display:inline-flex;flex:0 0 20px;width:20px;height:16px;align-items:center;";
+    icon.innerHTML = '<svg width="20" height="16" viewBox="0 0 18 14" fill="none"><path d="M16.2 1.75H8.1L6.3 0H1.8C.81 0 0 .7875 0 1.75V12.25C0 13.2125.81 14 1.8 14H15.165L18 9.1875V3.5C18 2.5375 17.19 1.75 16.2 1.75Z" fill="#FFA000"/><path d="M16.2 2H1.8C.81 2 0 2.77143 0 3.71429V12.2857C0 13.2286.81 14 1.8 14H16.2C17.19 14 18 13.2286 18 12.2857V3.71429C18 2.77143 17.19 2 16.2 2Z" fill="#FFCA28"/></svg>';
+    const label = document.createElement("span");
+    label.textContent = folder.name;
+    label.style.cssText = "display:block;min-width:0;flex:1;font:inherit;line-height:22px;overflow-wrap:anywhere;";
+    line.append(icon,label);
     line.addEventListener("mouseenter",()=>{line.style.background="#f3f4f6";line.style.color="#b7791f";});
-    line.addEventListener("mouseleave",()=>{line.style.background="transparent";line.style.color="#4b5563";});
-    line.addEventListener("click", async event => {
+    line.addEventListener("mouseleave",()=>{line.style.background="transparent";line.style.color="#6b7280";});
+    line.addEventListener("click", event => {
       event.stopPropagation();
       panel.querySelector(".file-move-choice")?.remove();
       const choices = document.createElement("div");
       choices.className = "file-move-choice";
-      choices.style.cssText = "display:grid;gap:6px;padding:8px;margin:4px 0 8px "+(8+depth*16)+"px;border:1px solid #e5e7eb;border-radius:7px;background:#fafafa;";
+      choices.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;box-sizing:border-box;margin:4px 8px 8px "+(30+depth*22)+"px;padding:8px;border:1px solid #e5e7eb;border-radius:7px;background:#fafafa;";
       const copy = document.createElement("button");
       copy.type = "button";
       copy.textContent = "Move a copy";
       const move = document.createElement("button");
       move.type = "button";
       move.textContent = "Move single file";
-      for (const button of [copy,move]) button.style.cssText = "padding:8px 10px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;color:#374151;text-align:left;font:inherit;cursor:pointer;";
+      for (const button of [copy,move]) button.style.cssText = "appearance:none;min-width:0;padding:8px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;color:#374151;text-align:center;font:inherit;font-size:13px;line-height:18px;cursor:pointer;box-shadow:none;";
       copy.addEventListener("click", async e => {
         e.stopPropagation();
         copy.disabled = true;
