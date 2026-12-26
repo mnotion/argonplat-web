@@ -1626,7 +1626,7 @@ Deno.serve(async (req) => {
       const id = cleanId(body.id);
       if (!id) return json(400, { error: "Invalid file." });
       const { data, error } = await supabase.from("coolanas_files")
-        .select("id, owner_id, storage_path, item_type").eq("id", id)
+        .select("id, owner_id, name, storage_path, item_type").eq("id", id)
         .eq("item_type", "file").single();
       if (error || !data) return json(404, { error: "File not found or access denied." });
 
@@ -1650,7 +1650,9 @@ Deno.serve(async (req) => {
       const command = new GetObjectCommand({
         Bucket: bucket,
         Key: data.storage_path,
-        ...(previewOnly ? { ResponseContentDisposition: "inline" } : {}),
+        ResponseContentDisposition: previewOnly
+          ? "inline"
+          : "attachment; filename*=UTF-8''" + encodeURIComponent(data.name || "download"),
       });
       const url = await getSignedUrl(s3, command, { expiresIn: 180 });
       return json(200, { downloadUrl: url });
