@@ -3084,7 +3084,33 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
     li.append(line);
     const children = items.filter(entry => entry.item_type === "folder" && entry.parent_id === folder.id)
       .sort((a,b)=>a.name.localeCompare(b.name));
-    for (const child of children) li.append(makeNode(child,depth+1));
+    if (children.length) {
+      const nested = document.createElement("ul");
+      nested.style.cssText = "display:none;list-style:none;padding:0;margin:0;";
+      line.setAttribute("aria-expanded","false");
+      line.addEventListener("click", event => {
+        // The destination choices are added after this row; folder expansion
+        // is controlled separately by the small disclosure affordance.
+        event.stopImmediatePropagation();
+      }, true);
+      const disclosure = document.createElement("button");
+      disclosure.type = "button";
+      disclosure.textContent = "›";
+      disclosure.setAttribute("aria-label","Expand " + folder.name);
+      disclosure.style.cssText = "position:absolute;right:10px;border:0;background:transparent;color:#9ca3af;font-size:20px;line-height:20px;padding:0 4px;cursor:pointer;";
+      line.style.position = "relative";
+      line.append(disclosure);
+      disclosure.addEventListener("click", event => {
+        event.stopPropagation();
+        const open = nested.style.display !== "none";
+        nested.style.display = open ? "none" : "block";
+        disclosure.textContent = open ? "›" : "⌄";
+        disclosure.setAttribute("aria-label",(open ? "Expand " : "Collapse ") + folder.name);
+        line.setAttribute("aria-expanded",String(!open));
+      });
+      for (const child of children) nested.append(makeNode(child,depth+1));
+      li.append(nested);
+    }
     return li;
   };
   tree.append(makeNode(root,0));
