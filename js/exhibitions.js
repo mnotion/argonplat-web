@@ -2942,7 +2942,94 @@ function closeItemContextMenu() {
   if (itemContextMenu) itemContextMenu.remove();
   itemContextMenu = null;
 }
-// Convert supported document formats locally and save a new file beside the source.\nconst conversionLibraries = {};\nasync function loadConversionLibrary(name) {\n  if (conversionLibraries[name]) return conversionLibraries[name];\n  const urls = {docx:"https://esm.sh/docx@9.5.1",mammoth:"https://esm.sh/mammoth@1.11.0",jspdf:"https://esm.sh/jspdf@3.0.3"};\n  if (!urls[name]) throw new Error("Unsupported conversion library.");\n  conversionLibraries[name] = import(urls[name]).catch(() => { delete conversionLibraries[name]; throw new Error("Could not load the " + name + " conversion library."); });\n  return conversionLibraries[name];\n}\nfunction convertedFileName(sourceName, extension) {\n  const base = String(sourceName || "converted").replace(/\\.[^.]*$/, "") || "converted";\n  const existing = new Set(items.filter(entry => entry.item_type === "file" && (entry.parent_id ?? null) === (currentFolderId ?? null)).map(entry => entry.name.toLowerCase()));\n  let candidate = base + "." + extension, suffix = 2;\n  while (existing.has(candidate.toLowerCase())) candidate = base + " (" + suffix++ + ")." + extension;\n  return candidate;\n}\nasync function readSourceFile(item) {\n  const result = await filesAction("download", {id:item.id});\n  if (!result?.downloadUrl) throw new Error("The download link could not be created.");\n  const response = await fetch(result.downloadUrl);\n  if (!response.ok) throw new Error("Could not download the source file (HTTP " + response.status + ").");\n  return await response.arrayBuffer();\n}\nfunction textToPdfBlob(text, jsPDF) {\n  const pdf = new jsPDF({unit:"pt",format:"a4"});\n  const margin = 48, pageWidth = pdf.internal.pageSize.getWidth(), pageHeight = pdf.internal.pageSize.getHeight();\n  const maxWidth = pageWidth - margin * 2, lineHeight = 15; let y = margin;\n  for (const sourceLine of String(text || "").replace(/\\r\\n?/g,"\\n").split("\\n")) {\n    for (const line of pdf.splitTextToSize(sourceLine || " ", maxWidth)) {\n      if (y + lineHeight > pageHeight - margin) { pdf.addPage(); y = margin; }\n      pdf.text(line, margin, y); y += lineHeight;\n    }\n  }\n  return pdf.output("blob");\n}\nasync function pdfToText(buffer, onProgress) {\n  const pdfjs = await loadPdfJs();\n  const loading = pdfjs.getDocument({data:new Uint8Array(buffer),isEvalSupported:false});\n  const pdf = await loading.promise;\n  try {\n    const pages = [];\n    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {\n      const page = await pdf.getPage(pageNumber); const content = await page.getTextContent();\n      pages.push(content.items.map(part => part.str || "").join(" ")); onProgress?.(pageNumber,pdf.numPages);\n    }\n    return pages.join("\\n\\n");\n  } finally { await pdf.destroy(); }\n}\nasync function convertBucketFile(item, action) {\n  if (item?.item_type !== "file") throw new Error("Only files can be converted.");\n  if (activeSharedBucket) throw new Error("Shared buckets are read-only.");\n  if (activeUploadController) throw new Error("Wait for the current upload or conversion to finish.");\n  const sourceName = String(item.name || ""), sourceExt = (sourceName.split(".").pop() || "").toLowerCase();\n  const targets = {convert_pdf:{output:"pdf",mime:"application/pdf"},convert_docx:{output:"docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},convert_txt:{output:"txt",mime:"text/plain;charset=utf-8"}};\n  const target = targets[action]; if (!target) throw new Error("Unsupported conversion.");\n  const valid = action === "convert_pdf" ? ["txt","docx"].includes(sourceExt) : action === "convert_docx" ? sourceExt === "pdf" : sourceExt === "docx";\n  if (!valid) throw new Error("This option currently accepts " + (action === "convert_pdf" ? "TXT or DOCX" : action === "convert_docx" ? "PDF" : "DOCX") + " files only.");\n  const controller = new AbortController(); activeUploadController = controller; uploadMinimised = false; uploadCancelled = false;\n  uploadTitle.textContent = "Converting file"; uploadMini.hidden = true; setUploadProgress(3,100,"Preparing " + sourceName + "…");\n  try {\n    const buffer = await readSourceFile(item); setUploadProgress(12,100,"Reading " + sourceName + "…");\n    let outputBlob;\n    if (action === "convert_docx") {\n      const text = await pdfToText(buffer,(page,total) => setUploadProgress(12 + Math.round(page / total * 48),100,"Extracting PDF text · page " + page + " of " + total));\n      setUploadProgress(65,100,"Building Word document…");\n      const {Document,Paragraph,TextRun,Packer} = await loadConversionLibrary("docx");\n      const paragraphs = text.split(/\\n{2,}/).map(value => new Paragraph({children:[new TextRun(value.replace(/\\s*\\n\\s*/g," ").trim())]}));\n      const documentFile = new Document({sections:[{properties:{},children:paragraphs.length ? paragraphs : [new Paragraph("")]}]});\n      outputBlob = await Packer.toBlob(documentFile);\n    } else {\n      let text;\n      if (sourceExt === "docx") {\n        setUploadProgress(25,100,"Extracting Word document text…");\n        const mammoth = await loadConversionLibrary("mammoth"); text = (await mammoth.extractRawText({arrayBuffer:buffer})).value || "";\n        setUploadProgress(65,100,action === "convert_txt" ? "Preparing text file…" : "Formatting PDF…");\n      } else { text = new TextDecoder("utf-8").decode(buffer); setUploadProgress(65,100,"Formatting PDF…"); }\n      if (action === "convert_txt") outputBlob = new Blob([text],{type:target.mime});\n      else { const {jsPDF} = await loadConversionLibrary("jspdf"); outputBlob = textToPdfBlob(text,jsPDF); }\n    }\n    if (controller.signal.aborted) throw new DOMException("Conversion cancelled","AbortError");\n    const outputName = convertedFileName(sourceName,target.output); setUploadProgress(75,100,"Saving " + outputName + "…");\n    await saveFile(new File([outputBlob],outputName,{type:target.mime}),item.parent_id ?? currentFolderId,outputName,controller.signal);\n    setUploadProgress(100,100,"Finished · " + outputName); renderItems(); showFileClipboardNotice("Created “" + outputName + "” in this folder.");\n    await new Promise(resolve => setTimeout(resolve,650));\n  } finally { hideUploadProgress(); }\n}\nasync function downloadContextItem(item) {
+// Convert supported document formats locally and save a new file beside the source.
+const conversionLibraries = {};
+async function loadConversionLibrary(name) {
+  if (conversionLibraries[name]) return conversionLibraries[name];
+  const urls = {docx:"https://esm.sh/docx@9.5.1",mammoth:"https://esm.sh/mammoth@1.11.0",jspdf:"https://esm.sh/jspdf@3.0.3"};
+  if (!urls[name]) throw new Error("Unsupported conversion library.");
+  conversionLibraries[name] = import(urls[name]).catch(() => { delete conversionLibraries[name]; throw new Error("Could not load the " + name + " conversion library."); });
+  return conversionLibraries[name];
+}
+function convertedFileName(sourceName, extension) {
+  const base = String(sourceName || "converted").replace(/\.[^.]*$/, "") || "converted";
+  const existing = new Set(items.filter(entry => entry.item_type === "file" && (entry.parent_id ?? null) === (currentFolderId ?? null)).map(entry => entry.name.toLowerCase()));
+  let candidate = base + "." + extension, suffix = 2;
+  while (existing.has(candidate.toLowerCase())) candidate = base + " (" + suffix++ + ")." + extension;
+  return candidate;
+}
+async function readSourceFile(item) {
+  const result = await filesAction("download", {id:item.id});
+  if (!result?.downloadUrl) throw new Error("The download link could not be created.");
+  const response = await fetch(result.downloadUrl);
+  if (!response.ok) throw new Error("Could not download the source file (HTTP " + response.status + ").");
+  return await response.arrayBuffer();
+}
+function textToPdfBlob(text, jsPDF) {
+  const pdf = new jsPDF({unit:"pt",format:"a4"});
+  const margin = 48, pageWidth = pdf.internal.pageSize.getWidth(), pageHeight = pdf.internal.pageSize.getHeight();
+  const maxWidth = pageWidth - margin * 2, lineHeight = 15; let y = margin;
+  for (const sourceLine of String(text || "").replace(/\r\n?/g,"\n").split("\n")) {
+    for (const line of pdf.splitTextToSize(sourceLine || " ", maxWidth)) {
+      if (y + lineHeight > pageHeight - margin) { pdf.addPage(); y = margin; }
+      pdf.text(line, margin, y); y += lineHeight;
+    }
+  }
+  return pdf.output("blob");
+}
+async function pdfToText(buffer, onProgress) {
+  const pdfjs = await loadPdfJs();
+  const loading = pdfjs.getDocument({data:new Uint8Array(buffer),isEvalSupported:false});
+  const pdf = await loading.promise;
+  try {
+    const pages = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber); const content = await page.getTextContent();
+      pages.push(content.items.map(part => part.str || "").join(" ")); onProgress?.(pageNumber,pdf.numPages);
+    }
+    return pages.join("\n\n");
+  } finally { await pdf.destroy(); }
+}
+async function convertBucketFile(item, action) {
+  if (item?.item_type !== "file") throw new Error("Only files can be converted.");
+  if (activeSharedBucket) throw new Error("Shared buckets are read-only.");
+  if (activeUploadController) throw new Error("Wait for the current upload or conversion to finish.");
+  const sourceName = String(item.name || ""), sourceExt = (sourceName.split(".").pop() || "").toLowerCase();
+  const targets = {convert_pdf:{output:"pdf",mime:"application/pdf"},convert_docx:{output:"docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},convert_txt:{output:"txt",mime:"text/plain;charset=utf-8"}};
+  const target = targets[action]; if (!target) throw new Error("Unsupported conversion.");
+  const valid = action === "convert_pdf" ? ["txt","docx"].includes(sourceExt) : action === "convert_docx" ? sourceExt === "pdf" : sourceExt === "docx";
+  if (!valid) throw new Error("This option currently accepts " + (action === "convert_pdf" ? "TXT or DOCX" : action === "convert_docx" ? "PDF" : "DOCX") + " files only.");
+  const controller = new AbortController(); activeUploadController = controller; uploadMinimised = false; uploadCancelled = false;
+  uploadTitle.textContent = "Converting file"; uploadMini.hidden = true; setUploadProgress(3,100,"Preparing " + sourceName + "…");
+  try {
+    const buffer = await readSourceFile(item); setUploadProgress(12,100,"Reading " + sourceName + "…");
+    let outputBlob;
+    if (action === "convert_docx") {
+      const text = await pdfToText(buffer,(page,total) => setUploadProgress(12 + Math.round(page / total * 48),100,"Extracting PDF text · page " + page + " of " + total));
+      setUploadProgress(65,100,"Building Word document…");
+      const {Document,Paragraph,TextRun,Packer} = await loadConversionLibrary("docx");
+      const paragraphs = text.split(/\n{2,}/).map(value => new Paragraph({children:[new TextRun(value.replace(/\s*\n\s*/g," ").trim())]}));
+      const documentFile = new Document({sections:[{properties:{},children:paragraphs.length ? paragraphs : [new Paragraph("")]}]});
+      outputBlob = await Packer.toBlob(documentFile);
+    } else {
+      let text;
+      if (sourceExt === "docx") {
+        setUploadProgress(25,100,"Extracting Word document text…");
+        const mammoth = await loadConversionLibrary("mammoth"); text = (await mammoth.extractRawText({arrayBuffer:buffer})).value || "";
+        setUploadProgress(65,100,action === "convert_txt" ? "Preparing text file…" : "Formatting PDF…");
+      } else { text = new TextDecoder("utf-8").decode(buffer); setUploadProgress(65,100,"Formatting PDF…"); }
+      if (action === "convert_txt") outputBlob = new Blob([text],{type:target.mime});
+      else { const {jsPDF} = await loadConversionLibrary("jspdf"); outputBlob = textToPdfBlob(text,jsPDF); }
+    }
+    if (controller.signal.aborted) throw new DOMException("Conversion cancelled","AbortError");
+    const outputName = convertedFileName(sourceName,target.output); setUploadProgress(75,100,"Saving " + outputName + "…");
+    await saveFile(new File([outputBlob],outputName,{type:target.mime}),item.parent_id ?? currentFolderId,outputName,controller.signal);
+    setUploadProgress(100,100,"Finished · " + outputName); renderItems(); showFileClipboardNotice("Created “" + outputName + "” in this folder.");
+    await new Promise(resolve => setTimeout(resolve,650));
+  } finally { hideUploadProgress(); }
+}
+
+async function downloadContextItem(item) {
   try {
     if (item.item_type === "file") {
       const result = await filesAction("download", {id:item.id});
