@@ -797,7 +797,9 @@ function renderShopCatalog() {
             }
             if (result?.success !== true) throw new Error(result?.error || "Password verification failed.");
 
-            unlockedPassword = true;
+            // Keep the verified password for the subsequent resolve request.
+            // A boolean here caused locked bucket downloads to resolve with an empty access code.
+            unlockedPassword = password;
             card.classList.remove("is-password-locked");
             card.classList.add("is-password-unlocked");
             artwork.classList.remove("is-password-locked-artwork");
