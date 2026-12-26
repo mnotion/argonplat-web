@@ -3165,7 +3165,8 @@ function openItemContextMenu(item, anchor, point) {
           void downloadContextItem(item);
         } else if (options.action === "copy_to_computer") {
           if (item.item_type !== "file") return;
-          void downloadContextItem(item);
+          internalFileClipboard = {id:item.id, name:item.name, sourceParentId:item.parent_id ?? null};
+          showFileClipboardNotice("Copied “" + item.name + "”. Open a destination folder and press Ctrl + V.");
         } else if (options.action === "delete") {
           void deleteContextItem(item);
         }
@@ -4355,6 +4356,59 @@ async function topLevelIds(ids) {
     return true;
   });
 }
+let internalFileClipboard = null;
+let fileClipboardNoticeTimer = null;
+function showFileClipboardNotice(message) {
+  let notice = document.getElementById("file-clipboard-notice");
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "file-clipboard-notice";
+    notice.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:11000;padding:10px 16px;border-radius:9px;background:#252525;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.2);font:14px/1.4 inherit;max-width:calc(100vw - 32px);text-align:center;";
+    document.body.append(notice);
+  }
+  notice.textContent = message;
+  notice.hidden = false;
+  clearTimeout(fileClipboardNoticeTimer);
+  fileClipboardNoticeTimer = setTimeout(() => { notice.hidden = true; }, 3200);
+}
+async function pasteInternalFileClipboard() {
+  if (!internalFileClipboard) return;
+  if (activeSharedBucket) {
+    showFileClipboardNotice("This shared folder is read-only.");
+    return;
+  }
+  if (!currentFolderId || currentFolderId === exhibitionRootId) {
+    showFileClipboardNotice("Open a bucket or folder before pasting.");
+    return;
+  }
+  const source = internalFileClipboard;
+  const destination = items.find(entry => entry.id === currentFolderId);
+  if (!destination || destination.item_type !== "folder") {
+    showFileClipboardNotice("Select a valid destination folder first.");
+    return;
+  }
+  try {
+    const response = await filesAction("copy_file", {
+      id:source.id,
+      targetParentId:currentFolderId
+    });
+    if (!response?.item) throw new Error("The copied file was not returned.");
+    upsertItem(response.item);
+    renderItems();
+    showFileClipboardNotice("Pasted “" + response.item.name + "” into " + destination.name + ".");
+  } catch (error) {
+    showFileClipboardNotice("Could not paste file: " + (error.message || "Unknown error."));
+  }
+}
+document.addEventListener("keydown", event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+  if (event.key.toLowerCase() !== "v" || !internalFileClipboard) return;
+  const target = event.target;
+  if (target instanceof HTMLElement &&
+      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  event.preventDefault();
+  void pasteInternalFileClipboard();
+});
 async function moveItems(ids, targetParentId) {
   const roots = (await topLevelIds(ids))
     .filter(id => items.find(entry => entry.id === id)?.parent_id !== targetParentId);
