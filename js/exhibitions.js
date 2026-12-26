@@ -3038,6 +3038,18 @@ function openItemContextMenu(item, anchor, point) {
     menu.append(button);
     return button;
   };
+  let pinnedSubmenu = null;
+  const closePinnedSubmenu = () => {
+    if (!pinnedSubmenu) return;
+    pinnedSubmenu.panel.classList.remove('is-open');
+    pinnedSubmenu.trigger.setAttribute('aria-expanded', 'false');
+    pinnedSubmenu = null;
+  };
+  document.addEventListener('pointerdown', event => {
+    if (!pinnedSubmenu) return;
+    if (pinnedSubmenu.wrap.contains(event.target) || pinnedSubmenu.panel.contains(event.target)) return;
+    closePinnedSubmenu();
+  }, true);
   const buildSubmenu = (parent, label, entries, separator = false) => {
     const wrap = document.createElement('div');
     wrap.className = 'item-context-submenu-wrap' + (separator ? ' has-separator' : '');
@@ -3092,16 +3104,23 @@ function openItemContextMenu(item, anchor, point) {
     const handleLeave = event => {
       const nextTarget = event.relatedTarget;
       if (nextTarget && (wrap.contains(nextTarget) || panel.contains(nextTarget))) return;
+      if (pinnedSubmenu) return;
       hide();
     };
-    wrap.addEventListener('mouseenter', show);
+    wrap.addEventListener('mouseenter', () => { if (!pinnedSubmenu) show(); });
     wrap.addEventListener('mouseleave', handleLeave);
-    panel.addEventListener('mouseenter', show);
+    panel.addEventListener('mouseenter', () => { if (!pinnedSubmenu) show(); });
     panel.addEventListener('mouseleave', handleLeave);
-    trigger.addEventListener('focus', show);
+    trigger.addEventListener('focus', () => { if (!pinnedSubmenu) show(); });
     trigger.addEventListener('click', event => {
       event.stopPropagation();
-      panel.classList.contains('is-open') ? hide() : show();
+      if (pinnedSubmenu?.panel === panel) {
+        closePinnedSubmenu();
+        return;
+      }
+      closePinnedSubmenu();
+      show();
+      pinnedSubmenu = {panel, trigger, wrap};
     });
   };
   const addSubmenu = (label, entries, separator = false) => buildSubmenu(menu, label, entries, separator);
