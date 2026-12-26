@@ -3092,32 +3092,54 @@ function openItemContextMenu(item, anchor, point) {
           const card = list.querySelector('.file-card[data-id="' + CSS.escape(item.id) + '"]');
           const nameNode = card?.querySelector(".file-name");
           if (!nameNode) return;
+          const originalName = item.name || "";
+          const extensionIndex = originalName.lastIndexOf(".");
+          const extension = extensionIndex > 0 ? originalName.slice(extensionIndex) : "";
+          const baseName = extension ? originalName.slice(0, extensionIndex) : originalName;
+          const editWrap = document.createElement("span");
+          editWrap.className = "file-name-edit-wrap";
+          editWrap.style.display = "inline-flex";
+          editWrap.style.alignItems = "baseline";
+          editWrap.style.justifyContent = "center";
+          editWrap.style.maxWidth = "100%";
           const input = document.createElement("input");
           input.type = "text";
           input.className = "file-name file-name-edit";
-          input.value = item.name || "";
-          input.setAttribute("aria-label", "New file name");
+          input.value = baseName;
+          input.style.width = Math.max(2, baseName.length) + "ch";
+          input.style.minWidth = "2ch";
+          input.style.maxWidth = "100%";
+          input.setAttribute("aria-label", "New file name (extension is fixed)");
           input.autocomplete = "off";
           input.spellcheck = false;
-          nameNode.replaceWith(input);
+          editWrap.append(input);
+          if (extension) {
+            const suffix = document.createElement("span");
+            suffix.className = "file-name-edit-extension";
+            suffix.textContent = extension;
+            suffix.style.flex = "none";
+            suffix.style.userSelect = "none";
+            editWrap.append(suffix);
+          }
+          nameNode.replaceWith(editWrap);
           input.addEventListener("click", e => e.stopPropagation());
           input.addEventListener("pointerdown", e => e.stopPropagation());
           input.addEventListener("keydown", async e => {
             e.stopPropagation();
             if (e.key === "Escape") {
               e.preventDefault();
-              input.replaceWith(nameNode);
+              editWrap.replaceWith(nameNode);
               return;
             }
             if (e.key !== "Enter") return;
             e.preventDefault();
-            const name = input.value.trim();
+            const name = input.value.trim() + extension;
             if (!name) {
               input.focus();
               return;
             }
-            if (name === item.name) {
-              input.replaceWith(nameNode);
+            if (name === originalName) {
+              editWrap.replaceWith(nameNode);
               return;
             }
             input.disabled = true;
