@@ -524,7 +524,7 @@ function renderShopCatalog() {
 
     const title = document.createElement("h2");
     title.className = "shop-listing-title";
-    title.textContent = listing.bucketName || "Untitled bucket";
+    title.textContent = (listing.bucketName || "Untitled bucket") + " · " + formatStorage(Number(listing.sizeBytes) || 0);
 
     const artwork = document.createElement("div");
     artwork.className = "shop-listing-artwork";
@@ -620,6 +620,42 @@ function renderShopCatalog() {
       download.disabled = true;
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 10 * 60 * 1000);
+      const progress = document.createElement("div");
+      progress.className = "shop-download-progress";
+      progress.style.cssText = "display:block;width:100%;margin-top:9px;font-size:12px;color:var(--muted,#777)";
+      const progressTrack = document.createElement("div");
+      progressTrack.style.cssText = "height:5px;border-radius:8px;background:rgba(127,127,127,.2);overflow:hidden;margin:5px 0";
+      const progressFill = document.createElement("div");
+      progressFill.style.cssText = "height:100%;width:0%;background:var(--accent,#4b9b76);transition:width .15s linear";
+      const progressLabel = document.createElement("div");
+      progressLabel.textContent = "Starting download…";
+      progressTrack.append(progressFill);
+      progress.append(progressLabel,progressTrack);
+      actions.after(progress);
+      const expectedBytes = Math.max(0,Number(listing.sizeBytes)||0);
+      const startedAt = performance.now();
+      let receivedBytes = 0;
+      let lastRateAt = startedAt;
+      let lastRateBytes = 0;
+      let currentRate = 0;
+      const updateDownloadProgress = () => {
+        const now = performance.now();
+        if (now-lastRateAt >= 500) {
+          currentRate = (receivedBytes-lastRateBytes)/((now-lastRateAt)/1000);
+          lastRateAt = now;
+          lastRateBytes = receivedBytes;
+        }
+        const elapsed = Math.max(.001,(now-startedAt)/1000);
+        const averageRate = receivedBytes/elapsed;
+        const rate = currentRate || averageRate;
+        const estimate = Math.max(expectedBytes,receivedBytes);
+        const percent = estimate ? Math.min(99,receivedBytes/estimate*100) : 0;
+        const remaining = rate > 0 && estimate > receivedBytes ? Math.ceil((estimate-receivedBytes)/rate) : null;
+        const eta = remaining === null ? "Calculating time…" : remaining >= 60
+          ? Math.floor(remaining/60)+"m "+(remaining%60)+"s left" : remaining+"s left";
+        progressFill.style.width = percent.toFixed(1)+"%";
+        progressLabel.textContent = formatStorage(receivedBytes)+" / "+(estimate ? formatStorage(estimate) : "—")+" · "+(rate/1048576).toFixed(2)+" MB/s · "+eta;
+      };
       try {
         const {data:{session}, error:sessionError} = await supabase.auth.getSession();
         if (sessionError || !session?.access_token) throw new Error("Your session has expired. Sign in again.");
@@ -655,7 +691,19 @@ function renderShopCatalog() {
           } catch {}
           throw new Error(detail);
         }
-        const blob = await response.blob();
+        if (!response.body) throw new Error("The browser could not read the ZIP download stream.");
+        const reader = response.body.getReader();
+        const chunks = [];
+        while (true) {
+          const {value,done} = await reader.read();
+          if (done) break;
+          if (value?.byteLength) {
+            chunks.push(value);
+            receivedBytes += value.byteLength;
+            updateDownloadProgress();
+          }
+        }
+        const blob = new Blob(chunks,{type:"application/zip"});
         if (blob.size < 22) throw new Error("The server returned an empty or incomplete ZIP archive.");
         const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
         if (signature[0] !== 0x50 || signature[1] !== 0x4b ||
@@ -672,8 +720,12 @@ function renderShopCatalog() {
         anchor.click();
         anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+        progressFill.style.width = "100%";
+        progressLabel.textContent = formatStorage(blob.size)+" downloaded · complete";
         setShopActionState(download, "complete", downloadSvg, label);
+        window.setTimeout(() => progress.remove(),5000);
       } catch (error) {
+        progress.remove();
         setShopActionState(download, "idle", downloadSvg, label);
         const message = error?.name === "AbortError"
           ? "The ZIP download timed out. Try again."
