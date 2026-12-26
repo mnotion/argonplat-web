@@ -2059,25 +2059,33 @@ Deno.serve(async (req) => {
               if (child.parent_id === id && !allIds.has(child.id)) frontier.push(child.id);
             }
           }
-          if (allIds.size > 1000) {
-            return json(413, { error: "This selection contains too many nested items. Delete a smaller group." });
+          // Keep a generous guard against pathological requests, but do not
+          // reject ordinary large buckets at the 1,000-item B2 API limit.
+          if (allIds.size > 100000) {
+            return json(413, { error: "This selection is too large to delete in one operation. Delete a smaller group." });
           }
         }
         if (keys.some((key) => !belongsToUserPath(key))) {
           return json(403, { error: "A selected item has a storage path outside this account." });
         }
-        if (keys.length) {
+        // Backblaze DeleteObjects accepts at most 1,000 keys per request.
+        // Chunk the request instead of treating that API limit as a bucket limit.
+        for (let offset = 0; offset < keys.length; offset += 1000) {
+          const chunk = keys.slice(offset, offset + 1000);
           const result = await s3.send(new DeleteObjectsCommand({
             Bucket: bucket,
-            Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+            Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true },
           }));
           if (result.Errors?.length) {
             throw new Error("Backblaze could not delete every selected object.");
           }
         }
-        if (allIds.size) {
+        // Keep database IN clauses comfortably below URL/request size limits.
+        const idsToDelete = [...allIds];
+        for (let offset = 0; offset < idsToDelete.length; offset += 500) {
+          const chunk = idsToDelete.slice(offset, offset + 500);
           const { error: deleteError } = await supabase.from("coolanas_files")
-            .delete().eq("owner_id", userId).in("id", [...allIds]);
+            .delete().eq("owner_id", userId).in("id", chunk);
           if (deleteError) throw deleteError;
         }
         deleted = allIds.size;
