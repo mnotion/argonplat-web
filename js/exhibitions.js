@@ -660,14 +660,24 @@ function renderShopCatalog() {
           if (final && !settled) { settled=true; writeChain.then(() => writable.close()).then(resolveZip,rejectZip); }
         });
         let completedFiles = 0;
+        let missingFiles = 0;
+        const missingPaths = [];
+        let processedFiles = 0;
         const downloadableFiles = manifest.files.filter(file => file?.url && file?.path);
         updateProgress(0,downloadableFiles.length,"");
         for (const file of downloadableFiles) {
+          updateProgress(processedFiles,downloadableFiles.length,file.path,0);
           const response = await fetch(file.url);
+          if (response.status === 404) {
+            missingFiles++;
+            missingPaths.push(file.path);
+            processedFiles++;
+            updateProgress(processedFiles,downloadableFiles.length,"Missing: " + file.path);
+            continue;
+          }
           if (!response.ok || !response.body) throw new Error("Could not download " + file.path + " (HTTP " + response.status + "). The ZIP was not completed.");
           const expectedBytes = Number(response.headers.get("content-length")) || 0;
           let currentBytes = 0;
-          updateProgress(completedFiles,downloadableFiles.length,file.path,0);
           const entry = new ZipPassThrough(file.path);
           archive.add(entry);
           const reader = response.body.getReader();
@@ -679,21 +689,23 @@ function renderShopCatalog() {
                 currentBytes += value.byteLength;
                 entry.push(value,false);
                 await writeChain;
-                updateProgress(completedFiles,downloadableFiles.length,file.path,expectedBytes ? Math.min(0.99,currentBytes/expectedBytes) : 0);
+                updateProgress(processedFiles,downloadableFiles.length,file.path,expectedBytes ? Math.min(0.99,currentBytes/expectedBytes) : 0);
               }
             }
           } finally { reader.releaseLock(); }
           entry.push(new Uint8Array(0),true);
           await writeChain;
           completedFiles++;
-          updateProgress(completedFiles,downloadableFiles.length,"");
+          processedFiles++;
+          updateProgress(processedFiles,downloadableFiles.length,"");
         }
-        if (!completedFiles) throw new Error("No files could be added to the ZIP.");
+        if (!completedFiles) throw new Error("No files could be added to the ZIP. All " + missingFiles + " source files returned 404.");
         archive.end();
         await zipFinished;
         progressFill.style.width = "100%";
-        progressTitle.textContent = "Download complete";
-        progressDetail.textContent = completedFiles.toLocaleString() + " files saved.";
+        progressTitle.textContent = missingFiles ? "Download complete with missing files" : "Download complete";
+        progressDetail.textContent = completedFiles.toLocaleString() + " files saved" + (missingFiles ? "; " + missingFiles + " missing from storage." : ".");
+        if (missingFiles) showShopPasswordHint("ZIP saved with " + missingFiles + " missing file(s): " + missingPaths.slice(0,3).join(", ") + (missingFiles > 3 ? " and " + (missingFiles-3) + " more." : "."));
       } catch (error) {
         try { if (writable) await writable.abort(error); } catch {}
         if (error?.name !== "AbortError") showShopPasswordHint(error.message || "Could not download bucket.");
