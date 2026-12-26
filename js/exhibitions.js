@@ -3223,15 +3223,28 @@ function openItemContextMenu(item, anchor, point) {
         option.className = "item-context-option";
         option.setAttribute("role", "menuitem");
         option.textContent = entry.label;
+        if (entry.action === "copy_to_clipboard" && internalFileClipboard?.id === item.id) {
+          option.style.background = "#e5e7eb";
+          option.style.color = "#4b5563";
+          option.style.fontWeight = "600";
+          option.setAttribute("aria-pressed","true");
+          option.title = "Copied to clipboard";
+        }
         option.addEventListener("click", async event => {
           event.stopPropagation();
-          closeItemContextMenu();
           if (item.item_type !== "file") return;
           if (entry.action === "copy_to_clipboard") {
             internalFileClipboard = {id:item.id,name:item.name,sourceParentId:item.parent_id ?? null};
+            option.style.background = "#e5e7eb";
+            option.style.color = "#4b5563";
+            option.style.fontWeight = "600";
+            option.setAttribute("aria-pressed","true");
+            option.title = "Copied to clipboard";
             showFileClipboardNotice("Copied “" + item.name + "”. Open a destination folder and press Ctrl + V.");
+            closeItemContextMenu();
             return;
           }
+          closeItemContextMenu();
           option.disabled = true;
           try {
             const response = await filesAction("copy_file", {
