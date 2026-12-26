@@ -363,7 +363,7 @@ function writeForkListCache(forks) {
         bucketName: fork.bucketName,
         ownerUsername: fork.ownerUsername,
         folderColor: fork.folderColor,
-        sizeBytes: Number(fork.sizeBytes) || 0
+        sizeBytes: fork.sizeBytes == null ? null : (Number(fork.sizeBytes) || 0)
       }))
     }));
   } catch (error) {
@@ -408,7 +408,7 @@ function renderForkedShopBuckets(forks) {
     const owner = document.createElement("span");
     owner.className = "forked-bucket-owner";
     owner.textContent = (fork.ownerUsername || "Unknown creator") +
-      (Number.isFinite(Number(fork.sizeBytes)) && Number(fork.sizeBytes) >= 0
+      (fork.sizeBytes != null && Number.isFinite(Number(fork.sizeBytes)) && Number(fork.sizeBytes) >= 0
         ? " · " + formatStorage(Number(fork.sizeBytes)) : "");
     open.append(artwork, name, owner);
     card.append(open);
