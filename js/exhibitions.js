@@ -2995,6 +2995,13 @@ async function rasterizePdfPages(buffer, onProgress) {
       context.fillStyle = "#fff";
       context.fillRect(0,0,canvas.width,canvas.height);
       await page.render({canvasContext:context,viewport,background:"#ffffff"}).promise;
+      const ink = context.getImageData(0,0,canvas.width,canvas.height).data;
+      let hasInk = false;
+      const stride = Math.max(4,Math.floor(ink.length / 300000 / 4) * 4);
+      for (let pixel=0;pixel<ink.length;pixel+=stride) {
+        if (ink[pixel]<245 || ink[pixel+1]<245 || ink[pixel+2]<245) { hasInk=true; break; }
+      }
+      if (!hasInk) throw new Error("PDF page " + number + " rendered blank. Conversion stopped.");
       const blob = await new Promise((resolve,reject) => canvas.toBlob(value =>
         value ? resolve(value) : reject(new Error("Could not encode page " + number + " as PNG.")),"image/png"));
       pages.push({blob,width:base.width,height:base.height});
@@ -3087,7 +3094,7 @@ async function imagePagesToPdf(pages,jsPDF,onProgress) {
   return pdf.output("blob");
 }
 async function imagePagesToDocx(pages,docx,onProgress) {
-  const {Document,Paragraph,ImageRun,Packer,WidthType} = docx;
+  const {Document,Paragraph,ImageRun,Packer} = docx;
   const sections = [];
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index];
@@ -3101,7 +3108,7 @@ async function imagePagesToDocx(pages,docx,onProgress) {
       children:[new Paragraph({
         spacing:{before:0,after:0,line:1,lineRule:"exact"},
         children:[new ImageRun({data:bytes,type:"png",transformation:{
-          width:page.width * 96 / 72,height:page.height * 96 / 72
+          width:page.width * 96 / 72 * 0.94,height:page.height * 96 / 72 * 0.94
         }})]
       })]
     });
@@ -3430,9 +3437,9 @@ function openItemContextMenu(item, anchor, point) {
     pinnedSubmenu = null;
   };
   document.addEventListener('pointerdown', event => {
-    if (!pinnedSubmenu) return;
-    if (pinnedSubmenu.wrap.contains(event.target) || pinnedSubmenu.panel.contains(event.target)) return;
-    closePinnedSubmenu();
+    const target = event.target;
+    if (menu.contains(target) || target.closest?.(".item-context-submenu")) return;
+    closeItemContextMenu();
   }, true);
   const buildSubmenu = (parent, label, entries, separator = false) => {
     const wrap = document.createElement('div');
