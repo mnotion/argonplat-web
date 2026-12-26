@@ -2059,9 +2059,19 @@ async function loadItems({force = false} = {}) {
     // The exhibitions root is created by ensure_structure and must be present
     // in every complete owned-workspace snapshot. Never replace a populated
     // workspace with an empty/partial response from a transient backend read.
-    if (!snapshot || !exhibitionRootId ||
-        !snapshot.some(item => item.id === exhibitionRootId)) {
-      throw new Error("The files service returned an incomplete bucket list. Your current workspace was kept; retry the refresh.");
+    if (!snapshot) {
+      throw new Error("The files service returned an invalid bucket list. Your current workspace was kept; retry the refresh.");
+    }
+    // Reconcile the root from the same authoritative snapshot as its children.
+    // This repairs a stale/mismatched root ID instead of rejecting every bucket.
+    const listedRoot = snapshot.find(item =>
+      item.item_type === "folder" && item.parent_id == null && item.name === "exhibitions");
+    if (listedRoot && listedRoot.id !== exhibitionRootId) {
+      exhibitionRootId = listedRoot.id;
+      currentFolderId = listedRoot.id;
+    }
+    if (!listedRoot && !snapshot.some(item => item.id === exhibitionRootId)) {
+      throw new Error("The files service did not return the exhibitions root. Your current workspace was kept; retry the refresh.");
     }
     items = snapshot;
     ownedItems = items;
@@ -4313,10 +4323,18 @@ async function checkForWorkspaceChanges() {
     } else {
       const result = await filesAction("list");
       const nextItems = Array.isArray(result?.items) ? result.items : null;
-      // A complete list always contains the account's exhibitions root.
-      // Ignore empty or partial snapshots instead of making every bucket vanish.
-      if (!nextItems || !nextItems.some(item => item.id === exhibitionRootId)) {
-        throw new Error("The files service returned an incomplete bucket list; keeping the last known workspace.");
+      if (!nextItems) {
+        throw new Error("The files service returned an invalid bucket list; keeping the last known workspace.");
+      }
+      // Keep the root ID aligned with the root row in this exact snapshot.
+      const listedRoot = nextItems.find(item =>
+        item.item_type === "folder" && item.parent_id == null && item.name === "exhibitions");
+      if (listedRoot && listedRoot.id !== exhibitionRootId) {
+        exhibitionRootId = listedRoot.id;
+        currentFolderId = listedRoot.id;
+      }
+      if (!listedRoot && !nextItems.some(item => item.id === exhibitionRootId)) {
+        throw new Error("The files service did not return the exhibitions root; keeping the last known workspace.");
       }
       if (JSON.stringify(nextItems) !== JSON.stringify(ownedItems)) {
         ownedItems = nextItems;
