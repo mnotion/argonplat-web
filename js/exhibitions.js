@@ -3074,7 +3074,7 @@ async function imagePagesToDocx(pages,docx,onProgress) {
       children:[new Paragraph({
         spacing:{before:0,after:0,line:1,lineRule:"exact"},
         children:[new ImageRun({data:bytes,type:"png",transformation:{
-          width:page.width,height:page.height
+          width:page.width * 96 / 72,height:page.height * 96 / 72
         }})]
       })]
     });
