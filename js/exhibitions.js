@@ -2942,18 +2942,29 @@ function closeItemContextMenu() {
   if (itemContextMenu) itemContextMenu.remove();
   itemContextMenu = null;
 }
-// Convert supported document formats locally and save a new file beside the source.
+// Conversions preserve the source page appearance by rasterising each page
+// to a lossless PNG and placing that image on the corresponding output page.
 const conversionLibraries = {};
 async function loadConversionLibrary(name) {
   if (conversionLibraries[name]) return conversionLibraries[name];
-  const urls = {docx:"https://esm.sh/docx@9.5.1",mammoth:"https://esm.sh/mammoth@1.11.0",jspdf:"https://esm.sh/jspdf@3.0.3"};
+  const urls = {
+    docx:"https://esm.sh/docx@9.5.1",
+    jspdf:"https://esm.sh/jspdf@3.0.3",
+    docxPreview:"https://esm.sh/docx-preview@0.3.6",
+    htmlToImage:"https://esm.sh/html-to-image@1.11.11"
+  };
   if (!urls[name]) throw new Error("Unsupported conversion library.");
-  conversionLibraries[name] = import(urls[name]).catch(() => { delete conversionLibraries[name]; throw new Error("Could not load the " + name + " conversion library."); });
+  conversionLibraries[name] = import(urls[name]).catch(() => {
+    delete conversionLibraries[name];
+    throw new Error("Could not load the " + name + " conversion library.");
+  });
   return conversionLibraries[name];
 }
 function convertedFileName(sourceName, extension) {
   const base = String(sourceName || "converted").replace(/\.[^.]*$/, "") || "converted";
-  const existing = new Set(items.filter(entry => entry.item_type === "file" && (entry.parent_id ?? null) === (currentFolderId ?? null)).map(entry => entry.name.toLowerCase()));
+  const parentId = items.find(entry => entry.id === sourceName)?.parent_id ?? currentFolderId ?? null;
+  const existing = new Set(items.filter(entry => entry.item_type === "file" &&
+      (entry.parent_id ?? null) === parentId).map(entry => entry.name.toLowerCase()));
   let candidate = base + "." + extension, suffix = 2;
   while (existing.has(candidate.toLowerCase())) candidate = base + " (" + suffix++ + ")." + extension;
   return candidate;
@@ -2965,66 +2976,183 @@ async function readSourceFile(item) {
   if (!response.ok) throw new Error("Could not download the source file (HTTP " + response.status + ").");
   return await response.arrayBuffer();
 }
-function textToPdfBlob(text, jsPDF) {
+async function rasterizePdfPages(buffer, onProgress) {
+  const pdfjs = await loadPdfJs();
+  const loading = pdfjs.getDocument({data:new Uint8Array(buffer),isEvalSupported:false});
+  const pdf = await loading.promise;
+  const pages = [];
+  try {
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const page = await pdf.getPage(number);
+      const base = page.getViewport({scale:1});
+      const scale = Math.min(3, Math.max(2, 2200 / Math.max(base.width,base.height)));
+      const viewport = page.getViewport({scale});
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext("2d",{alpha:false});
+      if (!context) throw new Error("Could not create a page image.");
+      context.fillStyle = "#fff";
+      context.fillRect(0,0,canvas.width,canvas.height);
+      await page.render({canvasContext:context,viewport,background:"#ffffff"}).promise;
+      const blob = await new Promise((resolve,reject) => canvas.toBlob(value =>
+        value ? resolve(value) : reject(new Error("Could not encode page " + number + " as PNG.")),"image/png"));
+      pages.push({blob,width:base.width,height:base.height});
+      canvas.width = 0; canvas.height = 0;
+      onProgress?.(number,pdf.numPages);
+    }
+    return pages;
+  } finally { await pdf.destroy(); }
+}
+async function rasterizeDocxPages(buffer,onProgress) {
+  const [{renderAsync},{toBlob}] = await Promise.all([
+    loadConversionLibrary("docxPreview"),loadConversionLibrary("htmlToImage")
+  ]);
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-100000px;top:0;width:1200px;background:#fff;z-index:-1;overflow:visible;";
+  document.body.append(host);
+  try {
+    await renderAsync(buffer,host,undefined,{
+      className:"coolanas-docx-render",
+      inWrapper:true,
+      ignoreWidth:false,
+      ignoreHeight:false,
+      breakPages:true,
+      useBase64URL:true,
+      renderHeaders:true,
+      renderFooters:true,
+      renderFootnotes:true,
+      renderEndnotes:true
+    });
+    const pageNodes = [...host.querySelectorAll(".docx-wrapper > .docx, .docx-wrapper section.docx, section.docx")];
+    const uniquePages = [...new Set(pageNodes)];
+    if (!uniquePages.length) throw new Error("Could not identify the Word document pages.");
+    const pages = [];
+    for (let index = 0; index < uniquePages.length; index++) {
+      const node = uniquePages[index];
+      const rect = node.getBoundingClientRect();
+      const width = Math.max(1,rect.width), height = Math.max(1,rect.height);
+      const blob = await toBlob(node,{pixelRatio:2,backgroundColor:"#ffffff",cacheBust:true});
+      if (!blob) throw new Error("Could not capture Word page " + (index + 1) + ".");
+      pages.push({blob,width:width * 72 / 96,height:height * 72 / 96});
+      onProgress?.(index + 1,uniquePages.length);
+    }
+    return pages;
+  } finally { host.remove(); }
+}
+async function imagePagesToPdf(pages,jsPDF,onProgress) {
+  let pdf = null;
+  for (let index = 0; index < pages.length; index++) {
+    const page = pages[index];
+    const width = page.width, height = page.height;
+    if (!pdf) pdf = new jsPDF({orientation:width > height ? "landscape" : "portrait",unit:"pt",format:[width,height],compress:false});
+    else pdf.addPage([width,height],width > height ? "landscape" : "portrait");
+    const dataUrl = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Could not read the PNG page image."));
+      reader.readAsDataURL(page.blob);
+    });
+    pdf.addImage(dataUrl,"PNG",0,0,width,height,undefined,"NONE");
+    onProgress?.(index + 1,pages.length);
+  }
+  if (!pdf) throw new Error("The source document contains no pages.");
+  return pdf.output("blob");
+}
+async function imagePagesToDocx(pages,docx,onProgress) {
+  const {Document,Paragraph,ImageRun,Packer,WidthType} = docx;
+  const sections = [];
+  for (let index = 0; index < pages.length; index++) {
+    const page = pages[index];
+    const bytes = new Uint8Array(await page.blob.arrayBuffer());
+    const width = Math.max(1,Math.round(page.width * 20));
+    const height = Math.max(1,Math.round(page.height * 20));
+    sections.push({
+      properties:{
+        page:{size:{width,height},margin:{top:0,right:0,bottom:0,left:0}}
+      },
+      children:[new Paragraph({
+        spacing:{before:0,after:0,line:1,lineRule:"exact"},
+        children:[new ImageRun({data:bytes,type:"png",transformation:{
+          width:page.width,height:page.height
+        }})]
+      })]
+    });
+    onProgress?.(index + 1,pages.length);
+  }
+  const documentFile = new Document({sections});
+  return await Packer.toBlob(documentFile);
+}
+async function textToPdfBlob(text,jsPDF) {
   const pdf = new jsPDF({unit:"pt",format:"a4"});
   const margin = 48, pageWidth = pdf.internal.pageSize.getWidth(), pageHeight = pdf.internal.pageSize.getHeight();
   const maxWidth = pageWidth - margin * 2, lineHeight = 15; let y = margin;
   for (const sourceLine of String(text || "").replace(/\r\n?/g,"\n").split("\n")) {
-    for (const line of pdf.splitTextToSize(sourceLine || " ", maxWidth)) {
+    for (const line of pdf.splitTextToSize(sourceLine || " ",maxWidth)) {
       if (y + lineHeight > pageHeight - margin) { pdf.addPage(); y = margin; }
-      pdf.text(line, margin, y); y += lineHeight;
+      pdf.text(line,margin,y); y += lineHeight;
     }
   }
   return pdf.output("blob");
 }
-async function pdfToText(buffer, onProgress) {
-  const pdfjs = await loadPdfJs();
-  const loading = pdfjs.getDocument({data:new Uint8Array(buffer),isEvalSupported:false});
-  const pdf = await loading.promise;
-  try {
-    const pages = [];
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-      const page = await pdf.getPage(pageNumber); const content = await page.getTextContent();
-      pages.push(content.items.map(part => part.str || "").join(" ")); onProgress?.(pageNumber,pdf.numPages);
-    }
-    return pages.join("\n\n");
-  } finally { await pdf.destroy(); }
-}
-async function convertBucketFile(item, action) {
+async function convertBucketFile(item,action) {
   if (item?.item_type !== "file") throw new Error("Only files can be converted.");
   if (activeSharedBucket) throw new Error("Shared buckets are read-only.");
   if (activeUploadController) throw new Error("Wait for the current upload or conversion to finish.");
   const sourceName = String(item.name || ""), sourceExt = (sourceName.split(".").pop() || "").toLowerCase();
-  const targets = {convert_pdf:{output:"pdf",mime:"application/pdf"},convert_docx:{output:"docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},convert_txt:{output:"txt",mime:"text/plain;charset=utf-8"}};
-  const target = targets[action]; if (!target) throw new Error("Unsupported conversion.");
-  const valid = action === "convert_pdf" ? ["txt","docx"].includes(sourceExt) : action === "convert_docx" ? sourceExt === "pdf" : sourceExt === "docx";
-  if (!valid) throw new Error("This option currently accepts " + (action === "convert_pdf" ? "TXT or DOCX" : action === "convert_docx" ? "PDF" : "DOCX") + " files only.");
-  const controller = new AbortController(); activeUploadController = controller; uploadMinimised = false; uploadCancelled = false;
-  uploadTitle.textContent = "Converting file"; uploadMini.hidden = true; setUploadProgress(3,100,"Preparing " + sourceName + "…");
+  const targets = {
+    convert_pdf:{output:"pdf",mime:"application/pdf"},
+    convert_docx:{output:"docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+    convert_txt:{output:"txt",mime:"text/plain;charset=utf-8"}
+  };
+  const target = targets[action];
+  if (!target) throw new Error("Unsupported conversion.");
+  const valid = action === "convert_pdf" ? ["txt","docx"].includes(sourceExt) :
+      action === "convert_docx" ? sourceExt === "pdf" : sourceExt === "docx";
+  if (!valid) throw new Error("This option currently accepts " +
+      (action === "convert_pdf" ? "TXT or DOCX" : action === "convert_docx" ? "PDF" : "DOCX") +
+      " files only.");
+  const controller = new AbortController();
+  activeUploadController = controller; uploadMinimised = false; uploadCancelled = false;
+  uploadTitle.textContent = "Converting file"; uploadMini.hidden = true;
+  setUploadProgress(2,100,"Preparing " + sourceName + "…");
   try {
-    const buffer = await readSourceFile(item); setUploadProgress(12,100,"Reading " + sourceName + "…");
+    const buffer = await readSourceFile(item);
     let outputBlob;
     if (action === "convert_docx") {
-      const text = await pdfToText(buffer,(page,total) => setUploadProgress(12 + Math.round(page / total * 48),100,"Extracting PDF text · page " + page + " of " + total));
-      setUploadProgress(65,100,"Building Word document…");
-      const {Document,Paragraph,TextRun,Packer} = await loadConversionLibrary("docx");
-      const paragraphs = text.split(/\n{2,}/).map(value => new Paragraph({children:[new TextRun(value.replace(/\s*\n\s*/g," ").trim())]}));
-      const documentFile = new Document({sections:[{properties:{},children:paragraphs.length ? paragraphs : [new Paragraph("")]}]});
-      outputBlob = await Packer.toBlob(documentFile);
+      setUploadProgress(8,100,"Rendering each PDF page to lossless PNG…");
+      const pages = await rasterizePdfPages(buffer,(page,total) =>
+        setUploadProgress(8 + Math.round(page / total * 68),100,"Capturing PDF page " + page + " of " + total));
+      if (controller.signal.aborted) throw new DOMException("Conversion cancelled","AbortError");
+      setUploadProgress(80,100,"Building image-based Word document…");
+      const docx = await loadConversionLibrary("docx");
+      outputBlob = await imagePagesToDocx(pages,docx,(page,total) =>
+        setUploadProgress(80 + Math.round(page / total * 12),100,"Adding page image " + page + " of " + total));
+    } else if (action === "convert_pdf" && sourceExt === "docx") {
+      setUploadProgress(8,100,"Rendering Word pages…");
+      const pages = await rasterizeDocxPages(buffer,(page,total) =>
+        setUploadProgress(8 + Math.round(page / total * 65),100,"Capturing Word page " + page + " of " + total));
+      if (controller.signal.aborted) throw new DOMException("Conversion cancelled","AbortError");
+      setUploadProgress(76,100,"Building image-based PDF…");
+      const {jsPDF} = await loadConversionLibrary("jspdf");
+      outputBlob = await imagePagesToPdf(pages,jsPDF,(page,total) =>
+        setUploadProgress(76 + Math.round(page / total * 15),100,"Adding page image " + page + " of " + total));
     } else {
-      let text;
-      if (sourceExt === "docx") {
-        setUploadProgress(25,100,"Extracting Word document text…");
-        const mammoth = await loadConversionLibrary("mammoth"); text = (await mammoth.extractRawText({arrayBuffer:buffer})).value || "";
-        setUploadProgress(65,100,action === "convert_txt" ? "Preparing text file…" : "Formatting PDF…");
-      } else { text = new TextDecoder("utf-8").decode(buffer); setUploadProgress(65,100,"Formatting PDF…"); }
+      const text = new TextDecoder("utf-8").decode(buffer);
       if (action === "convert_txt") outputBlob = new Blob([text],{type:target.mime});
-      else { const {jsPDF} = await loadConversionLibrary("jspdf"); outputBlob = textToPdfBlob(text,jsPDF); }
+      else {
+        setUploadProgress(45,100,"Formatting text as PDF…");
+        const {jsPDF} = await loadConversionLibrary("jspdf");
+        outputBlob = await textToPdfBlob(text,jsPDF);
+      }
     }
     if (controller.signal.aborted) throw new DOMException("Conversion cancelled","AbortError");
-    const outputName = convertedFileName(sourceName,target.output); setUploadProgress(75,100,"Saving " + outputName + "…");
+    const outputName = convertedFileName(sourceName,target.output);
+    setUploadProgress(92,100,"Saving " + outputName + "…");
     await saveFile(new File([outputBlob],outputName,{type:target.mime}),item.parent_id ?? currentFolderId,outputName,controller.signal);
-    setUploadProgress(100,100,"Finished · " + outputName); renderItems(); showFileClipboardNotice("Created “" + outputName + "” in this folder.");
+    setUploadProgress(100,100,"Finished · " + outputName);
+    renderItems();
+    showFileClipboardNotice("Created “" + outputName + "” in this folder.");
     await new Promise(resolve => setTimeout(resolve,650));
   } finally { hideUploadProgress(); }
 }
