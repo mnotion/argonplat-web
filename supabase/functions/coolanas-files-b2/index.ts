@@ -1153,10 +1153,22 @@ Deno.serve(async (req) => {
       return names.join("/");
     }
     async function ownedItems() {
-      const { data, error } = await supabase.from("coolanas_files")
-        .select("*").eq("owner_id", userId);
-      if (error) throw error;
-      return data ?? [];
+      // Supabase/PostgREST may cap a response at 1,000 rows. Read every page:
+      // ensure_structure must not mistake a root beyond that cap for a missing
+      // root and create a second exhibitions folder.
+      const pageSize = 1000;
+      const rows: any[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from("coolanas_files")
+          .select("*").eq("owner_id", userId)
+          .order("created_at", {ascending:true}).order("id", {ascending:true})
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+      }
+      return rows;
     }
 
     if (action === "migrate_prefix") {
@@ -1428,11 +1440,23 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list") {
-      const { data, error } = await supabase.from("coolanas_files")
-        .select("id, owner_id, parent_id, name, item_type, folder_color, tag, sort_order, created_at, updated_at")
-        .eq("owner_id", user.id).order("item_type").order("sort_order").order("name");
-      if (error) return json(400, { error: error.message });
-      return json(200, { items: data ?? [], userFolder: prefix });
+      // Return the complete workspace, not just PostgREST's first 1,000 rows.
+      // The exhibitions root can otherwise be omitted from a large account,
+      // making the frontend hide every bucket even though rows still exist.
+      const pageSize = 1000;
+      const rows: any[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from("coolanas_files")
+          .select("id, owner_id, parent_id, name, item_type, folder_color, tag, sort_order, created_at, updated_at")
+          .eq("owner_id", user.id)
+          .order("item_type").order("sort_order").order("name").order("id")
+          .range(offset, offset + pageSize - 1);
+        if (error) return json(400, { error: error.message });
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+      }
+      return json(200, { items: rows, userFolder: prefix });
     }
 
     if (action === "create_folder") {
