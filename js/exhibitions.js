@@ -3217,6 +3217,36 @@ function openItemContextMenu(item, anchor, point) {
         panel.append(option);
       } else if (entry && Array.isArray(entry.entries)) {
         buildSubmenu(panel, entry.label, entry.entries, entry.separator);
+      } else if (entry && (entry.action === "duplicate_in_position" || entry.action === "copy_to_clipboard")) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "item-context-option";
+        option.setAttribute("role", "menuitem");
+        option.textContent = entry.label;
+        option.addEventListener("click", async event => {
+          event.stopPropagation();
+          closeItemContextMenu();
+          if (item.item_type !== "file") return;
+          if (entry.action === "copy_to_clipboard") {
+            internalFileClipboard = {id:item.id,name:item.name,sourceParentId:item.parent_id ?? null};
+            showFileClipboardNotice("Copied “" + item.name + "”. Open a destination folder and press Ctrl + V.");
+            return;
+          }
+          option.disabled = true;
+          try {
+            const response = await filesAction("copy_file", {
+              id:item.id,
+              targetParentId:item.parent_id ?? null
+            });
+            if (!response?.item) throw new Error("The duplicate was not returned.");
+            upsertItem(response.item);
+            renderItems();
+            showFileClipboardNotice("Duplicated “" + item.name + "” in this folder.");
+          } catch (error) {
+            showFileClipboardNotice("Could not duplicate file: " + (error.message || "Unknown error."));
+          }
+        });
+        panel.append(option);
       } else if (entry && entry.action === "move") {
         const option = document.createElement("button");
         option.type = "button";
@@ -3391,7 +3421,10 @@ function openItemContextMenu(item, anchor, point) {
       {label:"Rename file", action:"rename"},
       {label:"Move file", action:"move"},
       {label:"Copy file", action:"copy_to_computer"},
-      {label:"Duplicate",entries:["Duplicate in position","Duplicate somewhere else"]},
+      {label:"Duplicate",entries:[
+        {label:"Duplicate in position",action:"duplicate_in_position"},
+        {label:"Copy to clip-board",action:"copy_to_clipboard"}
+      ]},
       "Add to collection",
       {label:"Pin",entries:["Pin to favourites","Pin to top"]},
       "Compress file",
