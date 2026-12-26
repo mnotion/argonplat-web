@@ -3012,7 +3012,10 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
   document.getElementById("file-move-picker")?.remove();
   const byId = new Map(items.map(entry => [entry.id, entry]));
   let root = byId.get(item.id);
-  while (root?.parent_id && byId.has(root.parent_id)) root = byId.get(root.parent_id);
+  // Start at the bucket containing the file, not the global exhibitions root.
+  while (root?.parent_id && root.parent_id !== exhibitionRootId && byId.has(root.parent_id)) {
+    root = byId.get(root.parent_id);
+  }
   if (!root || root.item_type !== "folder") {
     alert("Could not find this file's bucket.");
     return;
@@ -3021,7 +3024,7 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
   panel.id = "file-move-picker";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Choose destination folder");
-  panel.style.cssText = "position:fixed;z-index:10080;width:360px;max-width:calc(100vw - 24px);height:min(650px,calc(100vh - 32px));overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#fff;border:1px solid #d1d5db;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.16);padding:16px;color:#6b7280;font-family:inherit;font-size:16px;line-height:1.35;opacity:0;transform:scale(.96) translateY(4px);transition:opacity .2s ease,transform .2s ease;";
+  panel.style.cssText = "position:fixed;z-index:10080;width:420px;max-width:calc(100vw - 24px);height:auto;max-height:none;overflow:visible;box-sizing:border-box;background:#fff;border:1px solid #d1d5db;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.16);padding:18px;color:#6b7280;font-family:inherit;font-size:16px;line-height:1.35;opacity:0;transform:translate(-50%,-50%) scale(.96);transition:opacity .2s ease,transform .2s ease;";
   const tree = document.createElement("ul");
   tree.style.cssText = "display:block;list-style:none;padding:0;margin:0;width:100%;font-family:inherit;font-size:16px;line-height:1.35;";
   const makeNode = (folder, depth) => {
@@ -3088,11 +3091,6 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
       const nested = document.createElement("ul");
       nested.style.cssText = "display:none;list-style:none;padding:0;margin:0;";
       line.setAttribute("aria-expanded","false");
-      line.addEventListener("click", event => {
-        // The destination choices are added after this row; folder expansion
-        // is controlled separately by the small disclosure affordance.
-        event.stopImmediatePropagation();
-      }, true);
       const disclosure = document.createElement("button");
       disclosure.type = "button";
       disclosure.textContent = "›";
@@ -3116,11 +3114,9 @@ function openFileMovePicker(item, anchor, anchorRect = anchor.getBoundingClientR
   tree.append(makeNode(root,0));
   panel.append(tree);
   document.body.append(panel);
-  const rect = anchorRect;
-  const width = 288;
-  panel.style.left = Math.max(8,Math.min(rect.right+8,window.innerWidth-width-8))+"px";
-  panel.style.top = Math.max(8,Math.min(rect.top,window.innerHeight-340))+"px";
-  requestAnimationFrame(()=>{panel.style.opacity="1";panel.style.transform="scale(1) translateY(0)";});
+  panel.style.left = "50%";
+  panel.style.top = "50%";
+  requestAnimationFrame(()=>{panel.style.opacity="1";panel.style.transform="translate(-50%,-50%) scale(1)";});
   const outside = event => {
     if (panel.contains(event.target) || anchor.contains(event.target)) return;
     panel.remove();
