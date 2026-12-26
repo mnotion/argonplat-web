@@ -3046,10 +3046,13 @@ async function rasterizeDocxPages(buffer,onProgress) {
         windowHeight:Math.max(document.documentElement.clientHeight,Math.ceil(rect.bottom))
       });
       const context = canvas.getContext("2d");
-      const sample = context?.getImageData(0,0,Math.min(canvas.width,64),Math.min(canvas.height,64)).data;
+      const sample = context?.getImageData(0,0,canvas.width,canvas.height).data;
       let hasInk = false;
-      if (sample) for (let i=0;i<sample.length;i+=4) {
-        if (sample[i]<245 || sample[i+1]<245 || sample[i+2]<245) { hasInk=true; break; }
+      if (sample) {
+        const stride = Math.max(4,Math.floor(sample.length / 250000 / 4) * 4);
+        for (let i=0;i<sample.length;i+=stride) {
+          if (sample[i]<245 || sample[i+1]<245 || sample[i+2]<245) { hasInk=true; break; }
+        }
       }
       if (!hasInk && node.textContent.trim().length) {
         canvas.width=0; canvas.height=0;
