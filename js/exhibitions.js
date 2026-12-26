@@ -4240,30 +4240,30 @@ async function reconcileBucketWorkspace() {
       console.warn("Existing file prefix migration could not finish:", error.message);
     }
   }
-  // With a startup cache, loadItems only applies queued local mutations and
-  // paints the cached tree. The authoritative list check remains background.
-  if (!hasWorkspaceCache) {
-    try {
-      const accountStructure = await filesAction("ensure_structure");
-      if (accountStructure?.exhibitionsId) {
-        exhibitionRootId = accountStructure.exhibitionsId;
-        currentFolderId = exhibitionRootId;
+  // Always resolve the authoritative exhibitions root before loading the
+  // workspace. A stale cached root ID can leave the page showing storage usage
+  // and Forked buckets while hiding every owned bucket.
+  try {
+    const accountStructure = await filesAction("ensure_structure");
+    if (accountStructure?.exhibitionsId) {
+      const nextRootId = accountStructure.exhibitionsId;
+      if (exhibitionRootId !== nextRootId) {
+        exhibitionRootId = nextRootId;
+        currentFolderId = nextRootId;
       }
-    } catch (error) {
-      console.warn("Your account folders could not be prepared:", error.message);
     }
+  } catch (error) {
+    console.warn("Your account folders could not be prepared:", error.message);
   }
   try {
-    await loadItems({force: !hasWorkspaceCache});
+    await loadItems({force: true});
     document.getElementById("exhibition-error").textContent = "";
   } catch (error) {
     console.error("Could not load the current bucket list:", error);
     document.getElementById("exhibition-error").textContent =
         "Could not load buckets: " + (error?.message || "Files service unavailable. Please retry.");
   }
-  if (hasWorkspaceCache) {
-    await checkForWorkspaceChanges();
-  } else if (exhibitionRootId) {
+  if (exhibitionRootId) {
     try {
       await refreshExhibitions({force: true});
     } catch (error) {
