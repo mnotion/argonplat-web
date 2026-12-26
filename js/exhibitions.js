@@ -3008,6 +3008,110 @@ async function deleteContextItem(item) {
     alert("Could not delete item: " + error.message);
   }
 }
+// From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/tidy-lizard-37
+// MIT License, Copyright (c) 00Kubi (Kubi)
+function openFileMovePicker(item, anchor) {
+  document.getElementById("file-move-picker")?.remove();
+  const byId = new Map(items.map(entry => [entry.id, entry]));
+  let root = byId.get(item.id);
+  while (root?.parent_id && byId.has(root.parent_id)) root = byId.get(root.parent_id);
+  if (!root || root.item_type !== "folder") {
+    alert("Could not find this file's bucket.");
+    return;
+  }
+  const panel = document.createElement("section");
+  panel.id = "file-move-picker";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Choose destination folder");
+  panel.style.cssText = "position:fixed;z-index:10080;width:288px;max-width:calc(100vw - 24px);max-height:min(65vh,520px);overflow:auto;background:#fff;border:1px solid #d1d5db;border-radius:9px;box-shadow:0 12px 30px rgba(0,0,0,.16);padding:12px;color:#4b5563;font:14px/1.45 inherit;opacity:0;transform:scale(.96) translateY(4px);transition:opacity .2s ease,transform .2s ease;";
+  const header = document.createElement("div");
+  header.style.cssText = "display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:7px;background:#fff;box-shadow:0 2px 9px rgba(0,0,0,.10);font-weight:600;color:#374151;margin-bottom:10px;";
+  header.innerHTML = '<svg width="25" height="20" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M16.2 1.75H8.1L6.3 0H1.8C.81 0 0 .7875 0 1.75V12.25C0 13.2125.81 14 1.8 14H15.165L18 9.1875V3.5C18 2.5375 17.19 1.75 16.2 1.75Z" fill="#FFA000"/><path d="M16.2 2H1.8C.81 2 0 2.77143 0 3.71429V12.2857C0 13.2286.81 14 1.8 14H16.2C17.19 14 18 13.2286 18 12.2857V3.71429C18 2.77143 17.19 2 16.2 2Z" fill="#FFCA28"/></svg>';
+  const heading = document.createElement("span");
+  heading.textContent = "Choose a destination";
+  header.append(heading);
+  panel.append(header);
+  const tree = document.createElement("ul");
+  tree.style.cssText = "list-style:none;padding:4px 2px;margin:0;font-weight:300;";
+  const makeNode = (folder, depth) => {
+    const li = document.createElement("li");
+    li.style.margin = "2px 0";
+    const line = document.createElement("button");
+    line.type = "button";
+    line.textContent = "📁  " + folder.name;
+    line.style.cssText = "display:block;width:100%;text-align:left;padding:7px 8px "+(8+depth*16)+"px;border:0;border-radius:6px;background:transparent;color:#4b5563;font:inherit;cursor:pointer;transition:background .15s ease,color .15s ease;";
+    line.addEventListener("mouseenter",()=>{line.style.background="#f3f4f6";line.style.color="#b7791f";});
+    line.addEventListener("mouseleave",()=>{line.style.background="transparent";line.style.color="#4b5563";});
+    line.addEventListener("click", async event => {
+      event.stopPropagation();
+      panel.querySelector(".file-move-choice")?.remove();
+      const choices = document.createElement("div");
+      choices.className = "file-move-choice";
+      choices.style.cssText = "display:grid;gap:6px;padding:8px;margin:4px 0 8px "+(8+depth*16)+"px;border:1px solid #e5e7eb;border-radius:7px;background:#fafafa;";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.textContent = "Move a copy";
+      const move = document.createElement("button");
+      move.type = "button";
+      move.textContent = "Move single file";
+      for (const button of [copy,move]) button.style.cssText = "padding:8px 10px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;color:#374151;text-align:left;font:inherit;cursor:pointer;";
+      copy.addEventListener("click", async e => {
+        e.stopPropagation();
+        copy.disabled = true;
+        try {
+          const response = await filesAction("copy_file", {id:item.id,targetParentId:folder.id});
+          if (!response?.item) throw new Error("The copied file was not returned.");
+          upsertItem(response.item);
+          panel.remove();
+          renderItems();
+        } catch (error) {
+          copy.disabled = false;
+          alert("Could not copy file: " + error.message);
+        }
+      });
+      move.addEventListener("click", async e => {
+        e.stopPropagation();
+        move.disabled = true;
+        try {
+          await moveItems([item.id], folder.id);
+          panel.remove();
+        } catch (error) {
+          move.disabled = false;
+          alert("Could not move file: " + error.message);
+        }
+      });
+      choices.append(copy,move);
+      li.append(choices);
+    });
+    li.append(line);
+    const children = items.filter(entry => entry.item_type === "folder" && entry.parent_id === folder.id)
+      .sort((a,b)=>a.name.localeCompare(b.name));
+    for (const child of children) li.append(makeNode(child,depth+1));
+    return li;
+  };
+  tree.append(makeNode(root,0));
+  panel.append(tree);
+  document.body.append(panel);
+  const rect = anchor.getBoundingClientRect();
+  const width = 288;
+  panel.style.left = Math.max(8,Math.min(rect.right+8,window.innerWidth-width-8))+"px";
+  panel.style.top = Math.max(8,Math.min(rect.top,window.innerHeight-340))+"px";
+  requestAnimationFrame(()=>{panel.style.opacity="1";panel.style.transform="scale(1) translateY(0)";});
+  const outside = event => {
+    if (panel.contains(event.target) || anchor.contains(event.target)) return;
+    panel.remove();
+    document.removeEventListener("pointerdown",outside,true);
+  };
+  document.addEventListener("pointerdown",outside,true);
+  const close = event => {
+    if (event.key === "Escape") {
+      panel.remove();
+      document.removeEventListener("pointerdown",outside,true);
+      document.removeEventListener("keydown",close);
+    }
+  };
+  document.addEventListener("keydown",close);
+}
 function openItemContextMenu(item, anchor, point) {
   closeItemContextMenu();
   const menu = document.createElement("div");
@@ -3088,6 +3192,19 @@ function openItemContextMenu(item, anchor, point) {
         panel.append(option);
       } else if (entry && Array.isArray(entry.entries)) {
         buildSubmenu(panel, entry.label, entry.entries, entry.separator);
+      } else if (entry && entry.action === "move") {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "item-context-option";
+        option.setAttribute("role", "menuitem");
+        option.textContent = entry.label || "Move file";
+        option.addEventListener("click", event => {
+          event.stopPropagation();
+          const anchor = option;
+          closeItemContextMenu();
+          openFileMovePicker(item, anchor);
+        });
+        panel.append(option);
       } else if (entry && entry.action === "rename") {
         const option = document.createElement("button");
         option.type = "button";
@@ -3246,7 +3363,7 @@ function openItemContextMenu(item, anchor, point) {
   } else {
     addSubmenu("File actions", [
       {label:"Rename file", action:"rename"},
-      "Move file",
+      {label:"Move file", action:"move"},
       "Copy file",
       {label:"Duplicate",entries:["Duplicate in position","Duplicate somewhere else"]},
       "Add to collection",
