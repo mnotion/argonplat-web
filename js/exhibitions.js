@@ -2951,7 +2951,7 @@ async function loadConversionLibrary(name) {
     docx:"https://esm.sh/docx@9.5.1",
     jspdf:"https://esm.sh/jspdf@3.0.3",
     docxPreview:"https://esm.sh/docx-preview@0.3.6",
-    htmlToImage:"https://esm.sh/html-to-image@1.11.11"
+    html2canvas:"https://esm.sh/html2canvas@1.4.1"
   };
   if (!urls[name]) throw new Error("Unsupported conversion library.");
   conversionLibraries[name] = import(urls[name]).catch(() => {
@@ -3005,37 +3005,61 @@ async function rasterizePdfPages(buffer, onProgress) {
   } finally { await pdf.destroy(); }
 }
 async function rasterizeDocxPages(buffer,onProgress) {
-  const [{renderAsync},{toBlob}] = await Promise.all([
-    loadConversionLibrary("docxPreview"),loadConversionLibrary("htmlToImage")
+  const [{renderAsync},{default:html2canvas}] = await Promise.all([
+    loadConversionLibrary("docxPreview"),loadConversionLibrary("html2canvas")
   ]);
   const host = document.createElement("div");
-  host.style.cssText = "position:fixed;left:-100000px;top:0;width:1200px;background:#fff;z-index:-1;overflow:visible;";
+  host.style.cssText = "position:fixed;left:0;top:0;width:1200px;background:#fff;z-index:2147483000;overflow:visible;pointer-events:none;";
   document.body.append(host);
   try {
-    await renderAsync(buffer,host,undefined,{
-      className:"coolanas-docx-render",
+    await renderAsync(buffer,host,document.head,{
+      className:"docx",
       inWrapper:true,
       ignoreWidth:false,
       ignoreHeight:false,
       breakPages:true,
+      ignoreLastRenderedPageBreak:false,
       useBase64URL:true,
       renderHeaders:true,
       renderFooters:true,
       renderFootnotes:true,
       renderEndnotes:true
     });
-    const pageNodes = [...host.querySelectorAll(".docx-wrapper > .docx, .docx-wrapper section.docx, section.docx")];
-    const uniquePages = [...new Set(pageNodes)];
-    if (!uniquePages.length) throw new Error("Could not identify the Word document pages.");
+    if (document.fonts?.ready) await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const pageNodes = [...host.querySelectorAll("section.docx")];
+    if (!pageNodes.length) throw new Error("Word renderer returned no page sections.");
     const pages = [];
-    for (let index = 0; index < uniquePages.length; index++) {
-      const node = uniquePages[index];
+    for (let index = 0; index < pageNodes.length; index++) {
+      const node = pageNodes[index];
       const rect = node.getBoundingClientRect();
-      const width = Math.max(1,rect.width), height = Math.max(1,rect.height);
-      const blob = await toBlob(node,{pixelRatio:2,backgroundColor:"#ffffff",cacheBust:true});
-      if (!blob) throw new Error("Could not capture Word page " + (index + 1) + ".");
-      pages.push({blob,width:width * 72 / 96,height:height * 72 / 96});
-      onProgress?.(index + 1,uniquePages.length);
+      if (rect.width < 10 || rect.height < 10) throw new Error("Word page " + (index + 1) + " has no rendered dimensions.");
+      const canvas = await html2canvas(node,{
+        backgroundColor:"#ffffff",
+        scale:2,
+        useCORS:true,
+        allowTaint:false,
+        logging:false,
+        width:Math.ceil(rect.width),
+        height:Math.ceil(rect.height),
+        windowWidth:Math.max(document.documentElement.clientWidth,Math.ceil(rect.right)),
+        windowHeight:Math.max(document.documentElement.clientHeight,Math.ceil(rect.bottom))
+      });
+      const context = canvas.getContext("2d");
+      const sample = context?.getImageData(0,0,Math.min(canvas.width,64),Math.min(canvas.height,64)).data;
+      let hasInk = false;
+      if (sample) for (let i=0;i<sample.length;i+=4) {
+        if (sample[i]<245 || sample[i+1]<245 || sample[i+2]<245) { hasInk=true; break; }
+      }
+      if (!hasInk && node.textContent.trim().length) {
+        canvas.width=0; canvas.height=0;
+        throw new Error("Word page " + (index + 1) + " rendered blank. Conversion stopped to avoid saving empty pages.");
+      }
+      const blob = await new Promise((resolve,reject) => canvas.toBlob(value =>
+        value ? resolve(value) : reject(new Error("Could not encode Word page " + (index + 1) + " as PNG.")),"image/png"));
+      pages.push({blob,width:rect.width * 72 / 96,height:rect.height * 72 / 96});
+      canvas.width=0; canvas.height=0;
+      onProgress?.(index+1,pageNodes.length);
     }
     return pages;
   } finally { host.remove(); }
