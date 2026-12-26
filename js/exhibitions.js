@@ -3143,6 +3143,7 @@ function openItemContextMenu(item, anchor, point) {
           input.select();
         });
         panel.append(option);
+      }
     }
     wrap.append(trigger);
     parent.append(wrap);
