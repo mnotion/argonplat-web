@@ -4353,52 +4353,33 @@ async function topLevelIds(ids) {
   });
 }
 async function moveItems(ids, targetParentId) {
-  const roots =
-      (await topLevelIds(ids))
-          .filter(id => items.find(entry => entry.id === id)?.parent_id !== targetParentId);
+  const roots = (await topLevelIds(ids))
+    .filter(id => items.find(entry => entry.id === id)?.parent_id !== targetParentId);
   if (!roots.length) return;
-  const mutationId = crypto.randomUUID();
-  const mutation = {
-    id: mutationId,
-    userId: user.id,
-    type: "move",
-    itemId: "move:" + mutationId,
-    changes: {ids: roots, targetParentId: targetParentId ?? null, sortOrders: {}},
-    createdAt: Date.now()
-  };
+
+  // A move changes both database parent links and Backblaze object paths.
+  // Run it immediately rather than queueing it as a metadata mutation; otherwise
+  // a later background sync can fail and restore the old parent in the UI.
+  const response = await filesAction("move", {ids: roots, targetParentId: targetParentId ?? null});
+  if (!response?.success) throw new Error("The file service did not confirm the move.");
+
   let nextSortOrder = Math.max(
-      0,
-      ...items.filter(item => item.parent_id === targetParentId)
-          .map(item => Number(item.sort_order) || 0));
-  for (const id of roots) mutation.changes.sortOrders[id] = nextSortOrder += 10;
-  try {
-    await savePendingMutation(mutation);
-    const queuedIds = mutation.changes.ids;
-    if (!queuedIds.length) return;
-    for (const id of queuedIds) {
-      const item = items.find(entry => entry.id === id);
-      if (item) {
-        item.parent_id = targetParentId ?? null;
-        item.sort_order = mutation.changes.sortOrders[id];
-      }
+    0,
+    ...items.filter(item => item.parent_id === targetParentId)
+      .map(item => Number(item.sort_order) || 0)
+  );
+  for (const id of roots) {
+    const item = items.find(entry => entry.id === id);
+    if (item) {
+      item.parent_id = targetParentId ?? null;
+      item.sort_order = nextSortOrder += 10;
     }
-    clearSelection();
-    renderItems();
-  } catch (error) {
-    try {
-      await filesAction("move", {ids: roots, targetParentId});
-      for (const id of roots) {
-        const item = items.find(entry => entry.id === id);
-        if (item) {
-          item.parent_id = targetParentId ?? null;
-          item.sort_order = mutation.changes.sortOrders[id];
-        }
-      }
-      clearSelection();
-      renderItems();
-    } catch (remoteError) {
-      alert("Could not move the selected items. " + remoteError.message);
-    }
+  }
+  clearSelection();
+  renderItems();
+  if (exhibitionRootId) {
+    refreshExhibitions().catch(error =>
+      console.warn("Storage usage refresh failed:", error.message));
   }
 }
 async function reorderBefore(ids, targetId) {
