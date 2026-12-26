@@ -3038,60 +3038,66 @@ function openItemContextMenu(item, anchor, point) {
     menu.append(button);
     return button;
   };
-  const addSubmenu = (label, entries, separator = false) => {
-    const wrap = document.createElement("div");
-    wrap.className = "item-context-submenu-wrap" + (separator ? " has-separator" : "");
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "item-context-option item-context-submenu-trigger";
-    trigger.setAttribute("role", "menuitem");
-    trigger.setAttribute("aria-haspopup", "true");
-    trigger.setAttribute("aria-expanded", "false");
+  const buildSubmenu = (parent, label, entries, separator = false) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'item-context-submenu-wrap' + (separator ? ' has-separator' : '');
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'item-context-option item-context-submenu-trigger';
+    trigger.setAttribute('role', 'menuitem');
+    trigger.setAttribute('aria-haspopup', 'true');
+    trigger.setAttribute('aria-expanded', 'false');
     trigger.innerHTML = "<span></span><span class='item-context-chevron'>›</span>";
     trigger.firstElementChild.textContent = label;
-    const panel = document.createElement("div");
-    panel.className = "item-context-menu item-context-submenu";
-    panel.setAttribute("role", "menu");
+    const panel = document.createElement('div');
+    panel.className = 'item-context-menu item-context-submenu';
+    panel.setAttribute('role', 'menu');
     for (const entry of entries) {
-      const option = document.createElement("button");
-      option.type = "button";
-      option.className = "item-context-option";
-      option.setAttribute("role", "menuitem");
-      option.textContent = entry;
-      option.disabled = true;
-      option.title = "Coming soon";
-      const note = document.createElement("span");
-      note.className = "item-context-soon";
-      note.textContent = "Soon";
-      option.append(note);
-      panel.append(option);
+      if (typeof entry === 'string') {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'item-context-option';
+        option.setAttribute('role', 'menuitem');
+        option.textContent = entry;
+        option.disabled = true;
+        option.title = 'Coming soon';
+        const note = document.createElement('span');
+        note.className = 'item-context-soon';
+        note.textContent = 'Soon';
+        option.append(note);
+        panel.append(option);
+      } else if (entry && Array.isArray(entry.entries)) {
+        buildSubmenu(panel, entry.label, entry.entries, entry.separator);
+      }
     }
     wrap.append(trigger, panel);
-    menu.append(wrap);
+    parent.append(wrap);
     const show = () => {
-      panel.classList.add("is-open");
-      trigger.setAttribute("aria-expanded", "true");
+      panel.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
       const r = wrap.getBoundingClientRect();
       const width = 238;
       const rightFits = r.right + width <= window.innerWidth - 8;
-      panel.style.left = rightFits ? "100%" : "auto";
-      panel.style.right = rightFits ? "auto" : "100%";
-      panel.style.top = "0";
+      panel.style.left = rightFits ? '100%' : 'auto';
+      panel.style.right = rightFits ? 'auto' : '100%';
+      panel.style.top = '0';
       const pr = panel.getBoundingClientRect();
-      if (pr.bottom > window.innerHeight - 8) panel.style.top = Math.max(8 - r.top, window.innerHeight - 8 - pr.bottom) + "px";
+      if (pr.bottom > window.innerHeight - 8)
+        panel.style.top = Math.max(8 - r.top, window.innerHeight - 8 - pr.bottom) + 'px';
     };
     const hide = () => {
-      panel.classList.remove("is-open");
-      trigger.setAttribute("aria-expanded", "false");
+      panel.classList.remove('is-open');
+      trigger.setAttribute('aria-expanded', 'false');
     };
-    wrap.addEventListener("mouseenter", show);
-    wrap.addEventListener("mouseleave", hide);
-    trigger.addEventListener("focus", show);
-    trigger.addEventListener("click", event => {
+    wrap.addEventListener('mouseenter', show);
+    wrap.addEventListener('mouseleave', hide);
+    trigger.addEventListener('focus', show);
+    trigger.addEventListener('click', event => {
       event.stopPropagation();
-      panel.classList.contains("is-open") ? hide() : show();
+      panel.classList.contains('is-open') ? hide() : show();
     });
   };
+  const addSubmenu = (label, entries, separator = false) => buildSubmenu(menu, label, entries, separator);
   const isFolder = item.item_type === "folder";
   const canDownload = !activeSharedBucket || activeSharedBucket.permission !== "view";
   if (isFolder) addAction("Open folder", {action:"open"});
@@ -3105,10 +3111,16 @@ function openItemContextMenu(item, anchor, point) {
     addSubmenu("Folder management", ["Select folder contents","Refresh contents","Move to trash","Restore folder","Folder properties"]);
     addSubmenu("Advanced folder options", ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"]);
   } else {
-    addSubmenu("File actions", ["Rename file","Move file","Copy file","Add to collection","Compress file"]);
-    addSubmenu("Duplicate", ["Duplicate in position","Duplicate somewhere else"]);
-    addSubmenu("Pin", ["Pin to favourites","Pin to top"]);
-    addSubmenu("Convert to", ["PDF (.pdf)","Word document (.docx)","Plain text (.txt)","PNG image (.png)","JPEG image (.jpg)"]);
+    addSubmenu("File actions", [
+      "Rename file",
+      "Move file",
+      "Copy file",
+      {label:"Duplicate",entries:["Duplicate in position","Duplicate somewhere else"]},
+      "Add to collection",
+      {label:"Pin",entries:["Pin to favourites","Pin to top"]},
+      "Compress file",
+      {label:"Convert to",entries:["PDF (.pdf)","Word document (.docx)","Plain text (.txt)","PNG image (.png)","JPEG image (.jpg)"]}
+    ]);
     addSubmenu("Share this file", ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Stop sharing"]);
     addSubmenu("File information", ["File details","File size & type","Created date","Last modified","Version history","Download statistics","Activity history"]);
     addSubmenu("File access & security", ["View file permissions","Edit file permissions","Manage access","Restrict downloads","Set expiration","Password protection","Audit activity"]);
