@@ -2993,9 +2993,17 @@ async function deleteContextItem(item) {
     (item.item_type === "folder" ? " and everything inside it" : "") + "?");
   if (!confirmed) return;
   try {
-    await queueFileMutation("delete", item.id, {});
+    // Deletion is destructive and must be confirmed by the server before
+    // removing the item from the local cache. Do not put it in the metadata
+    // retry queue: a failed unrelated metadata batch must never resurrect it.
+    await filesAction("delete", {id: item.id});
+    removeCachedItems([item.id]);
     closeItemContextMenu();
     renderItems();
+    if (activeBucketView === "my-stuff" && exhibitionRootId) {
+      refreshExhibitions().catch(error =>
+        console.warn("Storage usage refresh failed:", error.message));
+    }
   } catch (error) {
     alert("Could not delete item: " + error.message);
   }
