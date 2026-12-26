@@ -3105,7 +3105,10 @@ function openItemContextMenu(item, anchor, point) {
     addSubmenu("Folder management", ["Select folder contents","Refresh contents","Move to trash","Restore folder","Folder properties"]);
     addSubmenu("Advanced folder options", ["Copy folder path","Copy folder ID","Export folder manifest","Create folder shortcut","Automations","Integrations"]);
   } else {
-    addSubmenu("File actions", ["Rename file","Move file","Copy file","Duplicate file","Replace file","Add to favourites","Add tag","Version history"]);
+    addSubmenu("File actions", ["Rename file","Move file","Copy file","Add to collection","Compress file"]);
+    addSubmenu("Duplicate", ["Duplicate in position","Duplicate somewhere else"]);
+    addSubmenu("Pin", ["Pin to favourites","Pin to top"]);
+    addSubmenu("Convert to", ["PDF (.pdf)","Word document (.docx)","Plain text (.txt)","PNG image (.png)","JPEG image (.jpg")]);
     addSubmenu("Share this file", ["Share file","Copy file link","Publish file","Unpublish file","Set link access","Stop sharing"]);
     addSubmenu("File information", ["File details","File size & type","Created date","Last modified","Version history","Download statistics","Activity history"]);
     addSubmenu("File access & security", ["View file permissions","Edit file permissions","Manage access","Restrict downloads","Set expiration","Password protection","Audit activity"]);
