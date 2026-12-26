@@ -2956,14 +2956,9 @@ async function downloadContextItem(item) {
       // The signed Backblaze URL is cross-origin. Fetching it as a Blob
       // requires B2 CORS and can fail even when the signed download itself is
       // valid. Navigate directly; the signed response sets attachment filename.
-      const link = document.createElement("a");
-      link.href = result.downloadUrl;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      // Navigate in the current tab. A new tab opened after the awaited
+      // signing request can be blocked as a popup by the browser.
+      window.location.assign(result.downloadUrl);
       return;
     }
 
