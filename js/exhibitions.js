@@ -3009,7 +3009,7 @@ function openItemContextMenu(item, anchor, point) {
   const addAction = (label, options = {}) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "item-context-option" + (options.separator ? " has-separator" : "");
+    button.className = "item-context-option" + (options.separator ? " has-separator" : "") + (options.danger ? " is-danger" : "");
     button.setAttribute("role", "menuitem");
     button.textContent = label;
     if (options.disabled) {
@@ -3097,7 +3097,6 @@ function openItemContextMenu(item, anchor, point) {
   if (isFolder) addAction("Open folder", {action:"open"});
   if (canDownload) addAction(isFolder ? "Download folder contents" : "Download file", {action:"download",separator:true});
   if (!activeSharedBucket) addAction("Appearance & tags", {action:"settings",separator:true});
-  if (!activeSharedBucket) addAction("Delete item", {action:"delete",separator:true});
   if (isFolder) {
     addSubmenu("Organize folder", ["Rename folder","Move folder","Copy folder","Duplicate folder","Add to favourites","Change colour","Add tag","Sort contents","Compress folder"]);
     addSubmenu("Share & publish folder", ["Share folder","Manage shared access","Copy folder link","Publish folder","Unpublish folder","Set password","Manage public listing","Stop sharing"]);
@@ -3113,6 +3112,7 @@ function openItemContextMenu(item, anchor, point) {
     addSubmenu("File management", ["Open preview","Move to trash","Restore file","File properties"]);
     addSubmenu("Advanced file options", ["Copy file path","Copy file ID","Export metadata","Create file shortcut","Automations","Integrations"]);
   }
+  if (!activeSharedBucket) addAction("Delete item", {action:"delete",separator:true,danger:true});
   document.body.append(menu);
   itemContextMenu = menu;
   const rect = anchor?.getBoundingClientRect();
