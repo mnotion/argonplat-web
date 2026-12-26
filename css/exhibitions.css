@@ -5956,6 +5956,7 @@ html.dark-mode .publish-step[data-publish-step="1"] .publish-choice:focus-within
 
 /* Destructive action is visually separated and marked in red. */
 .item-context-option.is-danger { color:#c43d4b; font-weight:600; }
+.item-context-option.is-danger.has-separator { border-radius:10px; }
 .item-context-option.is-danger:not(:disabled):hover,
 .item-context-option.is-danger:not(:disabled):focus-visible { background:rgba(196,61,75,.09); }
 html.dark-mode .item-context-option.is-danger { color:#ff7884; }
