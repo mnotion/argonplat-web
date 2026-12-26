@@ -3070,27 +3070,34 @@ function openItemContextMenu(item, anchor, point) {
         buildSubmenu(panel, entry.label, entry.entries, entry.separator);
       }
     }
-    wrap.append(trigger, panel);
+    wrap.append(trigger);
     parent.append(wrap);
+    panel.style.position = 'fixed';
+    panel.style.zIndex = '10060';
+    document.body.append(panel);
     const show = () => {
       panel.classList.add('is-open');
       trigger.setAttribute('aria-expanded', 'true');
-      const r = wrap.getBoundingClientRect();
-      const width = 238;
+      const r = trigger.getBoundingClientRect();
+      const width = 246;
       const rightFits = r.right + width <= window.innerWidth - 8;
-      panel.style.left = rightFits ? '100%' : 'auto';
-      panel.style.right = rightFits ? 'auto' : '100%';
-      panel.style.top = '0';
-      const pr = panel.getBoundingClientRect();
-      if (pr.bottom > window.innerHeight - 8)
-        panel.style.top = Math.max(8 - r.top, window.innerHeight - 8 - pr.bottom) + 'px';
+      panel.style.left = (rightFits ? r.right : Math.max(8, r.left - width)) + 'px';
+      panel.style.right = 'auto';
+      panel.style.top = Math.max(8, Math.min(r.top, window.innerHeight - 8 - Math.min(panel.offsetHeight, window.innerHeight - 16))) + 'px';
     };
     const hide = () => {
       panel.classList.remove('is-open');
       trigger.setAttribute('aria-expanded', 'false');
     };
+    const handleLeave = event => {
+      const nextTarget = event.relatedTarget;
+      if (nextTarget && (wrap.contains(nextTarget) || panel.contains(nextTarget))) return;
+      hide();
+    };
     wrap.addEventListener('mouseenter', show);
-    wrap.addEventListener('mouseleave', hide);
+    wrap.addEventListener('mouseleave', handleLeave);
+    panel.addEventListener('mouseenter', show);
+    panel.addEventListener('mouseleave', handleLeave);
     trigger.addEventListener('focus', show);
     trigger.addEventListener('click', event => {
       event.stopPropagation();
