@@ -644,9 +644,10 @@ function renderShopCatalog() {
           const entry = new ZipPassThrough(file.path);
           archive.add(entry);
           const reader = response.body.getReader();
-          try { while (true) { const {value,done} = await reader.read(); if (done) break; if (value?.byteLength) entry.push(value,false); } }
+          try { while (true) { const {value,done} = await reader.read(); if (done) break; if (value?.byteLength) { entry.push(value,false); await writeChain; } } }
           finally { reader.releaseLock(); }
           entry.push(new Uint8Array(0),true);
+          await writeChain;
           completedFiles++;
         }
         if (!completedFiles) throw new Error("No files could be added to the ZIP.");
