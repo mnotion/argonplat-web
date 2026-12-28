@@ -3192,6 +3192,7 @@ async function convertBucketFile(item,action) {
 }
 
 async function downloadContextItem(item) {
+  const downloadTab = item.item_type === "file" ? window.open("about:blank","_blank") : null;
   try {
     if (item.item_type === "file") {
       const result = await filesAction("download", {id:item.id});
@@ -3199,13 +3200,17 @@ async function downloadContextItem(item) {
       // Use a real download anchor. The signed URL is configured with
       // Content-Disposition: attachment by the Edge Function; do not fetch
       // it as a Blob because that would require cross-origin B2 CORS.
-      const link = document.createElement("a");
-      link.href = result.downloadUrl;
-      link.rel = "noopener";
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      if (downloadTab && !downloadTab.closed) {
+        downloadTab.location.replace(result.downloadUrl);
+      } else {
+        const link = document.createElement("a");
+        link.href = result.downloadUrl;
+        link.rel = "noopener";
+        link.target = "_blank";
+        document.body.appendChild(link);
+        link.click();
+        window.setTimeout(() => link.remove(),1000);
+      }
       return;
     }
 
