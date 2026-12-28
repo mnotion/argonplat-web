@@ -3196,12 +3196,16 @@ async function downloadContextItem(item) {
     if (item.item_type === "file") {
       const result = await filesAction("download", {id:item.id});
       if (!result?.downloadUrl) throw new Error("The download link could not be created.");
-      // The signed Backblaze URL is cross-origin. Fetching it as a Blob
-      // requires B2 CORS and can fail even when the signed download itself is
-      // valid. Navigate directly; the signed response sets attachment filename.
-      // Navigate in the current tab. A new tab opened after the awaited
-      // signing request can be blocked as a popup by the browser.
-      window.location.assign(result.downloadUrl);
+      // Use a real download anchor. The signed URL is configured with
+      // Content-Disposition: attachment by the Edge Function; do not fetch
+      // it as a Blob because that would require cross-origin B2 CORS.
+      const link = document.createElement("a");
+      link.href = result.downloadUrl;
+      link.rel = "noopener";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
       return;
     }
 
