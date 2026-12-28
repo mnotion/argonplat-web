@@ -3436,11 +3436,6 @@ function openItemContextMenu(item, anchor, point) {
     pinnedSubmenu.trigger.setAttribute('aria-expanded', 'false');
     pinnedSubmenu = null;
   };
-  document.addEventListener('pointerdown', event => {
-    const target = event.target;
-    if (menu.contains(target) || target.closest?.(".item-context-submenu")) return;
-    closeItemContextMenu();
-  }, true);
   const buildSubmenu = (parent, label, entries, separator = false) => {
     const wrap = document.createElement('div');
     wrap.className = 'item-context-submenu-wrap' + (separator ? ' has-separator' : '');
@@ -3730,8 +3725,12 @@ function openItemContextMenu(item, anchor, point) {
   menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
 }
 document.addEventListener("pointerdown", event => {
-  if (itemContextMenu && !itemContextMenu.contains(event.target)) closeItemContextMenu();
-});
+  if (!itemContextMenu) return;
+  const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+  const insideMenu = itemContextMenu.contains(event.target) ||
+    path.some(node => node instanceof Element && node.classList?.contains("item-context-submenu"));
+  if (!insideMenu) closeItemContextMenu();
+}, true);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeItemContextMenu();
 });
