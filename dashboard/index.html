@@ -3,11 +3,11 @@
 <head>
   <link rel="canonical" href="https://argonplat.com/dashboard/">
   <meta charset="utf-8">
-  <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
-  <link rel="icon" type="image/svg+xml" href="/assets/icons/suitcase.svg?v=suitcase-1">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/argonplat-raindrop.svg?v=2027-01">
+  <link rel="manifest" href="/manifest.webmanifest?v=2027-01">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>mnotion</title>
+  <title>ArgonPlat</title>
   <script src="/js/theme.js?v=theme-account-cache-1"></script>
   <script src="/js/offline-navigation.js?v=2" defer></script>
   <link rel="stylesheet" href="/css/dashboard.css?v=ambient-floating-dots-3">
@@ -115,10 +115,10 @@
     <div class="study-subjects loading" id="study-subjects" aria-label="Subjects">
       <button class="study-subject-add" id="study-subject-add" type="button" aria-label="Add subject">+</button>
       <input class="study-subject-input" id="study-subject-input" type="text" maxlength="32" placeholder="Subject name" aria-label="New subject" hidden>
+      <div class="subject-inline-colours" id="subject-menu-colours" aria-label="Choose subject colour" hidden></div>
     </div>
-    <div class="subject-context-menu" id="subject-context-menu" hidden><button type="button" data-action="rename">Rename</button><button type="button" data-action="colour">Colour</button><div class="subject-menu-colours" id="subject-menu-colours" hidden></div><button type="button" data-action="delete">Delete</button></div>
     <section class="task-list-card is-collapsed" id="task-list-card" aria-labelledby="task-list-title">
-      <div class="task-list-head"><h2 id="task-list-title">Task list</h2><button id="task-list-toggle" class="dashboard-panel-toggle" type="button" aria-label="Expand task list" aria-expanded="false" title="Expand task list">☷</button><button class="task-day-lock" id="task-day-lock" type="button" aria-label="Lock today's tasks" aria-pressed="false" title="Lock today's tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="task-lock-shackle" d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect class="task-lock-body" x="5" y="10" width="14" height="11" rx="2"/><circle cx="12" cy="15" r="1.25" class="task-lock-keyhole"/><path d="M12 16.2v1.6" class="task-lock-keyhole"/></svg></button></div>
+      <div class="task-list-head"><h2 id="task-list-title">Task list</h2><button id="task-list-toggle" class="dashboard-panel-toggle" type="button" aria-label="Expand task list" aria-expanded="false" title="Expand task list"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6" height="6" rx="1.3"/><rect x="14" y="4" width="6" height="6" rx="1.3"/><rect x="4" y="14" width="6" height="6" rx="1.3"/><path d="M14 15h6M14 19h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button class="task-day-lock" id="task-day-lock" type="button" aria-label="Lock today's tasks" aria-pressed="false" title="Lock today's tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="task-lock-shackle" d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect class="task-lock-body" x="5" y="10" width="14" height="11" rx="2"/><circle cx="12" cy="15" r="1.25" class="task-lock-keyhole"/><path d="M12 16.2v1.6" class="task-lock-keyhole"/></svg></button></div>
       <form class="task-add-row" id="task-add-form">
         <input class="task-add-input" id="task-add-input" type="text" maxlength="180" placeholder="Add a task…" aria-label="New task" autocomplete="off">
         <button class="task-add-button" type="submit" aria-label="Add task">+</button>
@@ -253,6 +253,7 @@
       <a href="/analytics/" data-nav="analytics">Analytics</a>
     </nav>
     <nav class="analytics-profile-actions profile-actions">
+      <button class="menu-item profile-focus-toggle" id="profile-focus-toggle" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3M8 12h8M12 8v8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Focus</span><span class="profile-focus-state" id="profile-focus-state">Off</span></button>
       <button id="change-pfp" type="button">Change profile picture</button>
       <button id="remove-pfp" type="button" hidden>Remove profile picture</button><button class="menu-item" id="profile-settings" type="button"><span aria-hidden="true">⚙</span>Settings</button>
       <button class="menu-item" id="profile-signout" type="button"><span aria-hidden="true">↪</span>Sign out</button>
