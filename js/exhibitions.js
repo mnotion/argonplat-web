@@ -1942,6 +1942,9 @@ function openCardSettings(item) {
       deleteBucketButton.type = "button";
       deleteBucketButton.id = "card-settings-delete-bucket";
       deleteBucketButton.className = "confirm-button danger";
+      deleteBucketButton.style.setProperty("background", "#dc2626", "important");
+      deleteBucketButton.style.setProperty("border-color", "#dc2626", "important");
+      deleteBucketButton.style.setProperty("color", "#ffffff", "important");
       deleteBucketButton.textContent = "Delete bucket";
       deleteBucketButton.addEventListener("click", () => {
         if (!activeSettingsItem) return;
@@ -2742,6 +2745,9 @@ function renderItems() {
       const settings = document.createElement("button");
       settings.type = "button";
       settings.className = "share-dot settings-dot";
+      settings.style.setProperty("background", "#e5e7eb", "important");
+      settings.style.setProperty("color", "#4b5563", "important");
+      settings.style.setProperty("border-color", "#d1d5db", "important");
       settings.title = "Bucket colour, tag and settings";
       settings.setAttribute("aria-label", "Settings for bucket " + item.name);
       settings.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.5.8l-.1.2-3-1.7.1-.2a1.7 1.7 0 0 0-.1-1.8l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 1.1-1.5 1.7 1.7 0 0 0-.8-1.5l-.2-.1 1.7-3 .2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.5 1.1 1.7 1.7 0 0 0 1.5-.8l.1-.2 3 1.7-.1.2a1.7 1.7 0 0 0 .1 1.8l.1.2v3.4z"/></svg>';
@@ -2753,7 +2759,7 @@ function renderItems() {
       const actions = document.createElement("div");
       actions.className = "bucket-actions";
       actions.setAttribute("aria-label", "Bucket actions");
-      actions.append(settings, download, share);
+      actions.append(settings);
       details.append(meta, actions);
       card.append(details);
     } else {
