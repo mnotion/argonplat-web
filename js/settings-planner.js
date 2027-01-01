@@ -426,8 +426,7 @@ function bind(){
  renderPlannerSaveState();
 }
 function dailyEffectiveAtForKey(key){
- const date=dateFromKey(key);
- return key===dateKey(new Date())?new Date(Date.now()-1000).toISOString():localMidnight(date).toISOString();
+ return localMidnight(dateFromKey(key)).toISOString();
 }
 async function savePlannerDraftsToCloud(){
  if(plannerSaving||!hasPlannerDrafts())return;
@@ -449,7 +448,8 @@ async function savePlannerDraftsToCloud(){
   // forward so a temporary sync-lock wait cannot make the save retroactive.
   for(let attempt=0;attempt<6;attempt++){
    for(const change of changes){
-    if(change.type==="weekly"||change.dateKey===dateKey(new Date()))change.effectiveAt=new Date(Date.now()-1000).toISOString();
+    if(change.type==="weekly")change.effectiveAt=new Date(Date.now()-1000).toISOString();
+    else change.effectiveAt=localMidnight(dateFromKey(change.dateKey)).toISOString();
    }
    const saveBody=JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}});
    try{
