@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
         return rootBucket?.owner_id ?? row.owner_id;
       }).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
       const { data: publicProfiles, error: profilesError } = ownerIds.length
-        ? await admin.from("profiles").select("id,username,google_avatar").in("id", ownerIds)
+        ? await admin.from("profiles").select("id,username").in("id", ownerIds)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
       const profileById = new Map((publicProfiles ?? []).map((profile: any) => [profile.id, profile]));
