@@ -49,6 +49,9 @@ const bucketSvg =
 const folderSvg =
     "<svg class=\"folder-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 6.5h6l2 2H20a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-16A1.5 1.5 0 0 1 2.5 18V8a1.5 1.5 0 0 1 1-1.5Z\"/></svg>";
 
+const zipFolderSvg =
+    "<svg class=\"folder-icon zip-folder-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 6.5h6l2 2H20a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-16A1.5 1.5 0 0 1 2.5 18V8a1.5 1.5 0 0 1 1-1.5Z\"/><path d=\"M13 8.5v1.7m0 1.5v1.7m0 1.5v1.7\" stroke-width=\"1.5\"/><path d=\"M12.2 9.2h1.6m-1.6 3.2h1.6m-1.6 3.2h1.6\" stroke-width=\"1\"/></svg>";
+
 const fileSvg =
     "<svg class=\"file-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 3.8h8l4 4V20H6z\"/><path d=\"M14 3.8V8h4\"/></svg>";
 
@@ -2690,10 +2693,12 @@ function renderItems() {
       card.style.pointerEvents = "none";
     }
     const isPdfFile = item.item_type === "file" && /\.pdf$/i.test(item.name);
+    const isZipFile = item.item_type === "file" && /\.zip$/i.test(item.name);
     card.innerHTML = item.item_type === "folder" ? (isBucketCard ? bucketSvg : folderSvg) :
-                                                   (isPdfFile ? "" : fileSvg);
+                                                   (isZipFile ? zipFolderSvg : (isPdfFile ? "" : fileSvg));
     const icon = card.querySelector("svg");
-    if (item.folder_color && (item.item_type === "folder" || (item.item_type === "file" && !isPdfFile))) icon.style.color = item.folder_color;
+    if (isZipFile && icon) icon.style.color = "#e3b51b";
+    else if (item.folder_color && (item.item_type === "folder" || (item.item_type === "file" && !isPdfFile)) && icon) icon.style.color = item.folder_color;
     if (isPdfFile) {
       card.classList.add("pdf-file-card");
       const thumbnail = document.createElement("div");
