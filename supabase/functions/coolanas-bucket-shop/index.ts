@@ -202,14 +202,25 @@ Deno.serve(async (req: Request) => {
           : (row.owner_username || "Coolanas user");
         let ownerAvatarUrl: string | null = null;
         if (ownerProfile?.id && ownerUsername !== "Coolanas user") {
-          const ownerPrefix = "userdata/" + encodeURIComponent(ownerUsername) + "_" + ownerProfile.id;
-          for (const extension of ["gif", "png"]) {
-            try {
-              const avatarKey = ownerPrefix + "/assets/settings/profile-picture." + extension;
-              await s3.send(new HeadObjectCommand({Bucket: b2Bucket, Key: avatarKey}));
-              ownerAvatarUrl = await getSignedUrl(s3, new GetObjectCommand({Bucket: b2Bucket, Key: avatarKey}), {expiresIn: 900});
-              break;
-            } catch { /* Fall back to the account's Google avatar. */ }
+          // Usernames can change, but account storage prefixes are deliberately
+          // immutable. Resolve the real prefix through the same RPC used by
+          // the account's profile-picture settings instead of reconstructing
+          // it from the current username.
+          const initialPrefix = "userdata/" + encodeURIComponent(ownerUsername) + "_" + ownerProfile.id;
+          const {data: stableOwnerPrefix, error: prefixError} = await admin.rpc(
+            "coolanas_get_storage_prefix",
+            {p_initial_prefix: initialPrefix},
+          );
+          if (prefixError) console.warn("Mart profile storage prefix lookup failed:", prefixError);
+          if (typeof stableOwnerPrefix === "string" && stableOwnerPrefix.startsWith("userdata/")) {
+            for (const extension of ["gif", "png"]) {
+              try {
+                const avatarKey = stableOwnerPrefix.replace(/\/$/, "") + "/assets/settings/profile-picture." + extension;
+                await s3.send(new HeadObjectCommand({Bucket: b2Bucket, Key: avatarKey}));
+                ownerAvatarUrl = await getSignedUrl(s3, new GetObjectCommand({Bucket: b2Bucket, Key: avatarKey}), {expiresIn: 900});
+                break;
+              } catch { /* Try the next supported image format. */ }
+            }
           }
         }
 
