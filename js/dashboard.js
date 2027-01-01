@@ -448,6 +448,8 @@ function setupStudyStopwatch() {
   const localOnlyStopwatchKey = "coolanas-study-local-only-stopwatch-v1:" + activeAccountId;
   let localOnlyStopwatch = localStorage.getItem(localOnlyStopwatchKey) === "1";
   let state = {elapsed: 0, startedAt: null, version: 0};
+  const focusSettingKey = "coolanas-focus-mode-v1:" + activeAccountId;
+  let focusEnabled = localStorage.getItem(focusSettingKey) === "1";
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
     if (saved && typeof saved.elapsed === "number") {
@@ -1025,17 +1027,19 @@ function setupStudyStopwatch() {
       statusHint.classList.remove("visible");
     }
     const wasFocusMode = timeEl.dataset.focusMode === "true";
-    // Fullscreen is a browser presentation state, not an active timer state.
-    // Keep the dashboard visible after Reset even while the browser remains fullscreen.
-    const isFocusMode = running || paused;
+    // Focus is an explicit preference. The timer enters its distraction-free
+    // view only when that preference is on and a session is active or paused.
+    const isFocusMode = focusEnabled && (running || paused);
     document.body.classList.toggle("timer-running", running);
     document.body.classList.toggle("timer-paused", paused);
     document.body.classList.toggle("timer-idle", !running && !paused);
     document.body.classList.toggle("timer-focus", isFocusMode);
     if (isFocusMode && !wasFocusMode) {
-      timeEl.classList.remove("timer-inflate");
+      timeEl.classList.remove("timer-start-fade");
       void timeEl.offsetWidth;
-      timeEl.classList.add("timer-inflate");
+      timeEl.classList.add("timer-start-fade");
+    } else if (!isFocusMode && wasFocusMode) {
+      exitStopwatchFullscreen();
     }
     timeEl.dataset.focusMode = String(isFocusMode);
     const label = running ? "Pause" : (state.elapsed > 0 ? "Resume" : "Start");
@@ -1063,7 +1067,14 @@ function setupStudyStopwatch() {
       persistAnalyticsCheckpoint(0);
     }
     state.startedAt=nextStartedAt;
-    state.version = Math.max(0, Number(row.version) || 0);
+    const incomingVersion = Math.max(0, Number(row.version) || 0);
+    // A newer server version (often changed from another device) supersedes
+    // any request left pending while this tab was suspended in the background.
+    if (stopwatchActionPending && incomingVersion > state.version) {
+      stopwatchActionRevision++;
+      stopwatchActionPending = false;
+    }
+    state.version = incomingVersion;
     save();
     render();
   }
@@ -1175,6 +1186,7 @@ function setupStudyStopwatch() {
       const hint = document.getElementById("subject-selection-hint");
       if (hint) hint.classList.remove("visible");
     } catch (error) {
+      if (revision !== stopwatchActionRevision) return;
       console.warn("Shared stopwatch unavailable; preserving this action locally:", error);
       markDashboardOffline();
       sharedStopwatchCloudReady = false;
@@ -1195,12 +1207,20 @@ function setupStudyStopwatch() {
       const hint = document.getElementById("subject-selection-hint");
       if (hint) hint.classList.remove("visible");
     } finally {
-      stopwatchActionPending = false;
-      render();
+      if (revision === stopwatchActionRevision) {
+        stopwatchActionPending = false;
+        render();
+      }
     }
   }
   // The timer digits are the sole start/pause/resume control.
   function enterStopwatchFullscreen() {
+    // The orientation lock must be requested during the user's tap gesture.
+    if (screen.orientation?.lock) {
+      const orientationRequest = screen.orientation.lock("landscape");
+      if (orientationRequest?.catch)
+        orientationRequest.catch(error => console.warn("Landscape orientation lock unavailable:", error));
+    }
     if (document.fullscreenElement) return;
     const root = document.documentElement;
     if (root.requestFullscreen) {
@@ -1213,10 +1233,70 @@ function setupStudyStopwatch() {
       const request = document.exitFullscreen();
       if (request?.catch) request.catch(error => console.warn("Could not exit fullscreen:", error));
     }
+    try { screen.orientation?.unlock?.(); } catch {}
   }
+  async function requestDeviceMotionPermission() {
+    const motion = window.DeviceMotionEvent;
+    if (typeof motion?.requestPermission !== "function") return;
+    try {
+      const permission = await motion.requestPermission();
+      if (permission !== "granted")
+        console.warn("Motion permission was not granted; shake-to-reset is unavailable.");
+    } catch (error) {
+      console.warn("Motion permission request failed:", error);
+    }
+  }
+  const focusToggle = document.getElementById("profile-focus-toggle");
+  const focusStateLabel = document.getElementById("profile-focus-state");
+  function updateFocusToggle() {
+    if (!focusToggle) return;
+    focusToggle.setAttribute("aria-pressed", String(focusEnabled));
+    if (focusStateLabel) focusStateLabel.textContent = focusEnabled ? "On" : "Off";
+  }
+  updateFocusToggle();
+  focusToggle?.addEventListener("click", () => {
+    focusEnabled = !focusEnabled;
+    try { localStorage.setItem(focusSettingKey, focusEnabled ? "1" : "0"); } catch {}
+    updateFocusToggle();
+    if (focusEnabled && (state.startedAt || state.elapsed > 0)) {
+      enterStopwatchFullscreen();
+      void requestDeviceMotionPermission();
+    } else if (!focusEnabled) {
+      exitStopwatchFullscreen();
+    }
+    render();
+  });
+  let lastFocusShakeAt = 0;
+  let lastMotionSample = null;
+  window.addEventListener("devicemotion", event => {
+    if (!focusEnabled || document.hidden || (!state.startedAt && state.elapsed <= 0)) return;
+    const sample = event.acceleration || event.accelerationIncludingGravity;
+    if (!sample) return;
+    const current = {x: Number(sample.x) || 0, y: Number(sample.y) || 0, z: Number(sample.z) || 0};
+    const magnitude = Math.hypot(current.x, current.y, current.z);
+    const delta = lastMotionSample
+      ? Math.hypot(current.x - lastMotionSample.x, current.y - lastMotionSample.y, current.z - lastMotionSample.z)
+      : 0;
+    lastMotionSample = current;
+    const threshold = event.acceleration ? 16 : 24;
+    if ((magnitude > threshold || delta > 14) && Date.now() - lastFocusShakeAt > 1400) {
+      lastFocusShakeAt = Date.now();
+      void accountStopwatchAction("reset");
+    }
+  }, {passive: true});
+  function animateTimerActivation() {
+    timeEl.classList.remove("timer-start-fade");
+    void timeEl.offsetWidth;
+    timeEl.classList.add("timer-start-fade");
+  }
+  timeEl.addEventListener("animationend", event => {
+    if (event.target === timeEl && event.animationName === "stopwatch-focus-arrive")
+      timeEl.classList.remove("timer-start-fade");
+  });
   async function activateStopwatch() {
     if (stopwatchActionPending) return;
     if (state.startedAt) {
+      animateTimerActivation();
       await accountStopwatchAction("pause");
       return;
     }
@@ -1231,9 +1311,13 @@ function setupStudyStopwatch() {
       }
       return;
     }
-    // Request fullscreen directly inside the timer click gesture, before any
-    // asynchronous Supabase work can consume the browser's user activation.
-    enterStopwatchFullscreen();
+    // Request fullscreen and orientation directly in the timer click gesture.
+    // Focus is opt-in, so normal timer use does not force a landscape screen.
+    animateTimerActivation();
+    if (focusEnabled) {
+      enterStopwatchFullscreen();
+      void requestDeviceMotionPermission();
+    }
     await accountStopwatchAction("start");
   }
   timeEl.setAttribute("tabindex", "0");
@@ -1253,7 +1337,6 @@ function setupStudyStopwatch() {
     }
   });
   resetButton.addEventListener("click", () => {
-    // Reset the elapsed time but keep the current fullscreen focus session open.
     void accountStopwatchAction("reset");
   });
   const initialStopwatchLoad = loadStopwatch().then(cloudReachable => {
@@ -1306,13 +1389,40 @@ function setupStudyStopwatch() {
   setInterval(() => {
     if (canSyncDashboard()) void flushPendingAnalytics();
   }, 30000);
+  let resumeSyncPending = false;
+  async function refreshStopwatchAfterResume() {
+    if (document.hidden || !navigator.onLine || localOnlyStopwatch || resumeSyncPending) return;
+    resumeSyncPending = true;
+    // A tab can be frozen during an RPC. Invalidate its stale local lock and
+    // reconcile against the server before accepting the next tap.
+    if (stopwatchActionPending) {
+      stopwatchActionRevision++;
+      stopwatchActionPending = false;
+      render();
+    }
+    dashboardOfflineFallback = false;
+    try {
+      const cloudReachable = await loadStopwatch();
+      if (cloudReachable) {
+        supabase.realtime.connect();
+        subscribeStopwatchRealtime();
+        subscribeDashboardDataRealtime();
+      }
+    } catch (error) {
+      console.warn("Stopwatch refresh after app resume failed:", error);
+    } finally {
+      resumeSyncPending = false;
+    }
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) checkpointAndSync({keepalive:true});
     else {
       void flushPendingAnalytics();
       void bootstrapCloudAnalytics();
+      void refreshStopwatchAfterResume();
     }
   });
+  window.addEventListener("pageshow", () => void refreshStopwatchAfterResume());
   window.addEventListener("pagehide", () => checkpointAndSync({keepalive:true}));
   window.addEventListener("offline", () => {
     sharedStopwatchCloudReady = false;
@@ -2000,7 +2110,8 @@ async function initialiseProfile(session) {
   const displayName =
       meta.username || meta.full_name || meta.name || meta.user_name || session.user.email || "Account";
   document.getElementById("profile-name").textContent = displayName;
-  document.getElementById("profile-email").textContent = session.user.email?.endsWith("@auth.coolanas.com") ? "Coolanas account" : (session.user.email || "");
+  // Never expose the internal auth email or user identifier in the account drawer.
+  document.getElementById("profile-email").textContent = "";
   await loadTasks();
   avatarFallback.textContent = String(displayName).trim().charAt(0).toUpperCase() || "?";
   drawerAvatarFallback.textContent = avatarFallback.textContent;
