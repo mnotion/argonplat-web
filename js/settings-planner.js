@@ -444,14 +444,33 @@ async function savePlannerDraftsToCloud(){
  try{
   const {data:{session:currentSession},error:authError}=await supabase.auth.getSession();
   if(authError||!currentSession?.access_token)throw new Error(authError?.message||"Your session expired. Sign in again.");
-  const response=await fetch(SUPABASE_URL+"/functions/v1/coolanas-files-b2",{
-   method:"POST",
-   headers:{Authorization:"Bearer "+currentSession.access_token,apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json"},
-   body:JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}}),
-   signal:plannerSaveController.signal
-  });
-  let result={};try{result=await response.json();}catch{}
-  if(!response.ok||result?.error)throw new Error(result?.error||"The planner could not be saved ("+response.status+").");
+  const saveBody=JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}});
+  let response=null,result={},lastSaveError=null;
+  // Retry temporary account-lock contention without changing the request IDs.
+  // This makes retries safe if the server committed but the response was lost.
+  for(let attempt=0;attempt<6;attempt++){
+   try{
+    response=await fetch(SUPABASE_URL+"/functions/v1/coolanas-files-b2",{
+     method:"POST",
+     headers:{Authorization:"Bearer "+currentSession.access_token,apikey:SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json"},
+     body:saveBody,signal:plannerSaveController.signal
+    });
+    result={};try{result=await response.json();}catch{}
+    if(response.ok&&!result?.error)break;
+    const transient=response.status===503||response.status===429||response.status>=500;
+    lastSaveError=new Error(result?.error||"The planner could not be saved ("+response.status+").");
+    if(!transient||attempt===5)throw lastSaveError;
+   }catch(error){
+    if(error?.name==="AbortError")throw error;
+    lastSaveError=error;
+    if(attempt===5)throw error;
+   }
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(resolve,Math.min(8000,1000*Math.pow(2,attempt)));
+    plannerSaveController.signal.addEventListener("abort",()=>{clearTimeout(timer);reject(new DOMException("Aborted","AbortError"));},{once:true});
+   });
+  }
+  if(!response?.ok||result?.error)throw lastSaveError||new Error("The planner could not be saved.");
   if(Array.isArray(result.dailyPlanVersions))dailyPlanVersions=result.dailyPlanVersions;
   if(Array.isArray(result.weeklyPlanVersions))weeklyPlanVersions=result.weeklyPlanVersions;
   const savedWeekly=changes.find(change=>change.type==="weekly");
