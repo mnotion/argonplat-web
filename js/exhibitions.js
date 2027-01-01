@@ -1933,6 +1933,28 @@ function openCardSettings(item) {
   colorSection.hidden = false;
   const colorHeading = colorSection.querySelector(".settings-section-title");
   if (colorHeading) colorHeading.textContent = item.item_type === "folder" ? "Folder colour" : "File colour";
+  const settingsFooter = settingsOverlay.querySelector(".settings-footer");
+  let deleteBucketButton = settingsOverlay.querySelector("#card-settings-delete-bucket");
+  const isOwnedBucket = exhibitionRecords.some(entry => entry.id === item.id);
+  if (settingsFooter && isOwnedBucket) {
+    if (!deleteBucketButton) {
+      deleteBucketButton = document.createElement("button");
+      deleteBucketButton.type = "button";
+      deleteBucketButton.id = "card-settings-delete-bucket";
+      deleteBucketButton.className = "confirm-button danger";
+      deleteBucketButton.textContent = "Delete bucket";
+      deleteBucketButton.addEventListener("click", () => {
+        if (!activeSettingsItem) return;
+        const target = activeSettingsItem;
+        closeCardSettings();
+        void deleteContextItem(target);
+      });
+      settingsFooter.insertBefore(deleteBucketButton, settingsFooter.firstChild);
+    }
+    deleteBucketButton.hidden = false;
+  } else if (deleteBucketButton) {
+    deleteBucketButton.hidden = true;
+  }
   settingsOverlay.hidden = false;
   settingsOverlay.classList.remove("is-closing");
   settingsOverlay.classList.add("is-opening");
