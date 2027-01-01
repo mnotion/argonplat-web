@@ -444,11 +444,14 @@ async function savePlannerDraftsToCloud(){
  try{
   const {data:{session:currentSession},error:authError}=await supabase.auth.getSession();
   if(authError||!currentSession?.access_token)throw new Error(authError?.message||"Your session expired. Sign in again.");
-  const saveBody=JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}});
   let response=null,result={},lastSaveError=null;
-  // Retry temporary account-lock contention without changing the request IDs.
-  // This makes retries safe if the server committed but the response was lost.
+  // Keep the same change IDs across retries, but move the effective time
+  // forward so a temporary sync-lock wait cannot make the save retroactive.
   for(let attempt=0;attempt<6;attempt++){
+   for(const change of changes){
+    if(change.type==="weekly"||change.dateKey===dateKey(new Date()))change.effectiveAt=new Date(Date.now()+5000).toISOString();
+   }
+   const saveBody=JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}});
    try{
     response=await fetch(SUPABASE_URL+"/functions/v1/coolanas-files-b2",{
      method:"POST",
