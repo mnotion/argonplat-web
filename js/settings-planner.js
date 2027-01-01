@@ -104,7 +104,7 @@ function effectiveDailyTimestamp(){
  const today=localMidnight(new Date()),selected=localMidnight(selectedDate);
  return selected>today?selected:new Date(nextMinute().getTime());
 }
-function effectiveWeeklyTimestamp(){return nextMinute();}
+function effectiveWeeklyTimestamp(){return new Date(Date.now()-1000);}
 function saveCache(){
  try{
   localStorage.setItem(dailyPlanKey,JSON.stringify(dailyPlan));
@@ -427,7 +427,7 @@ function bind(){
 }
 function dailyEffectiveAtForKey(key){
  const date=dateFromKey(key);
- return key===dateKey(new Date())?nextMinute().toISOString():localMidnight(date).toISOString();
+ return key===dateKey(new Date())?new Date(Date.now()-1000).toISOString():localMidnight(date).toISOString();
 }
 async function savePlannerDraftsToCloud(){
  if(plannerSaving||!hasPlannerDrafts())return;
@@ -449,7 +449,7 @@ async function savePlannerDraftsToCloud(){
   // forward so a temporary sync-lock wait cannot make the save retroactive.
   for(let attempt=0;attempt<6;attempt++){
    for(const change of changes){
-    if(change.type==="weekly"||change.dateKey===dateKey(new Date()))change.effectiveAt=new Date(Date.now()+5000).toISOString();
+    if(change.type==="weekly"||change.dateKey===dateKey(new Date()))change.effectiveAt=new Date(Date.now()-1000).toISOString();
    }
    const saveBody=JSON.stringify({action:"analytics_sync",records:[],snapshot:{planChanges:changes}});
    try{
