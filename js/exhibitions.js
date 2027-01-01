@@ -2717,10 +2717,21 @@ function renderItems() {
       size.className = "exhibition-size";
       size.textContent = formatStorage(exhibition?.sizeBytes || 0);
       meta.append(size);
+      const settings = document.createElement("button");
+      settings.type = "button";
+      settings.className = "share-dot settings-dot";
+      settings.title = "Bucket colour, tag and settings";
+      settings.setAttribute("aria-label", "Settings for bucket " + item.name);
+      settings.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1.1 1.7 1.7 0 0 0-1.5.8l-.1.2-3-1.7.1-.2a1.7 1.7 0 0 0-.1-1.8l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 1.1-1.5 1.7 1.7 0 0 0-.8-1.5l-.2-.1 1.7-3 .2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.5 1.1 1.7 1.7 0 0 0 1.5-.8l.1-.2 3 1.7-.1.2a1.7 1.7 0 0 0 .1 1.8l.1.2v3.4z"/></svg>';
+      settings.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openCardSettings(item);
+      });
       const actions = document.createElement("div");
       actions.className = "bucket-actions";
       actions.setAttribute("aria-label", "Bucket actions");
-      actions.append(download, share);
+      actions.append(settings, download, share);
       details.append(meta, actions);
       card.append(details);
     } else {
