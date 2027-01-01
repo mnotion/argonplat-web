@@ -4987,7 +4987,7 @@ async function openFile(item) {
   }
   const downloadAllowed = !activeSharedBucket || activeSharedBucket.permission !== "view";
   try {
-    if (/\\.zip$/i.test(item.name)) {
+    if (/\.zip$/i.test(item.name)) {
       if (!downloadAllowed) throw new Error("ZIP preview is unavailable for view-only shared files.");
       const result = await filesAction("download", {id:item.id});
       if (!result?.downloadUrl) throw new Error("Could not create a ZIP preview link.");
