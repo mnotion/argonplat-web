@@ -169,12 +169,17 @@ Deno.serve(async (req: Request) => {
         const bucket = bucketById.get(row.bucket_id);
         return Boolean(bucket && bucket.owner_id === row.owner_id && bucket.item_type === "folder");
       });
-      // Resolve current public profile data (user ID, username and Google
-      // avatar) from the directory RPC. The profiles table does not expose
-      // the avatar fields used by Mart.
-      const { data: publicProfiles, error: profilesError } = await admin.rpc("coolanas_public_usernames");
+      // Resolve current username from the profile row. Custom profile
+      // pictures are stored in B2 under the current username + account ID.
+      const ownerIds = [...new Set(visible.map((row: any) => {
+        const rootBucket = bucketById.get(row.bucket_id);
+        return rootBucket?.owner_id ?? row.owner_id;
+      }).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
+      const { data: publicProfiles, error: profilesError } = ownerIds.length
+        ? await admin.from("profiles").select("id,username").in("id", ownerIds)
+        : { data: [], error: null };
       if (profilesError) throw profilesError;
-      const profileById = new Map((Array.isArray(publicProfiles) ? publicProfiles : []).map((profile: any) => [profile.user_id, profile]));
+      const profileById = new Map((publicProfiles ?? []).map((profile: any) => [profile.id, profile]));
       const listings = await Promise.all(visible.map(async (row: any) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
         const passwordProtected = visibility === "private";
@@ -195,11 +200,9 @@ Deno.serve(async (req: Request) => {
         const ownerUsername = typeof ownerProfile?.username === "string" && ownerProfile.username.trim()
           ? ownerProfile.username.trim()
           : (row.owner_username || "Coolanas user");
-        let ownerAvatarUrl: string | null = typeof ownerProfile?.google_avatar === "string"
-          ? ownerProfile.google_avatar
-          : null;
-        if (ownerProfile?.user_id && ownerUsername !== "Coolanas user") {
-          const ownerPrefix = "userdata/" + encodeURIComponent(ownerUsername) + "_" + ownerProfile.user_id;
+        let ownerAvatarUrl: string | null = null;
+        if (ownerProfile?.id && ownerUsername !== "Coolanas user") {
+          const ownerPrefix = "userdata/" + encodeURIComponent(ownerUsername) + "_" + ownerProfile.id;
           for (const extension of ["gif", "png"]) {
             try {
               const avatarKey = ownerPrefix + "/assets/settings/profile-picture." + extension;
