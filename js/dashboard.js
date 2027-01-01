@@ -1459,7 +1459,6 @@ function setupSubjects() {
   const container = document.getElementById("study-subjects");
   const add = document.getElementById("study-subject-add");
   const input = document.getElementById("study-subject-input");
-  const menu = document.getElementById("subject-context-menu");
   const colourRow = document.getElementById("subject-menu-colours");
   const activeLabel = document.getElementById("active-subject-label");
   const hint = document.getElementById("subject-selection-hint");
@@ -1511,6 +1510,9 @@ function setupSubjects() {
   function render() {
     try { localStorage.setItem(subjectsCacheKey, JSON.stringify(subjects)); } catch {}
     container.classList.remove("loading");
+    colourRow.hidden = true;
+    colourRow.replaceChildren();
+    container.appendChild(colourRow);
     container.querySelectorAll(".study-subject").forEach(el => el.remove());
     subjects.forEach((subject, index) => {
       const chip = document.createElement("button");
@@ -1523,7 +1525,7 @@ function setupSubjects() {
       chip.style.color = "#444";
       chip.classList.toggle("selected", selected === index);
       chip.setAttribute("aria-pressed", String(selected === index));
-      chip.title = "Click to select; double-click for options";
+      chip.title = "Tap to select · double-tap to rename · hold for colour";
       container.insertBefore(chip, add);
     });
     const chosen = selected === null ? null : subjects[selected];
@@ -1541,7 +1543,6 @@ function setupSubjects() {
     activeLabel.style.color = "#555";
   }
   function closeMenu() {
-    menu.hidden = true;
     colourRow.hidden = true;
   }
   function beginInlineEdit(index, isNew = false) {
@@ -1553,6 +1554,10 @@ function setupSubjects() {
     add.hidden = true;
     input.hidden = false;
     input.value = isNew ? "" : subjects[index].name;
+    input.classList.add("is-editing");
+    const editingColour = palette[isNew ? 0 : subjects[index].color];
+    input.style.backgroundColor = editingColour;
+    input.style.borderColor = editingColour;
     if (chip)
       chip.parentNode.insertBefore(input, chip);
     else
@@ -1584,33 +1589,33 @@ function setupSubjects() {
       }
     }
     input.hidden = true;
+    input.classList.remove("is-editing");
+    input.style.removeProperty("background-color");
+    input.style.removeProperty("border-color");
     add.hidden = false;
     render();
   }
-  function openMenu(chip) {
+  function openColourPicker(chip) {
     activeIndex = Number(chip.dataset.index);
     closeMenu();
-    menu.hidden = false;
-    const rect = chip.getBoundingClientRect();
-    menu.style.left = Math.max(6, Math.min(rect.left, window.innerWidth - 150)) + "px";
-    menu.style.top = Math.max(6, Math.min(rect.bottom + 5, window.innerHeight - 80)) + "px";
     colourRow.replaceChildren();
     palette.forEach((color, i) => {
       const swatch = document.createElement("button");
       swatch.type = "button";
       swatch.className = "subject-colour";
       swatch.style.background = color;
-      swatch.setAttribute("aria-label", "Colour " + (i + 1));
+      swatch.setAttribute("aria-label", "Set colour " + (i + 1));
       swatch.setAttribute("aria-pressed", String(subjects[activeIndex].color === i));
       swatch.addEventListener("click", () => {
         subjects[activeIndex].color = i;
         if (selected === activeIndex) document.body.style.setProperty("--subject-colour", color);
         persist();
         render();
-        closeMenu();
       });
       colourRow.appendChild(swatch);
     });
+    chip.insertAdjacentElement("afterend", colourRow);
+    colourRow.hidden = false;
   }
   add.addEventListener("click", () => beginInlineEdit(-1, true));
   input.addEventListener("keydown", event => {
@@ -1650,28 +1655,19 @@ function setupSubjects() {
   });
   container.addEventListener("dblclick", event => {
     const chip = event.target.closest(".study-subject");
-    if (chip) openMenu(chip);
+    if (chip) beginInlineEdit(Number(chip.dataset.index));
   });
-  menu.addEventListener("click", event => {
-    const action = event.target.closest("button")?.dataset.action;
-    if (action === "rename") beginInlineEdit(activeIndex);
-    if (action === "colour") colourRow.hidden = !colourRow.hidden;
-    if (action === "delete") {
-      subjects.splice(activeIndex, 1);
-      if (selected === activeIndex) {
-        selected = null;
-        localStorage.removeItem(activeSubjectKey);
-      } else if (selected !== null && selected > activeIndex) {
-        selected--;
-        localStorage.setItem(activeSubjectKey, subjects[selected]?.name || "");
-      }
-      persist();
-      render();
-      closeMenu();
-    }
+  // Long-pressing a subject opens a colour strip in the subject row itself;
+  // there is no floating menu or modal to cover the timer.
+  container.addEventListener("contextmenu", event => {
+    const chip = event.target.closest(".study-subject");
+    if (!chip) return;
+    event.preventDefault();
+    openColourPicker(chip);
   });
   document.addEventListener("pointerdown", event => {
-    if (!menu.hidden && !menu.contains(event.target)) closeMenu();
+    if (!colourRow.hidden && !colourRow.contains(event.target) &&
+        !event.target.closest(".study-subject")) closeMenu();
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeMenu();
