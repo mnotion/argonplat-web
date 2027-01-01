@@ -4861,6 +4861,112 @@ async function reorderBefore(ids, targetId) {
     alert(error.message);
   }
 }
+let activeZipArchive = null;
+let activeZipObjectUrl = null;
+let activeZipItem = null;
+let activeZipPath = "";
+
+function clearZipObjectUrl() {
+  if (activeZipObjectUrl) URL.revokeObjectURL(activeZipObjectUrl);
+  activeZipObjectUrl = null;
+}
+function renderZipContents(path = "") {
+  if (!activeZipArchive) return;
+  activeZipPath = path;
+  clearZipObjectUrl();
+  viewerContent.replaceChildren();
+  const shell = document.createElement("div");
+  shell.className = "zip-browser";
+  shell.style.cssText = "width:100%;height:100%;min-height:320px;display:flex;flex-direction:column;gap:12px;";
+  const header = document.createElement("div");
+  header.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border-color,#ddd);";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.textContent = "← Back";
+  back.disabled = !path;
+  back.style.cssText = "border:1px solid #ddd;border-radius:9px;padding:7px 12px;background:var(--card-bg,#fff);color:inherit;cursor:pointer;";
+  back.addEventListener("click", () => renderZipContents(path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : ""));
+  const crumb = document.createElement("strong");
+  crumb.textContent = (activeZipItem?.name || "Archive") + (path ? " / " + path : "");
+  crumb.style.cssText = "min-width:0;overflow-wrap:anywhere;";
+  header.append(back,crumb);
+  const list = document.createElement("div");
+  list.style.cssText = "display:flex;flex-direction:column;gap:5px;overflow:auto;min-height:0;";
+  const entries = new Map();
+  const prefix = path ? path.replace(/\/$/,"") + "/" : "";
+  Object.values(activeZipArchive.files).forEach(entry => {
+    if (entry.name === path || !entry.name.startsWith(prefix)) return;
+    const remainder = entry.name.slice(prefix.length);
+    if (!remainder) return;
+    const slash = remainder.indexOf("/");
+    if (slash >= 0) {
+      const folderName = remainder.slice(0,slash);
+      if (!entries.has(folderName)) entries.set(folderName,{folder:true,name:folderName});
+    } else if (remainder && remainder !== "__MACOSX" && !entry.dir) {
+      entries.set(remainder,{folder:false,name:remainder,entry});
+    }
+  });
+  const sorted = [...entries.values()].sort((a,b) => Number(b.folder)-Number(a.folder) || a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
+  if (!sorted.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "This folder is empty.";
+    empty.style.cssText = "padding:20px;color:var(--muted,#888);text-align:center;";
+    list.append(empty);
+  }
+  for (const item of sorted) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.style.cssText = "display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 13px;border:1px solid var(--border-color,#e5e5e5);border-radius:10px;background:var(--card-bg,#fff);color:inherit;cursor:pointer;";
+    const glyph = document.createElement("span");
+    glyph.textContent = item.folder ? "📁" : (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name) ? "▧" : /\.pdf$/i.test(item.name) ? "PDF" : "▤");
+    glyph.style.cssText = "width:30px;text-align:center;color:" + (item.folder ? "#d9ad00" : "var(--muted,#777)") + ";font-weight:700;";
+    const name = document.createElement("span");
+    name.textContent = item.name;
+    name.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere;";
+    const detail = document.createElement("span");
+    detail.textContent = item.folder ? "Folder" : formatStorage(item.entry?._data?.uncompressedSize || 0);
+    detail.style.cssText = "font-size:12px;color:var(--muted,#888);white-space:nowrap;";
+    row.append(glyph,name,detail);
+    row.addEventListener("click", async () => {
+      if (item.folder) {
+        renderZipContents(prefix + item.name);
+        return;
+      }
+      const blob = await item.entry.async("blob");
+      clearZipObjectUrl();
+      activeZipObjectUrl = URL.createObjectURL(blob);
+      viewerContent.replaceChildren();
+      const previewable = /\.(png|jpe?g|gif|webp|avif|svg|bmp|pdf|txt|md|csv|json)$/i.test(item.name);
+      if (previewable) {
+        if (/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(item.name)) {
+          const img = document.createElement("img"); img.alt = item.name; img.src = activeZipObjectUrl; viewerContent.append(img);
+        } else if (/\.(txt|md|csv|json)$/i.test(item.name)) {
+          const pre = document.createElement("pre"); pre.textContent = await blob.text(); pre.style.cssText = "white-space:pre-wrap;overflow:auto;text-align:left;width:100%;"; viewerContent.append(pre);
+        } else {
+          const frame = document.createElement("iframe"); frame.title = item.name; frame.src = activeZipObjectUrl; viewerContent.append(frame);
+        }
+      } else {
+        const note = document.createElement("p"); note.textContent = "Preview is not available for this file type."; viewerContent.append(note);
+      }
+      const actions = document.createElement("div");
+      actions.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:center;padding:10px;";
+      const download = document.createElement("a");
+      download.href = activeZipObjectUrl;
+      download.download = item.name.split("/").pop();
+      download.textContent = "Download this file";
+      download.style.cssText = "display:inline-block;padding:9px 14px;border-radius:9px;background:#2563eb;color:#fff;text-decoration:none;";
+      const returnButton = document.createElement("button");
+      returnButton.type = "button"; returnButton.textContent = "Back to archive";
+      returnButton.style.cssText = "padding:9px 14px;border:1px solid #ddd;border-radius:9px;background:var(--card-bg,#fff);color:inherit;cursor:pointer;";
+      returnButton.addEventListener("click", () => renderZipContents(path));
+      actions.append(download,returnButton);
+      viewerContent.append(actions);
+    });
+    list.append(row);
+  }
+  shell.append(header,list);
+  viewerContent.append(shell);
+}
 async function openFile(item) {
   viewer.hidden = false;
   viewerTitle.textContent = item.name;
@@ -4881,6 +4987,19 @@ async function openFile(item) {
   }
   const downloadAllowed = !activeSharedBucket || activeSharedBucket.permission !== "view";
   try {
+    if (/\\.zip$/i.test(item.name)) {
+      if (!downloadAllowed) throw new Error("ZIP preview is unavailable for view-only shared files.");
+      const result = await filesAction("download", {id:item.id});
+      if (!result?.downloadUrl) throw new Error("Could not create a ZIP preview link.");
+      const response = await fetch(result.downloadUrl);
+      if (!response.ok) throw new Error("Could not load ZIP archive (" + response.status + ").");
+      const imported = await import("https://esm.sh/jszip@3.10.1");
+      const ZipConstructor = imported.default || imported;
+      activeZipArchive = await ZipConstructor.loadAsync(await response.blob());
+      activeZipItem = item;
+      renderZipContents("");
+      return;
+    }
     // Keep file bytes on Backblaze. Fetching a signed URL as a Blob requires
     // B2 CORS to be configured for every browser origin; rendering the signed
     // inline URL directly avoids that cross-origin fetch entirely.
@@ -4918,6 +5037,10 @@ async function openFile(item) {
 }
 function closeViewer() {
   viewer.hidden = true;
+  clearZipObjectUrl();
+  activeZipArchive = null;
+  activeZipItem = null;
+  activeZipPath = "";
   viewerContent.replaceChildren();
   const viewerDownload = document.getElementById("viewer-download");
   viewerDownload.hidden = true;
