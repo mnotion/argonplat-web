@@ -34,7 +34,7 @@ function readJSON(key,fallback){try{const value=JSON.parse(localStorage.getItem(
 const dateKey=date=>date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 const dateFromKey=key=>{const [y,m,d]=key.split("-").map(Number);return new Date(y,m-1,d);};
 const localMidnight=date=>{const d=new Date(date);d.setHours(0,0,0,0);return d;};
-const nextMinute=()=>new Date(Math.ceil((Date.now()+10000)/60000)*60000);
+const nextMinute=()=>new Date(Date.now()+5000);
 let dailyPlanVersions=[],weeklyPlanVersions=[],dailyPlan=defaultDaily(),weeklyPlan=defaultWeekly();
 let dailyPreview=null,weeklyPreview=null,planSaveQueue=Promise.resolve();
 let dailyHours={},dailyMinutes={},dailyTotals={},dailyCongruencySnapshots={},dailyConsistencySnapshots={};
