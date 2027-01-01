@@ -169,8 +169,19 @@ Deno.serve(async (req: Request) => {
         const bucket = bucketById.get(row.bucket_id);
         return Boolean(bucket && bucket.owner_id === row.owner_id && bucket.item_type === "folder");
       });
-      const { data: publicProfiles } = await admin.rpc("coolanas_public_usernames");
-      const profileById = new Map((Array.isArray(publicProfiles) ? publicProfiles : []).map((profile: any) => [profile.user_id, profile]));
+      // Read current profile rows directly. The older public-username RPC
+      // returns usernames only (no user IDs), so it cannot reliably map a
+      // publication back to its owner and falls back to the stale username
+      // copied into the publication row.
+      const ownerIds = [...new Set(visible.map((row: any) => {
+        const rootBucket = bucketById.get(row.bucket_id);
+        return rootBucket?.owner_id ?? row.owner_id;
+      }).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
+      const { data: publicProfiles, error: profilesError } = ownerIds.length
+        ? await admin.from("profiles").select("id,username,google_avatar").in("id", ownerIds)
+        : { data: [], error: null };
+      if (profilesError) throw profilesError;
+      const profileById = new Map((publicProfiles ?? []).map((profile: any) => [profile.id, profile]));
       const listings = await Promise.all(visible.map(async (row: any) => {
         const visibility = row.metadata?.visibility ?? row.metadata?.config?.visibility ?? "public";
         const passwordProtected = visibility === "private";
