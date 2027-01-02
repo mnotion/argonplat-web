@@ -8,18 +8,19 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
+  GetBucketCorsCommand,
+  PutBucketCorsCommand,
   S3Client,
 } from "npm:@aws-sdk/client-s3@3.1164.0";
 import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.1164.0";
 
-const cors = {
-  "Access-Control-Allow-Origin": "https://coolanas.com",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
+
+const allowedOrigins = new Set([
+  "https://argonplat.com",
+  "https://coolanas.com",
+]);
+const { "Access-Control-Allow-Origin": _wildcardOrigin, ...baseCorsHeaders } = supabaseCorsHeaders;
 
 function cleanName(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -38,14 +39,35 @@ function validUsername(value: unknown): value is string {
   if(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u20E3]/u.test(value)) return false;
   return true;
 }
+async function usernameAuthEmail(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return "u-" + hex + "@auth.coolanas.com";
+}
 function copySource(bucket: string, key: string) {
   return "/" + bucket + "/" + key.split("/").map(encodeURIComponent).join("/");
 }
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response(JSON.stringify({ error: "Origin not allowed." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", "Vary": "Origin" },
+    });
+  }
+  const cors = {
+    ...baseCorsHeaders,
+    ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  const json = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (origin && origin !== "https://coolanas.com") return json(403, { error: "Origin not allowed." });
   if (req.method !== "POST") return json(405, { error: "POST required." });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -78,9 +100,28 @@ Deno.serve(async (req) => {
 
   const { data: profile, error: profileError } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
   if (profileError) return json(500, { error: "Could not load your account profile." });
-  const username = profile?.username;
-  if (!validUsername(username)) return json(409, { error: "Choose a valid username before using files." });
-  const prefix = "userdata/" + encodeURIComponent(username) + "_" + user.id;
+  // New OAuth accounts do not have a public username until onboarding is
+  // completed. Give them a private, immutable user-id prefix so dashboard
+  // bootstrap actions (settings, analytics, tasks, mail) can run without
+  // failing with 409. username_update migrates this provisional prefix once
+  // the user chooses their public username.
+  const username = validUsername(profile?.username) ? profile.username : null;
+  const initialStoragePrefix = username
+    ? "userdata/" + encodeURIComponent(username) + "_" + user.id
+    : "userdata/" + user.id;
+  const { data: stableStoragePrefix, error: storagePrefixError } = await supabase.rpc(
+    "coolanas_get_storage_prefix",
+    { p_initial_prefix: initialStoragePrefix },
+  );
+  if (storagePrefixError || typeof stableStoragePrefix !== "string") {
+    return new Response(JSON.stringify({ error: "Could not resolve your account storage location." }), {
+      status: 500,
+      headers: { ...baseCorsHeaders, ...(origin ? { "Access-Control-Allow-Origin": origin } : {}), "Content-Type": "application/json" },
+    });
+  }
+  // Storage paths remain stable when a public username changes. This avoids
+  // copying every stored object (which can exceed Backblaze download caps).
+  const prefix = stableStoragePrefix;
   const legacyMeta = user.user_metadata ?? {};
   const legacyCandidate = [legacyMeta.username, legacyMeta.user_name, legacyMeta.full_name, legacyMeta.name, typeof user.email === "string" ? user.email.split("@")[0] : ""]
     .find((value) => typeof value === "string" && value.trim()) as string | undefined;
@@ -97,20 +138,25 @@ Deno.serve(async (req) => {
   const belongsToUserPath = (key: unknown) =>
     typeof key === "string" && (key.startsWith(prefix + "/") || key.startsWith(legacyNamedPrefix + "/") || key.startsWith(legacyUserPrefix));
 
+  let actionForLog = "request";
   try {
     const body = await req.json();
     const action = body?.action;
+    actionForLog = typeof action === "string" ? action : "unknown";
     const profilePictureKey = prefix + "/assets/settings/profile-picture.png";
 
     const withAnalyticsWriteLock = async (
-      work: () => Promise<Response>
+      work: () => Promise<Response>, signal?: AbortSignal
     ): Promise<Response> => {
       const lockToken = crypto.randomUUID();
       let acquired = false;
       for (let attempt = 0; attempt < 25; attempt++) {
-        const {data, error} = await supabase.rpc("coolanas_try_analytics_sync_lock", {
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
+        let lockRequest=supabase.rpc("coolanas_try_analytics_sync_lock", {
           p_token: lockToken, p_ttl_seconds: 30
         });
+        if(signal)lockRequest=lockRequest.abortSignal(signal);
+        const {data, error} = await lockRequest;
         if (error) throw error;
         if (data === true) {
           acquired = true;
@@ -133,6 +179,28 @@ Deno.serve(async (req) => {
 
     const isRecord = (value: unknown): value is Record<string, any> =>
       Boolean(value && typeof value === "object" && !Array.isArray(value));
+    const normaliseDailyPlan = (value: unknown) => {
+      if (!isRecord(value) || !Array.isArray(value.values) || value.values.length !== 24) return null;
+      const values = value.values.map((item: unknown) =>
+        Math.max(0,Math.min(60,Math.round((Number(item) || 0) / 5) * 5))
+      );
+      return {
+        version:1,values,locked:value.locked === true,
+        ...(typeof value.updatedAt === "string" ? {updatedAt:value.updatedAt} : {})
+      };
+    };
+    const normaliseWeeklyPlan = (value: unknown) => {
+      if (!isRecord(value) || !Array.isArray(value.sessions) || value.sessions.length !== 7) return null;
+      const sessions = value.sessions.map((item: unknown) =>
+        Math.max(0,Math.min(30,Math.round(Number(item) || 0)))
+      );
+      const axisMax = Math.max(1,Math.min(30,Math.round(Number(value.axisMax) || 5)),...sessions);
+      return {
+        version:2,sessions,axisMax,
+        sessionMinutes:Math.max(1,Math.min(1440,Math.round(Number(value.sessionMinutes)||60))),
+        ...(typeof value.updatedAt === "string" ? {updatedAt:value.updatedAt} : {})
+      };
+    };
     const isB2NotFound = (error: any) =>
       error?.$metadata?.httpStatusCode === 404 ||
       error?.name === "NoSuchKey" || error?.name === "NotFound";
@@ -182,15 +250,84 @@ Deno.serve(async (req) => {
       if (error) throw error;
     };
     const emptyAnalyticsDoc = () => ({
-      version:4,daily:{},dailySubjects:{},dailyHours:{},events:{}
+      version:6,daily:{},dailySubjects:{},dailyHours:{},dailyMinutes:{},dailyTimeZones:{},
+      dailyPlan:null,weeklyPlan:null,dailyPlanVersions:[],weeklyPlanVersions:[],
+      dailyCongruencySnapshots:{},dailyConsistencySnapshots:{},events:{}
+    });
+    const normaliseVersionList = (value: unknown, normalisePlan: (plan: unknown) => any) => {
+      if (!Array.isArray(value)) return [];
+      return value.flatMap((entry: any) => {
+        if (!isRecord(entry) || typeof entry.effectiveAt !== "string" ||
+            !Number.isFinite(Date.parse(entry.effectiveAt)) || typeof entry.timeZone !== "string") return [];
+        let validZone = true;
+        try { new Intl.DateTimeFormat("en-US",{timeZone:entry.timeZone}).format(new Date()); } catch { validZone = false; }
+        const plan = normalisePlan(entry.plan);
+        if (!validZone || !plan) return [];
+        return [{
+          id:typeof entry.id === "string" ? entry.id : crypto.randomUUID(),
+          effectiveAt:new Date(entry.effectiveAt).toISOString(),timeZone:entry.timeZone,plan
+        }];
+      }).sort((a: any,b: any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+    };
+    const normaliseSnapshotMap = (value: unknown) => {
+      if (!isRecord(value)) return {};
+      const result: Record<string,any> = {};
+      for (const [date,entry] of Object.entries(value)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRecord(entry) ||
+            !Number.isFinite(Number(entry.score)) || Number(entry.score)<0 || Number(entry.score)>10000) continue;
+        result[date] = {
+          score:Number(entry.score),
+          recordedAt:typeof entry.recordedAt === "string" ? entry.recordedAt : new Date().toISOString(),
+          ...(Array.isArray(entry.planVersionIds) ? {planVersionIds:entry.planVersionIds.filter((id: unknown)=>typeof id==="string").slice(0,50)} : {})
+        };
+      }
+      return result;
+    };
+    const analyticsHistoryFields = (saved: any) => ({
+      dailyMinutes:saved.dailyMinutes,dailyTimeZones:saved.dailyTimeZones,
+      dailyPlanVersions:saved.dailyPlanVersions,weeklyPlanVersions:saved.weeklyPlanVersions,
+      dailyCongruencySnapshots:saved.dailyCongruencySnapshots,
+      dailyConsistencySnapshots:saved.dailyConsistencySnapshots
     });
     const normaliseAnalyticsDoc = (value: unknown) => {
       const source = isRecord(value) ? value : {};
+      const dailyMinutes: Record<string,any> = {};
+      if (isRecord(source.dailyMinutes)) for (const [date,minutes] of Object.entries(source.dailyMinutes)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRecord(minutes)) continue;
+        dailyMinutes[date] = {};
+        for (const [minute,duration] of Object.entries(minutes)) {
+          if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
+              typeof duration === "number" && Number.isSafeInteger(duration) && duration>0)
+            dailyMinutes[date][minute] = duration;
+        }
+      }
+      const dailyTimeZones: Record<string,string> = {};
+      if (isRecord(source.dailyTimeZones)) for (const [date,zone] of Object.entries(source.dailyTimeZones)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date) && typeof zone==="string") {
+          try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); dailyTimeZones[date]=zone; } catch {}
+        }
+      }
       return {
-        version:4,
+        version:6,
         daily:isRecord(source.daily) ? source.daily : {},
         dailySubjects:isRecord(source.dailySubjects) ? source.dailySubjects : {},
         dailyHours:isRecord(source.dailyHours) ? source.dailyHours : {},
+        dailyMinutes,dailyTimeZones,
+        dailyPlan:normaliseDailyPlan(source.dailyPlan),
+        weeklyPlan:normaliseWeeklyPlan(source.weeklyPlan),
+        dailyPlanVersions:(()=>{
+          const versions=normaliseVersionList(source.dailyPlanVersions,normaliseDailyPlan);
+          const legacyPlan=normaliseDailyPlan(source.dailyPlan);
+          if(!versions.length&&legacyPlan){
+            const updated=legacyPlan.updatedAt&&Number.isFinite(Date.parse(legacyPlan.updatedAt))
+              ?new Date(legacyPlan.updatedAt).toISOString():"1970-01-01T00:00:00.000Z";
+            return [{id:"00000000-0000-4000-8000-000000000001",effectiveAt:updated,timeZone:"UTC",plan:legacyPlan}];
+          }
+          return versions;
+        })(),
+        weeklyPlanVersions:normaliseVersionList(source.weeklyPlanVersions,normaliseWeeklyPlan),
+        dailyCongruencySnapshots:normaliseSnapshotMap(source.dailyCongruencySnapshots),
+        dailyConsistencySnapshots:normaliseSnapshotMap(source.dailyConsistencySnapshots),
         events:isRecord(source.events) ? source.events : {},
         ...(typeof source.updatedAt === "string" ? {updatedAt:source.updatedAt} : {})
       };
@@ -218,20 +355,40 @@ Deno.serve(async (req) => {
             current.dailyHours[date][hour] = Math.max(0,Number(current.dailyHours[date][hour]) || 0,value);
         }
       }
-      for (const [eventId,value] of Object.entries(legacy.events)) {
-        if (value === true) current.events[eventId] = true;
+      for (const [date,minutes] of Object.entries(legacy.dailyMinutes)) {
+        if (!isRecord(minutes)) continue;
+        if (!isRecord(current.dailyMinutes[date])) current.dailyMinutes[date] = {};
+        for (const [minute,value] of Object.entries(minutes))
+          current.dailyMinutes[date][minute] = Math.max(0,Number(current.dailyMinutes[date][minute])||0,Number(value)||0);
       }
+      for (const [date,zone] of Object.entries(legacy.dailyTimeZones))
+        if (!current.dailyTimeZones[date] && typeof zone==="string") current.dailyTimeZones[date]=zone;
+      for (const field of ["dailyCongruencySnapshots","dailyConsistencySnapshots"] as const)
+        for (const [date,entry] of Object.entries(legacy[field]))
+          if (!current[field][date]) current[field][date]=entry;
+      for (const field of ["dailyPlanVersions","weeklyPlanVersions"] as const) {
+        const seen=new Set(current[field].map((entry:any)=>entry.id));
+        for (const entry of legacy[field]) if (!seen.has(entry.id)) current[field].push(entry);
+        current[field].sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+      }
+      for (const [eventId,value] of Object.entries(legacy.events)) {
+        if (value === true || isRecord(value)) current.events[eventId] = value;
+      }
+      if (!current.dailyPlan && legacy.dailyPlan) current.dailyPlan = legacy.dailyPlan;
+      if (!current.weeklyPlan && legacy.weeklyPlan) current.weeklyPlan = legacy.weeklyPlan;
       return current;
     };
     const saveAnalyticsState = async (
       analytics: Record<string, unknown>, migrated: boolean, checkedAt: string,
-      mirrorPending = false
+      mirrorPending = false, signal?: AbortSignal
     ) => {
-      const {error} = await supabase.from("coolanas_dashboard_data").upsert({
+      let request = supabase.from("coolanas_dashboard_data").upsert({
         user_id:userId,analytics_json:analytics,analytics_b2_migrated:migrated,
         analytics_b2_checked_at:checkedAt,analytics_b2_mirror_pending:mirrorPending,
         updated_at:new Date().toISOString()
       },{onConflict:"user_id"});
+      if(signal)request=request.abortSignal(signal);
+      const {error} = await request;
       if (error) throw error;
     };
     const mergeLegacySnapshot = (
@@ -262,6 +419,31 @@ Deno.serve(async (req) => {
             current.dailyHours[date][hour] = Math.max(0,Number(current.dailyHours[date][hour]) || 0,value);
         }
       }
+      for (const [date,minutes] of Object.entries(isRecord(snapshot.dailyMinutes) ? snapshot.dailyMinutes : {})) {
+        if (!validDate(date) || !isRecord(minutes)) continue;
+        if (!isRecord(current.dailyMinutes[date])) current.dailyMinutes[date] = {};
+        for (const [minute,value] of Object.entries(minutes)) {
+          if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
+              typeof value === "number" && Number.isSafeInteger(value) && value > 0)
+            current.dailyMinutes[date][minute] = Math.max(0,Number(current.dailyMinutes[date][minute])||0,value);
+        }
+      }
+      for (const [date,zone] of Object.entries(isRecord(snapshot.dailyTimeZones) ? snapshot.dailyTimeZones : {})) {
+        if (!validDate(date) || typeof zone !== "string") continue;
+        try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); current.dailyTimeZones[date]=zone; } catch {}
+      }
+      const snapshotCutoff=validDate(snapshot.currentDate)?snapshot.currentDate:new Date().toISOString().slice(0,10);
+      for (const field of ["dailyCongruencySnapshots","dailyConsistencySnapshots"] as const) {
+        const incoming = normaliseSnapshotMap(snapshot[field]);
+        for (const [date,entry] of Object.entries(incoming)) {
+          if (!validDate(date) || date>=snapshotCutoff || current[field][date]) continue;
+          current[field][date] = entry;
+        }
+      }
+      const dailyPlan = normaliseDailyPlan(snapshot.dailyPlan);
+      const weeklyPlan = normaliseWeeklyPlan(snapshot.weeklyPlan);
+      if (dailyPlan) current.dailyPlan = dailyPlan;
+      if (weeklyPlan) current.weeklyPlan = weeklyPlan;
     };
 
     if (action === "settings_get") {
@@ -413,7 +595,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,totalMs,legacyImportPending:false,mirrorPending
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
             });
           });
         }
@@ -421,7 +603,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,totalMs,legacyImportPending:false,mirrorPending
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:false,mirrorPending
         });
       }
       if (!shouldRetryB2Import(initial?.analytics_b2_checked_at)) {
@@ -430,7 +612,7 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,totalMs,legacyImportPending:true
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:true
         });
       }
       return await withAnalyticsWriteLock(async () => {
@@ -448,7 +630,7 @@ Deno.serve(async (req) => {
               sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
             return json(200,{
               success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-              dailyHours:saved.dailyHours,totalMs,legacyImportPending:true,
+              dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:true,
               readCapExceeded:true,mirrorPending:true
             });
           }
@@ -474,12 +656,12 @@ Deno.serve(async (req) => {
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,daily:saved.daily,dailySubjects:saved.dailySubjects,
-          dailyHours:saved.dailyHours,totalMs,legacyImportPending:!migrated,mirrorPending
+          dailyHours:saved.dailyHours,dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),totalMs,legacyImportPending:!migrated,mirrorPending
         });
       });
     }
 
-    const syncAnalyticsDocuments = async (records: any[], snapshot: any) => {
+    const syncAnalyticsDocuments = async (records: any[], snapshot: any, signal?: AbortSignal) => {
       const key = prefix + "/stats/analytics.json";
       const validDate = (value: unknown): value is string => {
         if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -487,6 +669,7 @@ Deno.serve(async (req) => {
         return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0,10) === value;
       };
       return await withAnalyticsWriteLock(async () => {
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const row = await readAccountSyncRow();
         let saved = normaliseAnalyticsDoc(row?.analytics_json);
         let migrated = row?.analytics_b2_migrated === true;
@@ -507,16 +690,32 @@ Deno.serve(async (req) => {
         let accepted = 0,duplicates = 0;
         const seen = new Set<string>();
         for (const record of records) {
+          const hasStartedAt = !!record && typeof record.startedAt === "string";
+          const hasEndedAt = !!record && typeof record.endedAt === "string";
+          const startedAtMs = hasStartedAt ? Date.parse(record.startedAt) : NaN;
+          const endedAtMs = hasEndedAt ? Date.parse(record.endedAt) : NaN;
+          const hasTimestampBounds = hasStartedAt || hasEndedAt;
           if (!record || !validDate(record.date) ||
               !Number.isSafeInteger(record.durationMs) || record.durationMs <= 0 ||
               record.durationMs > 604800000 ||
               typeof record.eventId !== "string" ||
               !/^[A-Za-z0-9_-]{8,120}$/.test(record.eventId) ||
-              seen.has(record.eventId)) {
+              record.eventId === "__proto__" || record.eventId === "constructor" ||
+              seen.has(record.eventId) ||
+              (hasTimestampBounds && (
+                !hasStartedAt || !hasEndedAt ||
+                !Number.isFinite(startedAtMs) || !Number.isFinite(endedAtMs) ||
+                endedAtMs <= startedAtMs ||
+                Math.abs((endedAtMs - startedAtMs) - record.durationMs) > 1
+              )) ||
+              (record.timeZone != null && typeof record.timeZone !== "string") ||
+              (record.offlineRecorded != null && typeof record.offlineRecorded !== "boolean")) {
             return json(400,{error:"One or more analytics records are invalid."});
           }
           seen.add(record.eventId);
-          if (saved.events[record.eventId] === true) {
+          // Event values used to be stored as boolean true. Check property presence
+          // so timestamped event objects remain idempotent across retries too.
+          if (Object.prototype.hasOwnProperty.call(saved.events,record.eventId)) {
             duplicates++;
             continue;
           }
@@ -536,13 +735,93 @@ Deno.serve(async (req) => {
               }
             }
           }
-          saved.events[record.eventId] = true;
+          if (isRecord(record.minuteMs)) {
+            if (!isRecord(saved.dailyMinutes[record.date])) saved.dailyMinutes[record.date] = {};
+            for (const [minute,value] of Object.entries(record.minuteMs)) {
+              if (/^(?:[0-9]|[1-9][0-9]{1,2}|1[0-3][0-9]{2}|14[0-3][0-9])$/.test(minute) &&
+                  typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 120000) {
+                saved.dailyMinutes[record.date][minute] =
+                  Math.max(0,Number(saved.dailyMinutes[record.date][minute])||0)+value;
+              }
+            }
+          }
+          if (typeof record.timeZone === "string") {
+            try { new Intl.DateTimeFormat("en-US",{timeZone:record.timeZone}); saved.dailyTimeZones[record.date]=record.timeZone; } catch {}
+          }
+          saved.events[record.eventId] = hasTimestampBounds ? {
+            type:"study_timer_segment",
+            date:record.date,
+            durationMs:record.durationMs,
+            subject,
+            startedAt:new Date(startedAtMs).toISOString(),
+            endedAt:new Date(endedAtMs).toISOString(),
+            ...(typeof record.timeZone === "string" ? {timeZone:record.timeZone} : {}),
+            offlineRecorded:record.offlineRecorded === true,
+            recordedAt:new Date().toISOString()
+          } : true;
           accepted++;
         }
         if (snapshot) mergeLegacySnapshot(saved,snapshot,validDate);
+        const requestedPlanChanges = Array.isArray(snapshot?.planChanges)
+          ? snapshot.planChanges
+          : snapshot?.planChange ? [snapshot.planChange] : [];
+        if (requestedPlanChanges.length > 20) return json(413,{error:"Too many planner changes in one save."});
+        const validatedPlanChanges: Array<{type:"daily"|"weekly";id:string;effectiveAt:string;timeZone:string;plan:any;baseline:boolean}> = [];
+        const seenChangeIds = new Set<string>();
+        for (const change of requestedPlanChanges) {
+          if (!change || typeof change !== "object" ||
+              (change.type !== "daily" && change.type !== "weekly") ||
+              typeof change.id !== "string" || !/^[0-9a-f-]{36}$/i.test(change.id) ||
+              seenChangeIds.has(change.id)) {
+            return json(400,{error:"Invalid planner change."});
+          }
+          seenChangeIds.add(change.id);
+          const type=change.type;
+          const effectiveMs=typeof change.effectiveAt==="string"?Date.parse(change.effectiveAt):NaN;
+          const zone=typeof change.timeZone==="string"?change.timeZone:"";
+          let validZone=true;
+          try { new Intl.DateTimeFormat("en-US",{timeZone:zone}); } catch { validZone=false; }
+          const list=type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
+          let validBaseline=false;
+          let validDailyStart=false;
+          if(Number.isFinite(effectiveMs)&&validZone){
+            const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(effectiveMs));
+            const part=(name:string)=>parts.find(item=>item.type===name)?.value||"";
+            const nowParts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+            const nowPart=(name:string)=>nowParts.find(item=>item.type===name)?.value||"";
+            const effectiveDate=part("year")+"-"+part("month")+"-"+part("day");
+            const currentDate=nowPart("year")+"-"+nowPart("month")+"-"+nowPart("day");
+            validBaseline=change.baseline===true && list.length===0 && effectiveDate===currentDate &&
+              part("hour")==="00" && part("minute")==="00" && part("second")==="00";
+            // A daily plan describes the entire calendar day, not only the
+            // minutes after the user presses Save. Accept local midnight for
+            // today's daily version so the full-day chart remains intact.
+            validDailyStart=type==="daily" && effectiveDate===currentDate &&
+              part("hour")==="00" && part("minute")==="00" && part("second")==="00";
+          }
+          if (!Number.isFinite(effectiveMs) || (effectiveMs<Date.now()-5000 && !validBaseline && !validDailyStart) || !validZone)
+            return json(400,{error:"Invalid or retroactive planner change."});
+          const plan=type==="daily"?normaliseDailyPlan(change.plan):normaliseWeeklyPlan(change.plan);
+          if(!plan)return json(400,{error:type==="daily"?"Invalid daily planner version.":"Invalid weekly planner version."});
+          validatedPlanChanges.push({type,id:change.id,effectiveAt:new Date(effectiveMs).toISOString(),timeZone:zone,plan,baseline:validBaseline});
+        }
+        // All planner changes are validated before any are applied, so one Save is atomic.
+        for (const change of validatedPlanChanges) {
+          const list=change.type==="daily"?saved.dailyPlanVersions:saved.weeklyPlanVersions;
+          if(list.some((entry:any)=>entry.id===change.id))continue;
+          const replacementIndex=list.findIndex((entry:any)=>entry.effectiveAt===change.effectiveAt && Date.parse(entry.effectiveAt)>Date.now());
+          const version={id:change.id,effectiveAt:change.effectiveAt,timeZone:change.timeZone,plan:change.plan};
+          if(replacementIndex>=0)list[replacementIndex]=version;
+          else list.push(version);
+          list.sort((a:any,b:any)=>Date.parse(a.effectiveAt)-Date.parse(b.effectiveAt));
+          if(change.type==="daily")saved.dailyPlan=change.plan;
+          else saved.weeklyPlan=change.plan;
+        }
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         const updatedAt = new Date().toISOString();
         saved.updatedAt = updatedAt;
-        await saveAnalyticsState(saved,migrated,checkedAt || updatedAt,mirrorPending);
+        await saveAnalyticsState(saved,migrated,checkedAt || updatedAt,mirrorPending,signal);
+        if(signal?.aborted)return json(499,{error:"Planner save cancelled."});
         if (migrated && (!row?.analytics_b2_mirror_pending || shouldRetryB2Import(checkedAt))) {
           const mirrorAttemptAt = new Date().toISOString();
           try {
@@ -552,16 +831,17 @@ Deno.serve(async (req) => {
             mirrorPending = true;
             console.warn("Analytics sync saved to the account database; B2 JSON mirror will retry:",error);
           }
-          await saveAnalyticsState(saved,true,mirrorAttemptAt,mirrorPending);
+          await saveAnalyticsState(saved,true,mirrorAttemptAt,mirrorPending,signal);
         }
         const totalMs = Object.values(saved.daily).reduce((sum:number,value:any)=>
           sum + (Number.isFinite(value) ? Math.max(0,Number(value)) : 0),0);
         return json(200,{
           success:true,accepted,duplicates,daily:saved.daily,
           dailySubjects:saved.dailySubjects,dailyHours:saved.dailyHours,
+          dailyPlan:saved.dailyPlan,weeklyPlan:saved.weeklyPlan,...analyticsHistoryFields(saved),
           totalMs,updatedAt,legacyImportPending:!migrated,mirrorPending
         });
-      });
+      },signal);
     };
 
     if (action === "analytics_record") {
@@ -574,8 +854,9 @@ Deno.serve(async (req) => {
         return json(400,{error:"Invalid study-time record."});
       }
       return await syncAnalyticsDocuments([{
-        date,durationMs,eventId,subject:body?.subject,hourlyMs:body?.hourlyMs
-      }],null);
+        date,durationMs,eventId,subject:body?.subject,hourlyMs:body?.hourlyMs,
+        minuteMs:body?.minuteMs,timeZone:body?.timeZone
+      }],null,req.signal);
     }
 
     if (action === "analytics_sync") {
@@ -585,7 +866,7 @@ Deno.serve(async (req) => {
           (snapshot !== null && (!isRecord(snapshot) || JSON.stringify(snapshot).length > 1500000))) {
         return json(400,{error:"Invalid analytics sync payload."});
       }
-      return await syncAnalyticsDocuments(records,snapshot);
+      return await syncAnalyticsDocuments(records,snapshot,req.signal);
     }
 
     if (action === "profile_picture_get") {
@@ -643,73 +924,40 @@ Deno.serve(async (req) => {
       }
       if (newUsername === username) return json(200, { success: true, username });
 
-      const newPrefix = "userdata/" + encodeURIComponent(newUsername) + "_" + userId;
-      let oldObjects: string[] = [];
-      let continuationToken: string | undefined;
-      do {
-        const page = await s3.send(new ListObjectsV2Command({
-          Bucket: bucket, Prefix: prefix + "/", ContinuationToken: continuationToken, MaxKeys: 1000,
-        }));
-        oldObjects.push(...(page.Contents ?? []).map((item) => item.Key).filter((key): key is string => Boolean(key)));
-        continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
-      } while (continuationToken);
-
-      const destinationCheck = await s3.send(new ListObjectsV2Command({
-        Bucket: bucket, Prefix: newPrefix + "/", MaxKeys: 1,
-      }));
-      if ((destinationCheck.Contents ?? []).length) {
-        return json(409, { error: "That username already has storage associated with it. Choose another username." });
+      const usernameAuthAccount = user.user_metadata?.account_type === "coolanas_username";
+      const oldAuthEmail = user.email ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const admin = usernameAuthAccount && serviceKey ? createClient(supabaseUrl, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      }) : null;
+      if (usernameAuthAccount && !admin) {
+        return json(503, { error: "Username login is not configured for this account." });
       }
 
-      const copiedKeys: string[] = [];
-      let databaseUpdated = false;
-      try {
-        for (const oldKey of oldObjects) {
-          const newKey = newPrefix + oldKey.slice(prefix.length);
-          await s3.send(new CopyObjectCommand({
-            Bucket: bucket, CopySource: copySource(bucket, oldKey), Key: newKey,
-          }));
-          copiedKeys.push(newKey);
+      const { error: usernameError } = await supabase.from("profiles")
+        .update({ username: newUsername }).eq("id", userId);
+      if (usernameError) {
+        if (usernameError.code === "23505") {
+          return json(409, { error: "That username is already taken." });
         }
+        throw usernameError;
+      }
 
-        const { error: usernameError } = await supabase.from("profiles")
-          .update({ username: newUsername }).eq("id", userId);
-        if (usernameError) throw usernameError;
-
-        const { error: prefixError } = await supabase.rpc("coolanas_update_storage_prefix", {
-          p_old_prefix: prefix, p_new_prefix: newPrefix,
+      // Keep the existing B2 storage prefix unchanged. All file records and
+      // account data continue to point to the same objects; renaming no longer
+      // copies hundreds of megabytes or consumes B2 download bandwidth.
+      if (usernameAuthAccount && admin) {
+        const { error: authUpdateError } = await admin.auth.admin.updateUserById(userId, {
+          email: await usernameAuthEmail(newUsername),
+          email_confirm: true,
+          user_metadata: { ...user.user_metadata, username: newUsername },
         });
-        if (prefixError) throw prefixError;
-        databaseUpdated = true;
-      } catch (error) {
-        // Restore database paths and the original username before removing copied objects.
-        if (databaseUpdated) {
-          await supabase.rpc("coolanas_update_storage_prefix", {
-            p_old_prefix: newPrefix, p_new_prefix: prefix,
-          });
+        if (authUpdateError) {
+          await supabase.from("profiles").update({ username }).eq("id", userId);
+          throw authUpdateError;
         }
-        await supabase.from("profiles").update({ username }).eq("id", userId);
-        for (let offset = 0; offset < copiedKeys.length; offset += 1000) {
-          const batch = copiedKeys.slice(offset, offset + 1000);
-          if (batch.length) await s3.send(new DeleteObjectsCommand({
-            Bucket: bucket, Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-          }));
-        }
-        throw error;
       }
 
-      // Database paths now point at the new prefix. Old-object cleanup is best-effort:
-      // a cleanup failure must not roll back the new username or delete the new copies.
-      try {
-        for (let offset = 0; offset < oldObjects.length; offset += 1000) {
-          const batch = oldObjects.slice(offset, offset + 1000);
-          if (batch.length) await s3.send(new DeleteObjectsCommand({
-            Bucket: bucket, Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-          }));
-        }
-      } catch (cleanupError) {
-        console.error("Old username storage cleanup failed:", cleanupError);
-      }
       return json(200, { success: true, username: newUsername });
     }
 
@@ -939,10 +1187,22 @@ Deno.serve(async (req) => {
       return names.join("/");
     }
     async function ownedItems() {
-      const { data, error } = await supabase.from("coolanas_files")
-        .select("*").eq("owner_id", userId);
-      if (error) throw error;
-      return data ?? [];
+      // Supabase/PostgREST may cap a response at 1,000 rows. Read every page:
+      // ensure_structure must not mistake a root beyond that cap for a missing
+      // root and create a second exhibitions folder.
+      const pageSize = 1000;
+      const rows: any[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from("coolanas_files")
+          .select("*").eq("owner_id", userId)
+          .order("created_at", {ascending:true}).order("id", {ascending:true})
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+      }
+      return rows;
     }
 
     if (action === "migrate_prefix") {
@@ -1063,7 +1323,7 @@ Deno.serve(async (req) => {
         totalBytes += sizeBytes;
         exhibitions.push({ ...row, sizeBytes });
       }
-      return json(200, { exhibitions, totalBytes, count: exhibitions.length, maxExhibitions: 3 });
+      return json(200, { exhibitions, totalBytes, count: exhibitions.length, maxExhibitions: 20 });
     }
 
     if (action === "create_exhibition") {
@@ -1076,7 +1336,7 @@ Deno.serve(async (req) => {
       const { data: existing, error: countError } = await supabase.from("coolanas_files")
         .select("id, name").eq("owner_id", user.id).eq("parent_id", root.id).eq("item_type", "folder");
       if (countError) throw countError;
-      if ((existing ?? []).length >= 3) return json(409, { error: "You can create a maximum of 3 buckets." });
+      if ((existing ?? []).length >= 20) return json(409, { error: "You can create a maximum of 20 buckets." });
       if ((existing ?? []).some((item: any) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
         return json(409, { error: "An exhibition with that name already exists." });
       }
@@ -1214,11 +1474,23 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list") {
-      const { data, error } = await supabase.from("coolanas_files")
-        .select("id, owner_id, parent_id, name, item_type, folder_color, tag, sort_order, created_at, updated_at")
-        .eq("owner_id", user.id).order("item_type").order("sort_order").order("name");
-      if (error) return json(400, { error: error.message });
-      return json(200, { items: data ?? [], userFolder: prefix });
+      // Return the complete workspace, not just PostgREST's first 1,000 rows.
+      // The exhibitions root can otherwise be omitted from a large account,
+      // making the frontend hide every bucket even though rows still exist.
+      const pageSize = 1000;
+      const rows: any[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from("coolanas_files")
+          .select("id, owner_id, parent_id, name, item_type, folder_color, tag, sort_order, created_at, updated_at")
+          .eq("owner_id", user.id)
+          .order("item_type").order("sort_order").order("name").order("id")
+          .range(offset, offset + pageSize - 1);
+        if (error) return json(400, { error: error.message });
+        const page = data ?? [];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+      }
+      return json(200, { items: rows, userFolder: prefix });
     }
 
     if (action === "create_folder") {
@@ -1260,6 +1532,36 @@ Deno.serve(async (req) => {
     }
 
     if (action === "create_upload") {
+      // Browser PUTs to signed B2 URLs require an explicit bucket CORS rule.
+      // Merge our site origins into existing rules rather than replacing them.
+      try {
+        let corsRules: any[] = [];
+        try {
+          const currentCors = await s3.send(new GetBucketCorsCommand({Bucket: bucket}));
+          corsRules = currentCors.CORSRules ?? [];
+        } catch (corsError: any) {
+          const code = corsError?.name || corsError?.Code || "";
+          if (code !== "NoSuchCORSConfiguration" && code !== "NoSuchCORSConfigurationException") throw corsError;
+        }
+        const origins = ["https://argonplat.com", "https://www.argonplat.com", "https://coolanas.com", "https://www.coolanas.com"];
+        const hasUploadRule = corsRules.some((rule: any) =>
+          (rule.AllowedMethods ?? []).includes("PUT") &&
+          origins.every(origin => (rule.AllowedOrigins ?? []).includes(origin)) &&
+          (rule.AllowedHeaders ?? []).includes("*"));
+        if (!hasUploadRule) {
+          corsRules.push({
+            AllowedOrigins: origins,
+            AllowedMethods: ["PUT", "GET", "HEAD"],
+            AllowedHeaders: ["*"],
+            ExposeHeaders: ["ETag", "x-amz-request-id"],
+            MaxAgeSeconds: 3600,
+          });
+          await s3.send(new PutBucketCorsCommand({Bucket: bucket, CORSConfiguration: {CORSRules: corsRules}}));
+        }
+      } catch (corsError) {
+        console.error("Could not configure B2 browser upload CORS:", corsError);
+        return json(503, {error:"Backblaze browser-upload CORS could not be configured. The B2 application key needs bucket-configuration permission.", code:"B2_CORS_CONFIGURATION_FAILED"});
+      }
       const name = cleanName(body.name);
       if (!name) return json(400, { error: "File name is invalid." });
       await assertParent(parentId);
@@ -1285,7 +1587,17 @@ Deno.serve(async (req) => {
         .select("id, storage_path").eq("id", id).eq("owner_id", user.id).eq("item_type", "file").single();
       if (error || !data) return json(404, { error: "File record not found." });
       if (!belongsToUserPath(data.storage_path)) return json(403, { error: "File path does not belong to this account." });
-      await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: data.storage_path }));
+      try {
+        await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: data.storage_path }));
+      } catch (headError) {
+        // Backblaze can intermittently return an unhelpful S3 UnknownError for HEAD.
+        // Confirm the exact object with LIST before deciding that the upload failed.
+        const listed = await s3.send(new ListObjectsV2Command({
+          Bucket: bucket, Prefix: data.storage_path, MaxKeys: 1,
+        }));
+        const exists = (listed.Contents ?? []).some((object) => object.Key === data.storage_path);
+        if (!exists) throw headError;
+      }
       return json(200, { success: true });
     }
 
@@ -1348,7 +1660,7 @@ Deno.serve(async (req) => {
       const id = cleanId(body.id);
       if (!id) return json(400, { error: "Invalid file." });
       const { data, error } = await supabase.from("coolanas_files")
-        .select("id, owner_id, storage_path, item_type").eq("id", id)
+        .select("id, owner_id, name, storage_path, item_type").eq("id", id)
         .eq("item_type", "file").single();
       if (error || !data) return json(404, { error: "File not found or access denied." });
 
@@ -1372,7 +1684,9 @@ Deno.serve(async (req) => {
       const command = new GetObjectCommand({
         Bucket: bucket,
         Key: data.storage_path,
-        ...(previewOnly ? { ResponseContentDisposition: "inline" } : {}),
+        ResponseContentDisposition: previewOnly
+          ? "inline"
+          : "attachment; filename*=UTF-8''" + encodeURIComponent(data.name || "download"),
       });
       const url = await getSignedUrl(s3, command, { expiresIn: 180 });
       return json(200, { downloadUrl: url });
@@ -1441,6 +1755,72 @@ Deno.serve(async (req) => {
       });
       if (reorderError) throw reorderError;
       return json(200, { success: true });
+    }
+
+    if (action === "copy_file") {
+      const id = cleanId(body.id);
+      const targetParent = body.targetParentId == null ? null : cleanId(body.targetParentId);
+      if (!id || (body.targetParentId != null && !targetParent)) {
+        return json(400, { error: "Invalid file or destination." });
+      }
+      const rows = await ownedItems();
+      const source = rows.find((row: any) => row.id === id);
+      if (!source || source.item_type !== "file" || !source.storage_path) {
+        return json(404, { error: "File not found." });
+      }
+      const destination = targetParent ? rows.find((row: any) => row.id === targetParent) : null;
+      if (targetParent && (!destination || destination.item_type !== "folder")) {
+        return json(404, { error: "Destination folder not found." });
+      }
+      const targetParts: string[] = [];
+      let cursor = targetParent;
+      let depth = 0;
+      while (cursor) {
+        if (++depth > 40) throw new Error("Folder nesting is too deep.");
+        const folder = rows.find((row: any) => row.id === cursor);
+        if (!folder || folder.item_type !== "folder") throw new Error("Destination path could not be verified.");
+        targetParts.unshift(folder.name);
+        cursor = folder.parent_id;
+      }
+      const siblings = rows.filter((row: any) => row.parent_id === targetParent);
+      // Copies always receive the next available numbered suffix, preserving
+      // the original extension: report.pdf -> report (2).pdf -> report (3).pdf.
+      const extensionIndex = source.name.lastIndexOf(".");
+      const hasExtension = extensionIndex > 0;
+      const baseName = hasExtension ? source.name.slice(0, extensionIndex) : source.name;
+      const extension = hasExtension ? source.name.slice(extensionIndex) : "";
+      const existingNames = new Set(siblings.map((row: any) => String(row.name).toLocaleLowerCase()));
+      let copyName = "";
+      for (let suffix = 2; suffix < 100000; suffix++) {
+        const candidate = baseName + " (" + suffix + ")" + extension;
+        if (!existingNames.has(candidate.toLocaleLowerCase())) {
+          copyName = candidate;
+          break;
+        }
+      }
+      if (!copyName) return json(409, { error: "Could not generate a unique copy name." });
+      if (!belongsToUserPath(source.storage_path)) {
+        return json(403, { error: "The source file is outside this account." });
+      }
+      const newId = crypto.randomUUID();
+      const relativePath = targetParts.length ? targetParts.join("/") + "/" : "";
+      const newKey = prefix + "/" + relativePath + newId + "-" + copyName;
+      await s3.send(new CopyObjectCommand({
+        Bucket: bucket, CopySource: copySource(bucket, source.storage_path), Key: newKey,
+      }));
+      const { data: copied, error: insertError } = await supabase.from("coolanas_files")
+        .insert({
+          owner_id: userId, parent_id: targetParent, name: copyName, item_type: "file",
+          storage_path: newKey, folder_color: source.folder_color ?? null,
+          tag: source.tag ?? null,
+          sort_order: Math.max(0, ...siblings.map((row: any) => Number(row.sort_order) || 0)) + 10,
+        }).select("*").single();
+      if (insertError || !copied) {
+        await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: newKey })).catch(() => undefined);
+        if (insertError) throw insertError;
+        throw new Error("Could not save the copied file.");
+      }
+      return json(200, { success: true, item: copied });
     }
 
     if (action === "move") {
@@ -1754,10 +2134,9 @@ Deno.serve(async (req) => {
         if (ownedError) throw ownedError;
         const existingIds = (owned ?? []).map((row: { id: string }) => row.id);
         if (!existingIds.length) continue;
-        if (Object.prototype.hasOwnProperty.call(group.patch, "folder_color") &&
-            (owned ?? []).some((row: { item_type: string }) => row.item_type !== "folder")) {
-          return json(400, { error: "Folder colours can only be changed on folders." });
-        }
+        // folder_color is also used to colour ordinary file icons.
+        // Keep batch sync consistent with update_metadata, which accepts it
+        // for both folders and files.
         validatedMetadataGroups.push({ patch: group.patch, ids: existingIds });
       }
 
@@ -1781,25 +2160,33 @@ Deno.serve(async (req) => {
               if (child.parent_id === id && !allIds.has(child.id)) frontier.push(child.id);
             }
           }
-          if (allIds.size > 1000) {
-            return json(413, { error: "This selection contains too many nested items. Delete a smaller group." });
+          // Keep a generous guard against pathological requests, but do not
+          // reject ordinary large buckets at the 1,000-item B2 API limit.
+          if (allIds.size > 100000) {
+            return json(413, { error: "This selection is too large to delete in one operation. Delete a smaller group." });
           }
         }
         if (keys.some((key) => !belongsToUserPath(key))) {
           return json(403, { error: "A selected item has a storage path outside this account." });
         }
-        if (keys.length) {
+        // Backblaze DeleteObjects accepts at most 1,000 keys per request.
+        // Chunk the request instead of treating that API limit as a bucket limit.
+        for (let offset = 0; offset < keys.length; offset += 1000) {
+          const chunk = keys.slice(offset, offset + 1000);
           const result = await s3.send(new DeleteObjectsCommand({
             Bucket: bucket,
-            Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+            Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true },
           }));
           if (result.Errors?.length) {
             throw new Error("Backblaze could not delete every selected object.");
           }
         }
-        if (allIds.size) {
+        // Keep database IN clauses comfortably below URL/request size limits.
+        const idsToDelete = [...allIds];
+        for (let offset = 0; offset < idsToDelete.length; offset += 500) {
+          const chunk = idsToDelete.slice(offset, offset + 500);
           const { error: deleteError } = await supabase.from("coolanas_files")
-            .delete().eq("owner_id", userId).in("id", [...allIds]);
+            .delete().eq("owner_id", userId).in("id", chunk);
           if (deleteError) throw deleteError;
         }
         deleted = allIds.size;
@@ -1818,8 +2205,17 @@ Deno.serve(async (req) => {
 
     return json(400, { error: "Unknown action." });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Files operation failed.";
-    console.error("Coolanas B2 files error:", message);
+    const detail = error as any;
+    const message = error instanceof Error && error.message ? error.message : String(detail?.name || "Files operation failed.");
+    console.error("Coolanas B2 files error:", JSON.stringify({
+      action: actionForLog,
+      name: detail?.name ?? null,
+      message,
+      code: detail?.Code ?? detail?.code ?? null,
+      httpStatusCode: detail?.$metadata?.httpStatusCode ?? null,
+      requestId: detail?.$metadata?.requestId ?? detail?.$metadata?.extendedRequestId ?? null,
+      cause: detail?.cause?.message ?? null,
+    }));
     return json(500, { error: message });
   }
 });
