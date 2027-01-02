@@ -1131,6 +1131,20 @@ function setupStudyStopwatch() {
     if (Number.isFinite(serverNow)) serverClockOffsetMs = serverNow - Date.now();
     state.elapsed = Math.max(0, Number(row.elapsed_ms) || 0);
     const nextStartedAt=row.started_at?Date.parse(row.started_at):null;
+    // If another device paused/reset this browser's hosted session, flush the
+    // final uncheckpointed tail against the action timestamp before dropping ownership.
+    if (state.startedAt && !nextStartedAt && state.controllerDeviceId === timerDeviceId) {
+      const actionEnd = row.updated_at ? Date.parse(row.updated_at) : serverNow;
+      const storedCheckpoint = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
+      const tailStart = Math.max(state.startedAt, analyticsCheckpointAt, storedCheckpoint);
+      if (Number.isFinite(actionEnd) && actionEnd > tailStart) {
+        addIntervalToMonthly(tailStart, actionEnd, {
+          flush:false, eventPrefix:"live-" + Math.floor(state.startedAt)
+        });
+        persistAnalyticsCheckpoint(actionEnd);
+        void flushPendingAnalytics();
+      }
+    }
     if(nextStartedAt){
       if(!state.startedAt||state.startedAt!==nextStartedAt){
         const savedCheckpoint=Number(localStorage.getItem(analyticsCheckpointKey))||0;
