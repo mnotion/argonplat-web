@@ -544,6 +544,8 @@ function setupStudyStopwatch() {
     }catch(error){console.warn("Could not persist the live study checkpoint:",error);}
   }
   function checkpointRunningSession({flush=true,keepalive=false}={}){
+    if (state.startedAt && state.controllerDeviceId && state.controllerDeviceId !== timerDeviceId)
+      return flush?flushPendingAnalytics({keepalive}):Promise.resolve();
     if (state.startedAt && window.coolanasSubjectState?.ready &&
         !window.coolanasSubjectState.selected) {
       void accountStopwatchAction("pause");
@@ -1217,18 +1219,39 @@ function setupStudyStopwatch() {
     const operationId = createTimerOperationId();
     const actionSubject = window.coolanasSubjectState?.selected || null;
     const useLocalTimer = localOnlyStopwatch || !sharedStopwatchCloudReady || !canSyncDashboard();
+    if (useLocalTimer && state.startedAt && state.controllerDeviceId && state.controllerDeviceId !== timerDeviceId) {
+      const hint = document.getElementById("subject-selection-hint");
+      if (hint) {
+        hint.textContent = "The other device controls this timer. Reconnect before changing it.";
+        hint.classList.add("visible");
+      }
+      return;
+    }
     try {
       // Stop the local clock before any analytics or network work. A logging
       // failure must never prevent the user from pausing/resetting the timer.
       if(action==="pause" && wasRunning){
         state.elapsed = elapsedNow();
         state.startedAt = null;
+        state.controllerDeviceId = null;
+        state.controllerPlatform = null;
+        state.controllerLastSeenAt = null;
+        state.controllerDisconnected = false;
       }else if(action==="reset"){
         state.elapsed = 0;
         state.startedAt = null;
+        state.controllerDeviceId = null;
+        state.controllerPlatform = null;
+        state.controllerLastSeenAt = null;
+        state.controllerDisconnected = false;
         persistAnalyticsCheckpoint(0);
       }else if(action==="start" && !state.startedAt){
         state.startedAt = Date.now() + serverClockOffsetMs;
+        state.controllerDeviceId = timerDeviceId;
+        state.controllerPlatform = "web";
+        state.controllerLastSeenAt = actionAtMs;
+        state.controllerDisconnected = false;
+        state.controllerEpoch = (state.controllerEpoch || 0) + 1;
       }
       if (useLocalTimer) {
         queueStopwatchRecoveryAction(action,actionAtMs,operationId,actionSubject);
