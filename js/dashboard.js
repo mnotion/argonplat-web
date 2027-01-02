@@ -468,6 +468,33 @@ function setupStudyStopwatch() {
   let sharedStopwatchChannel = null, stopwatchReady = true, stopwatchActionRevision = 0;
   let sharedStopwatchCloudReady = false;
   const analyticsCheckpointKey="coolanas-study-analytics-checkpoint-v1:"+activeAccountId;
+  const stopwatchRecoveryActionsKey="coolanas-study-stopwatch-recovery-actions-v1:"+activeAccountId;
+  function readStopwatchRecoveryActions(){
+    try{
+      const value=JSON.parse(localStorage.getItem(stopwatchRecoveryActionsKey)||"[]");
+      return Array.isArray(value)?value.filter(action=>["start","pause","reset"].includes(action)):[];
+    }catch(error){
+      console.warn("Could not read pending stopwatch recovery actions:",error);
+      return [];
+    }
+  }
+  function queueStopwatchRecoveryAction(action){
+    if(!["start","pause","reset"].includes(action))return;
+    try{
+      const actions=readStopwatchRecoveryActions();
+      actions.push(action);
+      localStorage.setItem(stopwatchRecoveryActionsKey,JSON.stringify(actions.slice(-100)));
+    }catch(error){console.warn("Could not queue stopwatch recovery action:",error);}
+  }
+  async function replayStopwatchRecoveryActions(){
+    const actions=readStopwatchRecoveryActions();
+    for(const action of actions){
+      const {error}=await supabase.rpc("coolanas_account_stopwatch_action",{p_action:action});
+      if(error)throw error;
+    }
+    try{localStorage.removeItem(stopwatchRecoveryActionsKey);}
+    catch(error){console.warn("Could not clear recovered stopwatch actions:",error);}
+  }
   let analyticsCheckpointAt=Number(localStorage.getItem(analyticsCheckpointKey))||0;
   function persistAnalyticsCheckpoint(value){
     analyticsCheckpointAt=Number(value)||0;
@@ -1067,23 +1094,34 @@ function setupStudyStopwatch() {
     save();
     render();
   }
-  async function loadStopwatch() {
-    if (localOnlyStopwatch || !canSyncDashboard()) {
+  async function loadStopwatch({reconnect=false}={}) {
+    if ((!reconnect && localOnlyStopwatch) || !canSyncDashboard()) {
       stopwatchReady = true;
       render();
       return false;
     }
     const revisionAtStart = stopwatchActionRevision;
-    const response = await Promise.race([
-      supabase.rpc("coolanas_account_stopwatch_action", {p_action:"get"}),
-      new Promise((_, reject) => setTimeout(
-        () => reject(new Error("Stopwatch cloud request timed out; switching to local mode.")), 3500))
-    ]);
-    const {data, error} = response;
-    if (error) throw error;
+    const request = async action => {
+      const response = await Promise.race([
+        supabase.rpc("coolanas_account_stopwatch_action", {p_action:action}),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error("Stopwatch cloud request timed out.")), 3500))
+      ]);
+      if(response.error)throw response.error;
+      return response.data;
+    };
+    // Offline actions are journalled in order. Replay them against the
+    // account-owned terminal before accepting its state as authoritative.
+    if(reconnect)await replayStopwatchRecoveryActions();
+    const data=await request("get");
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) throw new Error("The stopwatch terminal returned no state.");
     if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
+    if(reconnect){
+      localOnlyStopwatch=false;
+      try{localStorage.removeItem(localOnlyStopwatchKey);}
+      catch(error){console.warn("Could not clear local stopwatch mode:",error);}
+    }
     stopwatchReady = true;
     sharedStopwatchCloudReady = true;
     render();
@@ -1126,6 +1164,7 @@ function setupStudyStopwatch() {
         state.startedAt = Date.now() + serverClockOffsetMs;
       }
       if (useLocalTimer) {
+        queueStopwatchRecoveryAction(action);
         localOnlyStopwatch = true;
         try { localStorage.setItem(localOnlyStopwatchKey, "1"); }
         catch (error) { console.warn("Could not persist local stopwatch mode:", error); }
@@ -1178,6 +1217,7 @@ function setupStudyStopwatch() {
       console.warn("Shared stopwatch unavailable; preserving this action locally:", error);
       markDashboardOffline();
       sharedStopwatchCloudReady = false;
+      queueStopwatchRecoveryAction(action);
       localOnlyStopwatch = true;
       try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
       if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
@@ -1323,7 +1363,7 @@ function setupStudyStopwatch() {
   });
   window.addEventListener("online", () => {
     dashboardOfflineFallback = false;
-    void loadStopwatch().then(cloudReachable => {
+    void loadStopwatch({reconnect:true}).then(cloudReachable => {
       if (cloudReachable) {
         // Reconnect the websocket only after an actual successful API response.
         supabase.realtime.connect();
