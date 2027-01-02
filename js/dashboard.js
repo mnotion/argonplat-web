@@ -1185,14 +1185,25 @@ function setupStudyStopwatch() {
     // Offline actions are journalled in order. Replay until the queue is
     // empty, then fetch the authoritative cloud state. The final synchronous
     // queue check prevents a concurrent local action from being discarded.
+    const claimLegacyHostIfNeeded = async data => {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row?.started_at || row.controller_device_id) return data;
+      const {error} = await supabase.rpc("coolanas_account_stopwatch_claim_legacy_host", {
+        p_device_id:timerDeviceId,p_platform:"web"
+      });
+      if (error) throw error;
+      return request("get");
+    };
     let data;
     if(reconnect){
       do{
         await replayStopwatchRecoveryActions();
         data=await request("get");
+        data=await claimLegacyHostIfNeeded(data);
       }while(readStopwatchRecoveryActions().length);
     }else{
       data=await request("get");
+      data=await claimLegacyHostIfNeeded(data);
     }
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) throw new Error("The stopwatch terminal returned no state.");
