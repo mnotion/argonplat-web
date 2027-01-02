@@ -2,41 +2,47 @@
 
 ## Source of truth
 
-`public.coolanas_account_stopwatches` contains one row per authenticated account. The primary key is `user_id`. Row Level Security only exposes the signed-in user's own row.
+`public.coolanas_account_stopwatches` contains one row per authenticated account. The primary key is `user_id`. The existing row remains the single source of truth for elapsed time and running state.
 
-The Dashboard writes commands through `coolanas_account_stopwatch_action` with `p_action` set to `get`, `start`, `pause`, or `reset`. The RPC serialises commands with a row lock and returns the current state, database time, row version, and whether the requested command changed state.
+The Dashboard and Android app use these device-aware RPCs:
 
-## Guild reader
+- `coolanas_account_stopwatch_state()` reads the timer and the active controller.
+- `coolanas_timer_register_device(p_device_id, p_platform, p_push_token)` registers a browser or Android installation.
+- `coolanas_account_stopwatch_command(p_action, p_device_id, p_platform, p_operation_id, p_action_at, p_subject)` serialises Start, Pause, and Reset commands.
+- `coolanas_account_stopwatch_heartbeat(p_device_id, p_platform)` refreshes the active controller's last-seen timestamp.
 
-The Guild timer is read-only. With the same Supabase authenticated session, it should:
+The supported platform values are `web` and `android`. Device identifiers are installation-scoped random UUIDs, not account IDs or secrets.
 
-1. Call `coolanas_account_stopwatch_action({ p_action: "get" })` when it opens and after a Realtime reconnect.
-2. Subscribe to `postgres_changes` on `public.coolanas_account_stopwatches`, filtered to `user_id=eq.<auth.uid()>`.
-3. On a matching event, call the `get` RPC again so the client receives a fresh `server_now` value.
-4. Display `elapsed_ms` plus the difference between corrected current time and `started_at` while running. When `started_at` is null, display `elapsed_ms` only.
-5. Never query the retired `coolanas_guild_stopwatch` singleton or subscribe without the per-user filter.
+## Ownership
 
-The Guild must not add start, pause, or reset controls. The database RLS policy is the security boundary: it prevents one signed-in account from reading another account's row, regardless of the UI.
+While the stopwatch is running, `controller_device_id` and `controller_platform` identify the device responsible for keeping the session alive. `controller_last_seen_at` is refreshed by an authenticated heartbeat. The database reports `controller_disconnected = true` when the last heartbeat is older than 60 seconds.
 
-## Realtime client example
+A device that merely reads the timer does not become its controller. A successful Start claims ownership; a subsequent accepted Start/Pause/Reset command may transfer control to the device that issued it. Pause and Reset clear the active controller. Reset also clears the active session ID, without deleting analytics history.
 
-```js
-const {data: {user}} = await supabase.auth.getUser();
-const channel = supabase.channel("guild-stopwatch-" + user.id)
-  .on("postgres_changes", {
-    event: "*",
-    schema: "public",
-    table: "coolanas_account_stopwatches",
-    filter: "user_id=eq." + user.id
-  }, () => {
-    void supabase.rpc("coolanas_account_stopwatch_action", {
-      p_action: "get"
-    }).then(({data, error}) => {
-      if (error) console.error("Stopwatch refresh failed:", error);
-      else renderGuildTimer(Array.isArray(data) ? data[0] : data);
-    });
-  })
-  .subscribe();
-```
+`controller_epoch` increments on controller transitions. `active_session_id` identifies one continuous stopwatch session; Resume continues the paused session, while Reset ends it.
 
-The initial Guild load should call the same `get` RPC before subscribing, then call it again when the subscription reaches `SUBSCRIBED`.
+## Command journal and retry safety
+
+`public.coolanas_timer_commands` stores one record per `(user_id, operation_id)`. Clients generate the operation UUID before attempting a command and retain the same UUID when retrying it. This makes repeated uploads idempotent.
+
+Each command carries its original timestamp. The server serialises commands by locking the user's stopwatch row and rejects commands that are older than the row's current update. Old/offline commands are replayed in original order with their original operation IDs and timestamps.
+
+The command and device tables have RLS enabled and no direct table privileges for client roles. Clients must use the authenticated RPCs; the functions verify `auth.uid()` and operate only on that account.
+
+## Analytics
+
+The timer terminal stores shared stopwatch state; it is not itself the analytics ledger. Clients checkpoint elapsed segments locally and use the existing `analytics_sync` path to upload the segment records. Segment event IDs must remain stable across retries. For a session controlled by another device, a follower must not add its own overlapping analytics interval. When the controlling web client sees a remote Pause/Reset, it checkpoints its final unrecorded tail through the action timestamp.
+
+Offline mobile segments are retained in the app's local queue and uploaded after reconnection. They preserve the original start/end timestamps, subject, timezone, and offline marker.
+
+## Realtime readers
+
+Subscribe to `postgres_changes` on `public.coolanas_account_stopwatches`, filtered to `user_id=eq.<auth.uid()>`. On a matching event, call `coolanas_account_stopwatch_state()` again to get a fresh `server_now` and current controller metadata. Clients also poll as a fallback when Realtime is interrupted.
+
+Do not query the retired `coolanas_guild_stopwatch` singleton or subscribe without the per-user filter.
+
+## Offline and notifications
+
+The controlling device continues to time locally while disconnected. A follower does not pause, reset, or independently checkpoint a remote-owned session while offline. When the host reconnects, it replays its timestamped commands and analytics queue.
+
+The Android timer foreground service polls the shared state while it is active and can show a local notification if the website controller has become stale. This is not a push notification: guaranteed notification delivery when the Android app/service has never been started requires Firebase Cloud Messaging configuration and server credentials, which are not part of this repository migration.
