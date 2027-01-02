@@ -491,7 +491,7 @@ function setupStudyStopwatch() {
     try{
       const value=JSON.parse(localStorage.getItem(stopwatchRecoveryActionsKey)||"[]");
       if(!Array.isArray(value))return [];
-      return value.flatMap(item=>{
+      const normalized=value.flatMap(item=>{
         if(typeof item==="string"&&["start","pause","reset"].includes(item))
           return [{action:item,actionAtMs:Date.now()+serverClockOffsetMs,operationId:createTimerOperationId(),subject:null}];
         if(!item||!["start","pause","reset"].includes(item.action))return [];
@@ -502,6 +502,10 @@ function setupStudyStopwatch() {
           subject:typeof item.subject==="string"?item.subject:null
         }];
       });
+      // Convert pre-update string-only entries once so retries reuse the same operation ID.
+      if(JSON.stringify(value)!==JSON.stringify(normalized))
+        localStorage.setItem(stopwatchRecoveryActionsKey,JSON.stringify(normalized));
+      return normalized;
     }catch(error){
       console.warn("Could not read pending stopwatch recovery actions:",error);
       return [];
