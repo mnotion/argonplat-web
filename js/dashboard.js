@@ -446,15 +446,33 @@ function setupStudyStopwatch() {
     document.body.appendChild(stopwatchPanel);
   const storageKey = "coolanas-study-stopwatch-v1:" + activeAccountId;
   const localOnlyStopwatchKey = "coolanas-study-local-only-stopwatch-v1:" + activeAccountId;
+  const timerDeviceStorageKey = "coolanas-timer-device-id-v1:" + activeAccountId;
+  let timerDeviceId = localStorage.getItem(timerDeviceStorageKey);
+  if (!timerDeviceId) {
+    timerDeviceId = crypto.randomUUID();
+    localStorage.setItem(timerDeviceStorageKey, timerDeviceId);
+  }
+  const createTimerOperationId = () => crypto.randomUUID();
   let localOnlyStopwatch = localStorage.getItem(localOnlyStopwatchKey) === "1";
-  let state = {elapsed: 0, startedAt: null, version: 0};
+  let state = {
+    elapsed: 0, startedAt: null, version: 0,
+    controllerDeviceId: null, controllerPlatform: null,
+    controllerLastSeenAt: null, controllerEpoch: 0,
+    activeSessionId: null, controllerDisconnected: false
+  };
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
     if (saved && typeof saved.elapsed === "number") {
       state = {
         elapsed: Math.max(0, saved.elapsed),
         startedAt: Number.isFinite(saved.startedAt) ? saved.startedAt : null,
-        version: Number.isFinite(saved.version) ? saved.version : 0
+        version: Number.isFinite(saved.version) ? saved.version : 0,
+        controllerDeviceId: typeof saved.controllerDeviceId === "string" ? saved.controllerDeviceId : null,
+        controllerPlatform: typeof saved.controllerPlatform === "string" ? saved.controllerPlatform : null,
+        controllerLastSeenAt: Number.isFinite(saved.controllerLastSeenAt) ? saved.controllerLastSeenAt : null,
+        controllerEpoch: Number.isFinite(saved.controllerEpoch) ? saved.controllerEpoch : 0,
+        activeSessionId: typeof saved.activeSessionId === "string" ? saved.activeSessionId : null,
+        controllerDisconnected: saved.controllerDisconnected === true
       };
     }
   } catch (error) {
@@ -472,27 +490,44 @@ function setupStudyStopwatch() {
   function readStopwatchRecoveryActions(){
     try{
       const value=JSON.parse(localStorage.getItem(stopwatchRecoveryActionsKey)||"[]");
-      return Array.isArray(value)?value.filter(action=>["start","pause","reset"].includes(action)):[];
+      if(!Array.isArray(value))return [];
+      return value.flatMap(item=>{
+        if(typeof item==="string"&&["start","pause","reset"].includes(item))
+          return [{action:item,actionAtMs:Date.now()+serverClockOffsetMs,operationId:createTimerOperationId(),subject:null}];
+        if(!item||!["start","pause","reset"].includes(item.action))return [];
+        return [{
+          action:item.action,
+          actionAtMs:Number.isFinite(item.actionAtMs)?item.actionAtMs:Date.now()+serverClockOffsetMs,
+          operationId:typeof item.operationId==="string"?item.operationId:createTimerOperationId(),
+          subject:typeof item.subject==="string"?item.subject:null
+        }];
+      });
     }catch(error){
       console.warn("Could not read pending stopwatch recovery actions:",error);
       return [];
     }
   }
-  function queueStopwatchRecoveryAction(action){
+  function queueStopwatchRecoveryAction(action,actionAtMs,operationId,subject){
     if(!["start","pause","reset"].includes(action))return;
     try{
       const actions=readStopwatchRecoveryActions();
-      actions.push(action);
+      actions.push({action,actionAtMs,operationId,subject:subject||null});
       localStorage.setItem(stopwatchRecoveryActionsKey,JSON.stringify(actions.slice(-100)));
     }catch(error){console.warn("Could not queue stopwatch recovery action:",error);}
   }
   async function replayStopwatchRecoveryActions(){
     const actions=readStopwatchRecoveryActions();
-    for(const action of actions){
-      const {error}=await supabase.rpc("coolanas_account_stopwatch_action",{p_action:action});
+    for(const item of actions){
+      const {error}=await supabase.rpc("coolanas_account_stopwatch_command",{
+        p_action:item.action,
+        p_device_id:timerDeviceId,
+        p_platform:"web",
+        p_operation_id:item.operationId,
+        p_action_at:new Date(item.actionAtMs).toISOString(),
+        p_subject:item.subject
+      });
       if(error)throw error;
     }
-    // Preserve actions appended by another tab while this batch was in flight.
     try{
       const current=readStopwatchRecoveryActions();
       const remaining=current.slice(actions.length);
@@ -1008,8 +1043,16 @@ function setupStudyStopwatch() {
       console.warn("Could not save stopwatch:", error);
     }
   }
+  const hostStatus = document.createElement("div");
+  hostStatus.id = "stopwatch-host-status";
+  hostStatus.style.cssText = "font-size:11px;line-height:14px;text-align:center;opacity:.68;margin-top:3px;min-height:14px;visibility:hidden;pointer-events:none";
+  timeEl.insertAdjacentElement("afterend",hostStatus);
+
   function render() {
     const displayTime = format(elapsedNow());
+    const phoneIsOffline = state.startedAt && state.controllerPlatform === "android" && state.controllerDisconnected;
+    hostStatus.textContent = phoneIsOffline ? "Phone offline" : "";
+    hostStatus.style.visibility = phoneIsOffline ? "visible" : "hidden";
     // Keep digit nodes stable; only changed digits roll upward like a mechanical stopwatch.
     const digitValues = displayTime.replace(/:/g, "").split("");
     if (timeEl.querySelectorAll(".stopwatch-digit").length !== 6) {
@@ -1096,6 +1139,12 @@ function setupStudyStopwatch() {
     }
     state.startedAt=nextStartedAt;
     state.version = Math.max(0, Number(row.version) || 0);
+    state.controllerDeviceId = row.controller_device_id || null;
+    state.controllerPlatform = row.controller_platform || null;
+    state.controllerLastSeenAt = row.controller_last_seen_at ? Date.parse(row.controller_last_seen_at) : null;
+    state.controllerEpoch = Math.max(0, Number(row.controller_epoch) || 0);
+    state.activeSessionId = row.active_session_id || null;
+    state.controllerDisconnected = row.controller_disconnected === true;
     save();
     render();
   }
@@ -1108,7 +1157,9 @@ function setupStudyStopwatch() {
     const revisionAtStart = stopwatchActionRevision;
     const request = async action => {
       const response = await Promise.race([
-        supabase.rpc("coolanas_account_stopwatch_action", {p_action:action}),
+        action === "get"
+          ? supabase.rpc("coolanas_account_stopwatch_state")
+          : Promise.reject(new Error("Unsupported stopwatch read request.")),
         new Promise((_, reject) => setTimeout(
           () => reject(new Error("Stopwatch cloud request timed out.")), 3500))
       ]);
@@ -1162,6 +1213,9 @@ function setupStudyStopwatch() {
     const previousStartedAt = state.startedAt;
     const previousCheckpointAt = analyticsCheckpointAt;
     const storedCheckpointAt = Number(localStorage.getItem(analyticsCheckpointKey)) || 0;
+    const actionAtMs = Math.floor(Date.now() + serverClockOffsetMs);
+    const operationId = createTimerOperationId();
+    const actionSubject = window.coolanasSubjectState?.selected || null;
     const useLocalTimer = localOnlyStopwatch || !sharedStopwatchCloudReady || !canSyncDashboard();
     try {
       // Stop the local clock before any analytics or network work. A logging
@@ -1177,7 +1231,7 @@ function setupStudyStopwatch() {
         state.startedAt = Date.now() + serverClockOffsetMs;
       }
       if (useLocalTimer) {
-        queueStopwatchRecoveryAction(action);
+        queueStopwatchRecoveryAction(action,actionAtMs,operationId,actionSubject);
         localOnlyStopwatch = true;
         try { localStorage.setItem(localOnlyStopwatchKey, "1"); }
         catch (error) { console.warn("Could not persist local stopwatch mode:", error); }
@@ -1207,7 +1261,14 @@ function setupStudyStopwatch() {
         catch(error) { console.warn("Study time checkpoint failed; continuing stopwatch action:",error); }
       }
       const response = await Promise.race([
-        supabase.rpc("coolanas_account_stopwatch_action", {p_action:action}),
+        supabase.rpc("coolanas_account_stopwatch_command", {
+          p_action:action,
+          p_device_id:timerDeviceId,
+          p_platform:"web",
+          p_operation_id:operationId,
+          p_action_at:new Date(actionAtMs).toISOString(),
+          p_subject:actionSubject
+        }),
         new Promise((_, reject) => setTimeout(
           () => reject(new Error("Stopwatch action timed out; saving this session locally.")), 3500))
       ]);
@@ -1230,7 +1291,7 @@ function setupStudyStopwatch() {
       console.warn("Shared stopwatch unavailable; preserving this action locally:", error);
       markDashboardOffline();
       sharedStopwatchCloudReady = false;
-      queueStopwatchRecoveryAction(action);
+      queueStopwatchRecoveryAction(action,actionAtMs,operationId,actionSubject);
       localOnlyStopwatch = true;
       try { localStorage.setItem(localOnlyStopwatchKey, "1"); } catch {}
       if ((action === "pause" || action === "reset") && wasRunning && previousStartedAt) {
@@ -1309,7 +1370,12 @@ function setupStudyStopwatch() {
     // Reset the elapsed time but keep the current fullscreen focus session open.
     void accountStopwatchAction("reset");
   });
-  const initialStopwatchLoad = loadStopwatch().then(cloudReachable => {
+  const initialStopwatchLoad = supabase.rpc("coolanas_timer_register_device", {
+    p_device_id:timerDeviceId,p_platform:"web",p_push_token:null
+  }).then(({error}) => {
+    if(error)throw error;
+    return loadStopwatch();
+  }).then(cloudReachable => {
     if (cloudReachable) {
       subscribeStopwatchRealtime();
       subscribeDashboardDataRealtime();
@@ -1393,6 +1459,23 @@ function setupStudyStopwatch() {
     void window.CoolanasRefreshDashboardTasks?.().catch(error => console.warn("Task sync retry failed:",error));
   });
   setInterval(render, 250);
+  setInterval(() => {
+    if (canSyncDashboard()) void loadStopwatch().catch(error => console.warn("Timer state refresh failed:",error));
+  }, 15000);
+  setInterval(async () => {
+    if (!state.startedAt || !canSyncDashboard()) return;
+    try {
+      const {data,error}=await supabase.rpc("coolanas_account_stopwatch_heartbeat",{
+        p_device_id:timerDeviceId,p_platform:"web"
+      });
+      if(error)throw error;
+      const heartbeat=Array.isArray(data)?data[0]:data;
+      if(heartbeat?.accepted!==true)void loadStopwatch().catch(console.warn);
+    } catch(error) {
+      console.warn("Timer host heartbeat failed:",error);
+      markDashboardOffline();
+    }
+  },15000);
   // Resolve startup only after stopwatch and analytics reconciliation have
   // completed (or failed into their local/offline fallbacks).
   return Promise.allSettled([initialStopwatchLoad, initialAnalyticsLoad]);
