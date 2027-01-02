@@ -492,8 +492,13 @@ function setupStudyStopwatch() {
       const {error}=await supabase.rpc("coolanas_account_stopwatch_action",{p_action:action});
       if(error)throw error;
     }
-    try{localStorage.removeItem(stopwatchRecoveryActionsKey);}
-    catch(error){console.warn("Could not clear recovered stopwatch actions:",error);}
+    // Preserve actions appended by another tab while this batch was in flight.
+    try{
+      const current=readStopwatchRecoveryActions();
+      const remaining=current.slice(actions.length);
+      if(remaining.length)localStorage.setItem(stopwatchRecoveryActionsKey,JSON.stringify(remaining));
+      else localStorage.removeItem(stopwatchRecoveryActionsKey);
+    }catch(error){console.warn("Could not update recovered stopwatch actions:",error);}
   }
   let analyticsCheckpointAt=Number(localStorage.getItem(analyticsCheckpointKey))||0;
   function persistAnalyticsCheckpoint(value){
@@ -1110,10 +1115,18 @@ function setupStudyStopwatch() {
       if(response.error)throw response.error;
       return response.data;
     };
-    // Offline actions are journalled in order. Replay them against the
-    // account-owned terminal before accepting its state as authoritative.
-    if(reconnect)await replayStopwatchRecoveryActions();
-    const data=await request("get");
+    // Offline actions are journalled in order. Replay until the queue is
+    // empty, then fetch the authoritative cloud state. The final synchronous
+    // queue check prevents a concurrent local action from being discarded.
+    let data;
+    if(reconnect){
+      do{
+        await replayStopwatchRecoveryActions();
+        data=await request("get");
+      }while(readStopwatchRecoveryActions().length);
+    }else{
+      data=await request("get");
+    }
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) throw new Error("The stopwatch terminal returned no state.");
     if (revisionAtStart === stopwatchActionRevision) await applyStopwatchRow(row);
