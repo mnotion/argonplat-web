@@ -4277,31 +4277,40 @@ body {
 @media(max-width:620px) {
   .mobile-analytics-link {
     position:fixed;
-    z-index:15;
+    z-index:20;
     top:12px;
     left:14px;
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    min-width:94px;
+    gap:9px;
     height:42px;
-    padding:0 16px;
-    border:1px solid rgba(0,0,0,.1);
-    border-radius:999px;
-    background:rgba(255,255,255,.94);
-    color:#333;
-    box-shadow:0 2px 9px rgba(0,0,0,.1);
-    font:600 13px/1 Inter,ui-sans-serif,system-ui,sans-serif;
+    padding:0 15px;
+    border:1px solid #dedede;
+    border-radius:12px;
+    background:#fff;
+    color:#292929;
+    box-shadow:0 2px 8px rgba(0,0,0,.09);
+    font:600 14px/1 Inter,ui-sans-serif,system-ui,sans-serif;
     text-decoration:none;
     -webkit-tap-highlight-color:transparent;
   }
+  .mobile-analytics-link svg {
+    display:block;
+    width:19px;
+    height:19px;
+    flex:0 0 19px;
+  }
+  .mobile-analytics-link:active {
+    transform:scale(.97);
+  }
   .mobile-analytics-link:focus-visible {
-    outline:2px solid #777;
+    outline:2px solid currentColor;
     outline-offset:3px;
   }
   html.dark-mode .mobile-analytics-link {
-    background:rgba(38,38,38,.97);
-    color:#eee;
-    border-color:rgba(255,255,255,.1);
+    background:#292929;
+    color:#f3f3f3;
+    border-color:#484848;
   }
 }
