@@ -1426,7 +1426,10 @@ function setupStudyStopwatch() {
     p_device_id:timerDeviceId,p_platform:"web",p_push_token:null
   }).then(({error}) => {
     if(error)throw error;
-    return loadStopwatch();
+    // A persisted local-only flag means the previous run may have ended
+    // offline. Reconcile its timestamped journal on startup even when the
+    // browser is already online and therefore will not emit an "online" event.
+    return loadStopwatch({reconnect:localOnlyStopwatch});
   }).then(cloudReachable => {
     if (cloudReachable) {
       subscribeStopwatchRealtime();
