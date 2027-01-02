@@ -8,6 +8,7 @@ The Dashboard and Android app use these device-aware RPCs:
 
 - `coolanas_account_stopwatch_state()` reads the timer and the active controller.
 - `coolanas_timer_register_device(p_device_id, p_platform, p_push_token)` registers a browser or Android installation.
+- `coolanas_account_stopwatch_claim_legacy_host(p_device_id, p_platform)` lets the first authenticated device claim an already-running pre-migration timer whose controller is unknown. The row lock ensures only one device can claim it.
 - `coolanas_account_stopwatch_command(p_action, p_device_id, p_platform, p_operation_id, p_action_at, p_subject)` serialises Start, Pause, and Reset commands.
 - `coolanas_account_stopwatch_heartbeat(p_device_id, p_platform)` refreshes the active controller's last-seen timestamp.
 
